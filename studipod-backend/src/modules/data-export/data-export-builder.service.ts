@@ -167,6 +167,7 @@ export class DataExportBuilder {
               timeFormat: true,
               dateFormat: true,
               weekStart: true,
+              secondTimeZone: true,
               cookiePreferences: true,
               cookieAnalytics: true,
               consentUpdatedAt: true,

@@ -1442,6 +1442,9 @@ describe('Admin groups: group reports', () => {
       details: 'Advertises paid courses.',
     });
     expect(summary).toHaveBeenLastCalledWith(2);
+    const badge = await dash('GET', '/admin/groups/summary', viewer);
+    expect(badge.statusCode).toBe(200);
+    expect(data(badge)).toEqual({ openReports: 2 });
 
     const row = data<{ items: { id: string; openReportCount: number }[] }>(
       await dash('GET', '/admin/groups', token),
@@ -1495,6 +1498,7 @@ describe('Admin groups: group reports', () => {
     });
     expect(typeof item?.resolvedAt).toBe('string');
     expect(summary).toHaveBeenLastCalledWith(1);
+    expect(data(await dash('GET', '/admin/groups/summary', token))).toEqual({ openReports: 1 });
     summary.mockRestore();
 
     const twice = await resolve(token, { note: 'Again.' });
@@ -1640,6 +1644,7 @@ describe('Groups documentation', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
     const expected: Record<string, string[]> = {
       '/api/v1/admin/groups': ['get'],
+      '/api/v1/admin/groups/summary': ['get'],
       '/api/v1/admin/groups/{id}': ['get'],
       '/api/v1/admin/groups/{id}/suspend': ['post'],
       '/api/v1/admin/groups/{id}/restore': ['post'],

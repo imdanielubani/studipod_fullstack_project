@@ -62,6 +62,11 @@ export interface AdminGroupPage {
   readonly counts: Readonly<Record<'all' | GroupStatus, number>>;
 }
 
+/** Sidebar › Study groups badge: candidates' reports about groups still open. */
+export interface AdminGroupsSummary {
+  readonly openReports: number;
+}
+
 export interface AdminGroupMember extends AdminGroupPerson {
   readonly role: GroupRole;
   readonly joinedAt: string;

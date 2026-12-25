@@ -651,6 +651,8 @@ model UserPreferences {
   dateFormat        String    @default("weekday") @map("date_format") @db.VarChar(10)
   /// The first day of calendar weeks: "monday", "sunday" or "saturday".
   weekStart         String    @default("monday") @map("week_start") @db.VarChar(10)
+  /// Calendar's second timezone (an IANA name such as "America/New_York"); null for none.
+  secondTimeZone    String?   @map("second_time_zone") @db.VarChar(64)
   /// Cookie choices (Terms & privacy › Cookie settings, the cookie banner, Privacy ›
   /// analytics). Null until the candidate chooses; strictly necessary cookies are always on.
   cookiePreferences Boolean?  @map("cookie_preferences")

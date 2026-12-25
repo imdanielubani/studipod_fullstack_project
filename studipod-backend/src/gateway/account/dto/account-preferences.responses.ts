@@ -32,6 +32,14 @@ export class AccountPreferencesDoc {
   weekStart!: string;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'America/New_York',
+    description: "Calendar's second timezone (an IANA name); null for none. Default null.",
+  })
+  secondTimeZone!: string | null;
+
+  @ApiProperty({
     format: 'date-time',
     example: '2026-12-19T10:15:00.000Z',
     nullable: true,

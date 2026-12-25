@@ -36,6 +36,7 @@ import {
   groupRow,
   type AdminGroupDetail,
   type AdminGroupPage,
+  type AdminGroupsSummary,
 } from './admin-group-views';
 import {
   alreadyResolved,
@@ -87,6 +88,14 @@ export class AdminGroupsService {
     private readonly events: NotificationEvents,
     private readonly notices: EventNotifications,
   ) {}
+
+  /** The Study groups badge: the same count the /admin groups:summary event sends. */
+  async summary(): Promise<AdminGroupsSummary> {
+    const openReports = await this.prisma.groupReport.count({
+      where: { status: GroupReportStatus.OPEN },
+    });
+    return { openReports };
+  }
 
   async list(query: AdminGroupsQueryDto): Promise<AdminGroupPage> {
     const page = query.page ?? 1;

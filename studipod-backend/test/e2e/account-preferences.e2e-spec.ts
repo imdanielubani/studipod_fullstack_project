@@ -73,6 +73,7 @@ describe('Settings › Language & region', () => {
       timeFormat: '12h',
       dateFormat: 'weekday',
       weekStart: 'monday',
+      secondTimeZone: null,
       updatedAt: null,
       cookies: null,
       consentUpdatedAt: null,
@@ -108,6 +109,25 @@ describe('Settings › Language & region', () => {
     expect(row).toMatchObject({ timeFormat: '24h', dateFormat: 'iso', weekStart: 'sunday' });
   });
 
+  it('saves the second timezone as sent, and clears it with null', async () => {
+    const me = await candidate();
+    const saved = await call('PATCH', '/account/preferences', me.token, {
+      secondTimeZone: 'Asia/Kolkata',
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(data(saved)).toMatchObject({ secondTimeZone: 'Asia/Kolkata', timeFormat: '12h' });
+    expect(data(await call('GET', '/account/preferences', me.token))).toMatchObject({
+      secondTimeZone: 'Asia/Kolkata',
+    });
+
+    const cleared = await call('PATCH', '/account/preferences', me.token, {
+      secondTimeZone: null,
+    });
+    expect(data(cleared)).toMatchObject({ secondTimeZone: null });
+    const row = await t.prisma.userPreferences.findUniqueOrThrow({ where: { userId: me.id } });
+    expect(row.secondTimeZone).toBeNull();
+  });
+
   it('changes nothing for an empty body', async () => {
     const me = await candidate();
     const response = await call('PATCH', '/account/preferences', me.token, {});
@@ -124,6 +144,9 @@ describe('Settings › Language & region', () => {
       { weekStart: 'friday' },
       { language: 'fr-FR' },
       { theme: 'dark' },
+      { secondTimeZone: 'Mars/Olympus_Mons' },
+      { secondTimeZone: 42 },
+      { secondTimeZone: `Europe/${'x'.repeat(70)}` },
     ]) {
       const response = await call('PATCH', '/account/preferences', me.token, body);
       expect(response.statusCode).toBe(400);
@@ -160,7 +183,10 @@ describe('Settings › Language & region', () => {
 
   it('is part of Download your data', async () => {
     const me = await candidate();
-    await call('PATCH', '/account/preferences', me.token, { weekStart: 'saturday' });
+    await call('PATCH', '/account/preferences', me.token, {
+      weekStart: 'saturday',
+      secondTimeZone: 'America/New_York',
+    });
     await call('POST', '/account/data-export', me.token);
     const request = await t.prisma.userDataExport.findFirstOrThrow({ where: { userId: me.id } });
     await t.app.get(DataExportBuilder).build(request.id);
@@ -174,6 +200,7 @@ describe('Settings › Language & region', () => {
       timeFormat: '12h',
       dateFormat: 'weekday',
       weekStart: 'saturday',
+      secondTimeZone: 'America/New_York',
     });
   });
 

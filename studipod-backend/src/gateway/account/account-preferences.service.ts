@@ -6,6 +6,7 @@ import {
   DATE_FORMATS,
   DEFAULT_PREFERENCES,
   LANGUAGES,
+  knownTimeZone,
   TIME_FORMATS,
   WEEK_STARTS,
   type DateFormat,
@@ -20,6 +21,8 @@ export interface AccountPreferencesView {
   readonly timeFormat: TimeFormat;
   readonly dateFormat: DateFormat;
   readonly weekStart: WeekStart;
+  /** Calendar's second timezone (IANA, "America/New_York"); null for none. */
+  readonly secondTimeZone: string | null;
   /** When a choice was last saved; null while the account uses the defaults. */
   readonly updatedAt: string | null;
   /** Cookie choices; null until the candidate makes one. Strictly necessary are always on. */
@@ -49,6 +52,8 @@ export interface AccountPreferencesChange {
   readonly timeFormat?: TimeFormat;
   readonly dateFormat?: DateFormat;
   readonly weekStart?: WeekStart;
+  /** An IANA timezone, or null to show no second timezone. */
+  readonly secondTimeZone?: string | null;
 }
 
 const pick = <T extends string>(allowed: readonly T[], value: string, fallback: T): T =>
@@ -57,13 +62,21 @@ const pick = <T extends string>(allowed: readonly T[], value: string, fallback: 
 /** The saved row, or the defaults without one. A value no longer offered reads as its default. */
 export function preferencesView(row: UserPreferences | null): AccountPreferencesView {
   if (!row)
-    return { ...DEFAULT_PREFERENCES, updatedAt: null, cookies: null, consentUpdatedAt: null };
+    return {
+      ...DEFAULT_PREFERENCES,
+      secondTimeZone: null,
+      updatedAt: null,
+      cookies: null,
+      consentUpdatedAt: null,
+    };
   const hasCookies = row.cookiePreferences !== null && row.cookieAnalytics !== null;
   return {
     language: pick(LANGUAGES, row.language, DEFAULT_PREFERENCES.language),
     timeFormat: pick(TIME_FORMATS, row.timeFormat, DEFAULT_PREFERENCES.timeFormat),
     dateFormat: pick(DATE_FORMATS, row.dateFormat, DEFAULT_PREFERENCES.dateFormat),
     weekStart: pick(WEEK_STARTS, row.weekStart, DEFAULT_PREFERENCES.weekStart),
+    // A zone the runtime no longer knows reads as none.
+    secondTimeZone: row.secondTimeZone === null ? null : knownTimeZone(row.secondTimeZone),
     updatedAt: row.updatedAt.toISOString(),
     cookies: hasCookies
       ? { preferences: row.cookiePreferences === true, analytics: row.cookieAnalytics === true }
@@ -79,6 +92,10 @@ export function preferencesData(change: AccountPreferencesChange): AccountPrefer
   if (change.timeFormat !== undefined) data.timeFormat = change.timeFormat;
   if (change.dateFormat !== undefined) data.dateFormat = change.dateFormat;
   if (change.weekStart !== undefined) data.weekStart = change.weekStart;
+  if (change.secondTimeZone !== undefined) {
+    data.secondTimeZone =
+      change.secondTimeZone === null ? null : knownTimeZone(change.secondTimeZone);
+  }
   return data;
 }
 

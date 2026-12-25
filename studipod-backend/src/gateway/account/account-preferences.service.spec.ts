@@ -16,6 +16,7 @@ function row(overrides: Partial<UserPreferences> = {}): UserPreferences {
     timeFormat: '24h',
     dateFormat: 'numeric',
     weekStart: 'sunday',
+    secondTimeZone: null,
     cookiePreferences: null,
     cookieAnalytics: null,
     consentUpdatedAt: null,
@@ -50,6 +51,7 @@ describe('preferencesView', () => {
       timeFormat: '12h',
       dateFormat: 'weekday',
       weekStart: 'monday',
+      secondTimeZone: null,
       updatedAt: null,
       cookies: null,
       consentUpdatedAt: null,
@@ -62,6 +64,7 @@ describe('preferencesView', () => {
       timeFormat: '24h',
       dateFormat: 'numeric',
       weekStart: 'sunday',
+      secondTimeZone: null,
       updatedAt: NOW.toISOString(),
       cookies: null,
       consentUpdatedAt: null,
@@ -80,6 +83,13 @@ describe('preferencesView', () => {
     const view = preferencesView(row({ timeFormat: 'xx', weekStart: 'friday', language: 'fr' }));
     expect(view).toMatchObject({ timeFormat: '12h', weekStart: 'monday', language: 'en-GB' });
   });
+
+  it('gives the saved second timezone, and none for a zone no longer known', () => {
+    expect(preferencesView(row({ secondTimeZone: 'America/New_York' })).secondTimeZone).toBe(
+      'America/New_York',
+    );
+    expect(preferencesView(row({ secondTimeZone: 'Mars/Olympus_Mons' })).secondTimeZone).toBeNull();
+  });
 });
 
 describe('preferencesData', () => {
@@ -87,6 +97,13 @@ describe('preferencesData', () => {
     expect(preferencesData({ timeFormat: '24h', weekStart: undefined })).toEqual({
       timeFormat: '24h',
     });
+  });
+
+  it('saves the second timezone as sent, and null to clear it', () => {
+    expect(preferencesData({ secondTimeZone: 'Asia/Kolkata' })).toEqual({
+      secondTimeZone: 'Asia/Kolkata',
+    });
+    expect(preferencesData({ secondTimeZone: null })).toEqual({ secondTimeZone: null });
   });
 });
 

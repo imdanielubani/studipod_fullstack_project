@@ -17,6 +17,14 @@ import {
 const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
 const AT = '2026-12-13T10:00:00.000Z';
 
+export class AdminGroupsSummaryDoc {
+  @ApiProperty({
+    example: 3,
+    description: 'Candidates’ reports about groups still open, across every group.',
+  })
+  openReports!: number;
+}
+
 export class AdminGroupPersonDoc {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Chiamaka Eze' }) fullName!: string;

@@ -26,7 +26,7 @@ import {
   PermissionsGuard,
   RequirePermissions,
 } from '../../authentication/admin/guards/admin-auth.guard';
-import type { AdminGroupDetail, AdminGroupPage } from './admin-group-views';
+import type { AdminGroupDetail, AdminGroupPage, AdminGroupsSummary } from './admin-group-views';
 import { ADMIN_GROUPS_DOC_ERRORS as E } from './admin-groups.docs';
 import { AdminGroupsService } from './admin-groups.service';
 import {
@@ -35,7 +35,11 @@ import {
   AdminResolveGroupReportDto,
   AdminTransferGroupDto,
 } from './dto/admin-groups.dto';
-import { AdminGroupDetailDoc, AdminGroupPageDoc } from './dto/admin-groups.responses';
+import {
+  AdminGroupDetailDoc,
+  AdminGroupPageDoc,
+  AdminGroupsSummaryDoc,
+} from './dto/admin-groups.responses';
 
 type Admin = AuthenticatedAdministrator;
 const EXAMPLE_ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
@@ -86,6 +90,16 @@ export class AdminGroupsController {
   @ApiDataResponse(HttpStatus.OK, AdminGroupPageDoc, 'A page of groups.')
   list(@Query() query: AdminGroupsQueryDto): Promise<AdminGroupPage> {
     return this.groups.list(query);
+  }
+
+  @Get('summary')
+  @view(
+    'Study groups summary',
+    'The Study groups badge: candidates’ reports about groups still open. The /admin socket sends the same count as `groups:summary` when it changes.',
+  )
+  @ApiDataResponse(HttpStatus.OK, AdminGroupsSummaryDoc, 'The open reports.')
+  summary(): Promise<AdminGroupsSummary> {
+    return this.groups.summary();
   }
 
   @Get(':id')

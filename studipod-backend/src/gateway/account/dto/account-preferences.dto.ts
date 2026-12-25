@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsTimeZone, MaxLength } from 'class-validator';
 import {
   CONSENT_SOURCES,
   type ConsentSourceName,
   DATE_FORMATS,
   LANGUAGES,
   TIME_FORMATS,
+  TIME_ZONE_MAX_LENGTH,
   WEEK_STARTS,
   type DateFormat,
   type Language,
@@ -52,6 +53,20 @@ export class UpdateAccountPreferencesDto {
   @IsOptional()
   @IsIn(WEEK_STARTS)
   weekStart?: WeekStart;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: TIME_ZONE_MAX_LENGTH,
+    example: 'America/New_York',
+    description:
+      "Calendar's second timezone, shown beside your own in Week and Day: an IANA name. `null` shows none.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(TIME_ZONE_MAX_LENGTH)
+  @IsTimeZone()
+  secondTimeZone?: string | null;
 }
 
 // Request body of PUT /api/v1/account/preferences/consent.

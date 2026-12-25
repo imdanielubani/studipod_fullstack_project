@@ -39,6 +39,7 @@ function records(): ExportRecords {
       timeFormat: '24h',
       dateFormat: 'iso',
       weekStart: 'sunday',
+      secondTimeZone: 'America/New_York',
       cookiePreferences: true,
       cookieAnalytics: false,
       consentUpdatedAt: NOW,
@@ -175,6 +176,7 @@ describe('exportDocument', () => {
       timeFormat: '24h',
       dateFormat: 'iso',
       weekStart: 'sunday',
+      secondTimeZone: 'America/New_York',
       updatedAt: NOW.toISOString(),
     });
     const defaults = exportDocument({ ...records(), preferences: null }, NOW) as {

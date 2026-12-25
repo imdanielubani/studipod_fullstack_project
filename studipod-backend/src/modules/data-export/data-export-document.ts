@@ -56,6 +56,7 @@ export interface ExportRecords {
     readonly timeFormat: string;
     readonly dateFormat: string;
     readonly weekStart: string;
+    readonly secondTimeZone: string | null;
     readonly cookiePreferences: boolean | null;
     readonly cookieAnalytics: boolean | null;
     readonly consentUpdatedAt: Date | null;
@@ -263,6 +264,7 @@ export function exportDocument(records: ExportRecords, now: Date): Record<string
             timeFormat: records.preferences.timeFormat,
             dateFormat: records.preferences.dateFormat,
             weekStart: records.preferences.weekStart,
+            secondTimeZone: records.preferences.secondTimeZone,
             updatedAt: records.preferences.updatedAt.toISOString(),
           }
         : null,

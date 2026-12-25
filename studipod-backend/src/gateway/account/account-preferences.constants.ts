@@ -28,6 +28,24 @@ export const DEFAULT_PREFERENCES = {
   weekStart: WeekStart;
 };
 
+/** Longest IANA timezone name accepted for the calendar's second timezone. */
+export const TIME_ZONE_MAX_LENGTH = 64;
+
+/**
+ * The IANA timezone as given ("Asia/Kolkata"), or null when the runtime doesn't know it. The
+ * name is kept as sent: the runtime would rename some zones to older spellings
+ * ("Asia/Calcutta") that browsers no longer list.
+ */
+export function knownTimeZone(value: string): string | null {
+  if (value.length === 0 || value.length > TIME_ZONE_MAX_LENGTH) return null;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 /** Where a cookie choice was made: the banner, Settings, or adopted from the device at log in. */
 export const CONSENT_SOURCES = ['banner', 'settings', 'sign-in'] as const;
 export type ConsentSourceName = (typeof CONSENT_SOURCES)[number];
