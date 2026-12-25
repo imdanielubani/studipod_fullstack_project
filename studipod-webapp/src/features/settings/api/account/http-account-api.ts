@@ -125,6 +125,8 @@ export const accountPreferencesSchema: z.ZodType<AccountPreferences> = z.object(
   timeFormat: z.enum(['12h', '24h']),
   dateFormat: z.enum(DATE_FORMATS),
   weekStart: z.enum(WEEK_STARTS),
+  // Older API versions don't send the second timezone: read as none.
+  secondTimeZone: z.string().min(1).nullable().default(null),
   updatedAt: iso.nullable(),
   // Older API versions don't send the cookie choices: read as not chosen yet.
   cookies: z.object({ preferences: z.boolean(), analytics: z.boolean() }).nullable().default(null),

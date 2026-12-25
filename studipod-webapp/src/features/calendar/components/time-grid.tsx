@@ -17,7 +17,9 @@ import { formatClock, formatClockMinutes } from '@/lib/utilities/clock';
 import { nowMinutes, today } from '../lib/calendar-clock';
 import { dayOfMonth, shortDate, shortWeekday, toClock, type IsoDate } from '../lib/calendar-dates';
 import { eventsOn, isUpcoming, type CalendarEvent } from '../lib/calendar-events';
-import { CALENDAR_ROUTES, EXAM_DAYS, SECOND_TIMEZONE } from '../lib/sample-calendar';
+import { examDayOn, type CalendarExams } from '../lib/calendar-exams';
+import { CALENDAR_ROUTES } from '../lib/sample-calendar';
+import { useCalendarExams } from '../lib/use-calendar-exams';
 import { eventBlockClass, EventTitle, useEventLabel } from './calendar-bits';
 
 export type TimeGridLayout = {
@@ -30,12 +32,20 @@ export type TimeGridLayout = {
 export const WEEK_LAYOUT: TimeGridLayout = { startHour: 7, endHour: 23, hourHeight: 60 };
 export const DAY_LAYOUT: TimeGridLayout = { startHour: 8, endHour: 23, hourHeight: 64 };
 
+/** The second timezone's column: its short label, yours, and how far ahead it is. */
+export type SecondZoneHours = {
+  short: string;
+  homeShort: string;
+  differenceMinutes: number;
+};
+
 type TimeGridProps = {
   days: readonly IsoDate[];
   events: readonly CalendarEvent[];
   layout: TimeGridLayout;
   variant: 'week' | 'day';
-  showSecondTimezone: boolean;
+  /** The second timezone's hours down the left; null shows only yours. */
+  second: SecondZoneHours | null;
   selectedId: string | null;
   onSelect: (event: CalendarEvent, anchor: HTMLElement) => void;
   /** Shown over the grid when nothing is booked ("Nothing booked this week"). */
@@ -52,12 +62,14 @@ export function TimeGrid({
   events,
   layout,
   variant,
-  showSecondTimezone,
+  second,
   selectedId,
   onSelect,
   overlay,
 }: TimeGridProps) {
   const t = useTranslations('Calendar.grid');
+  const exams = useCalendarExams();
+  const showSecondTimezone = second !== null;
   const hours = Array.from(
     { length: layout.endHour - layout.startHour },
     (_, index) => layout.startHour + index,
@@ -72,9 +84,9 @@ export function TimeGrid({
       <div className={cn(isWeek && 'min-w-[540px]')}>
         {isWeek ? (
           <div className="flex">
-            <GutterHeading isVisible={showSecondTimezone} className={gutter} />
+            <GutterHeading second={second} className={gutter} />
             {days.map((date) => (
-              <DayHeading key={date} date={date} />
+              <DayHeading key={date} date={date} exams={exams} />
             ))}
           </div>
         ) : null}
@@ -87,9 +99,9 @@ export function TimeGrid({
                 className="absolute inset-x-0 flex -translate-y-1/2 gap-2 pr-2 text-caption whitespace-nowrap text-fg-secondary"
                 style={{ top: index * layout.hourHeight }}
               >
-                {showSecondTimezone ? (
+                {second ? (
                   <span className="w-14 text-link">
-                    {formatClockMinutes((hour + SECOND_TIMEZONE.offsetHours) * 60)}
+                    {formatClockMinutes(hour * 60 + second.differenceMinutes)}
                   </span>
                 ) : null}
                 <span className="ml-auto">{formatClockMinutes(hour * 60)}</span>
@@ -127,24 +139,29 @@ export function TimeGrid({
   );
 }
 
-function GutterHeading({ isVisible, className }: { isVisible: boolean; className: string }) {
-  const t = useTranslations('Calendar.grid');
+function GutterHeading({
+  second,
+  className,
+}: {
+  second: SecondZoneHours | null;
+  className: string;
+}) {
   return (
     <div className={cn('flex shrink-0 items-end gap-2 pr-2 pb-1 text-caption', className)}>
-      {isVisible ? (
+      {second ? (
         <>
-          <span className="w-14 text-link">{SECOND_TIMEZONE.short}</span>
-          <span className="ml-auto text-fg-secondary">{t('homeShort')}</span>
+          <span className="w-14 text-link">{second.short}</span>
+          <span className="ml-auto text-fg-secondary">{second.homeShort}</span>
         </>
       ) : null}
     </div>
   );
 }
 
-function DayHeading({ date }: { date: IsoDate }) {
+function DayHeading({ date, exams }: { date: IsoDate; exams: CalendarExams | null }) {
   const t = useTranslations('Calendar.grid');
   const isToday = date === today();
-  const examDay = EXAM_DAYS.find((day) => day.date === date);
+  const examDay = examDayOn(exams, date);
   return (
     <div
       className={cn(

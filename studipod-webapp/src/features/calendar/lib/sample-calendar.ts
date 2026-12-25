@@ -55,8 +55,8 @@ export const SECOND_TIMEZONE = {
 export type ExamDay = {
   id: string;
   date: IsoDate;
-  /** "Morning", or a start time. */
-  time: string;
+  /** "Morning", or a start time ("13:30"); null when none is saved. */
+  time: string | null;
   number: number;
 };
 

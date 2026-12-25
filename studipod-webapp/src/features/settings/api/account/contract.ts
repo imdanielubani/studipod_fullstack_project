@@ -164,6 +164,8 @@ export type AccountPreferences = {
   timeFormat: ClockFormat;
   dateFormat: DateFormat;
   weekStart: WeekStart;
+  /** Calendar's second timezone (IANA, "America/New_York"); null shows none. */
+  secondTimeZone: string | null;
   /** When a choice was last saved; null while the defaults apply. */
   updatedAt: string | null;
   /** Cookie choices; null until the candidate makes one. Strictly necessary are always on. */
@@ -179,6 +181,7 @@ export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
   timeFormat: '12h',
   dateFormat: 'weekday',
   weekStart: 'monday',
+  secondTimeZone: null,
   updatedAt: null,
   cookies: null,
   consentUpdatedAt: null,
@@ -186,7 +189,10 @@ export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
 
 /** Only what changes. */
 export type AccountPreferencesChange = Partial<
-  Pick<AccountPreferences, 'language' | 'timeFormat' | 'dateFormat' | 'weekStart'>
+  Pick<
+    AccountPreferences,
+    'language' | 'timeFormat' | 'dateFormat' | 'weekStart' | 'secondTimeZone'
+  >
 >;
 
 /** Stable error codes the screens branch on (`ApiError.code`). */

@@ -42,7 +42,6 @@
     },
     "grid": {
       "hours": "Hours",
-      "homeShort": "GMT+0",
       "examDay": "Exam day {number}",
       "now": "Now, {time}",
       "openDay": "Open {date} in Day view",
@@ -51,8 +50,8 @@
       "missedPill": "Missed · {name}",
       "more": "+{count} more",
       "newAt": "+ {time}",
-      "footnote": "Times in Europe/London (GMT+0). Your partners see sessions in their own time.",
-      "footnoteSecond": "Left column: New York (GMT−5). Right column: your time, Europe/London (GMT+0).",
+      "footnote": "Times in {name} ({offset}). Your partners see sessions in their own time.",
+      "footnoteSecond": "Left column: {city} ({secondOffset}). Right column: your time, {name} ({offset}).",
       "monthFootnote": "Past sessions are grey; cancelled ones are struck through. Exam days show in red. Select a day to open it in Day view.",
       "examMonthFootnote": "Exam days come from your onboarding ({exam} · {month}). Change them in <link>My exams</link>."
     },
@@ -70,6 +69,7 @@
       "when": "{date} · {time}",
       "name": "{exam} · exam day {number}",
       "see": "See {month} · {days} days to go",
+      "seeMonth": "See {month}",
       "back": "Back to {month}"
     },
     "comingUp": {
@@ -96,7 +96,16 @@
       "title": "Timezone",
       "current": "{name} · {offset}",
       "show": "Show a second timezone",
-      "showing": "Also showing {city} ({offset})"
+      "showing": "Also showing {city} ({offset})",
+      "secondLabel": "Second timezone",
+      "none": "None",
+      "sheetTitle": "Second timezone",
+      "close": "Close",
+      "search": "Search timezones",
+      "more": "Type to find {count} more timezones",
+      "noResults": "No timezone matches “{query}”.",
+      "saveFailedTitle": "Your second timezone wasn’t saved",
+      "saveFailedBody": "Check your connection and try again."
     },
     "banner": {
       "title": "Google Calendar sync stopped",
@@ -176,6 +185,7 @@
       "examDaysSummary": "{exam} · exam days",
       "examMonthHeading": "Exam days · {exam}",
       "examDayTitle": "Exam day {number} · {time}",
+      "examDayTitleNoTime": "Exam day {number}",
       "examMonthFootnote": "From your onboarding. Change them in My exams.",
       "backTo": "Back to {month}",
       "comingUp": "Coming up & recent",

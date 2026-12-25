@@ -20,7 +20,8 @@ import {
   type IsoDate,
 } from '../lib/calendar-dates';
 import { dotFor, type CalendarEvent } from '../lib/calendar-events';
-import { EXAM_DAYS } from '../lib/sample-calendar';
+import { examDayOn, type CalendarExams } from '../lib/calendar-exams';
+import { useCalendarExams } from '../lib/use-calendar-exams';
 
 /** Monday first; shown from the first day of the week chosen in Settings. */
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
@@ -53,6 +54,7 @@ export function MiniMonth({
   onMonthChange,
 }: MiniMonthProps) {
   const t = useTranslations('Calendar.miniMonth');
+  const exams = useCalendarExams();
   const [shown, setShown] = useState(startOfMonth(date));
   // Follow the page when its date moves to another month.
   const [lastDate, setLastDate] = useState(date);
@@ -120,11 +122,12 @@ export function MiniMonth({
                   isInMonth={isSameMonth(day, shown)}
                   isSelected={day === date}
                   dot={dotFor(events, day)}
+                  isExam={examDayOn(exams, day) !== undefined}
                   isLarge={isLarge}
                   onSelect={onSelectDate}
                   label={t('day', {
                     date: longDate(day),
-                    marks: marksOf(day, dotFor(events, day), t),
+                    marks: marksOf(day, dotFor(events, day), exams, t),
                   })}
                 />
               ))}
@@ -138,10 +141,15 @@ export function MiniMonth({
 
 type Translate = ReturnType<typeof useTranslations<'Calendar.miniMonth'>>;
 
-function marksOf(day: IsoDate, dot: 'upcoming' | 'past' | null, t: Translate): string {
+function marksOf(
+  day: IsoDate,
+  dot: 'upcoming' | 'past' | null,
+  exams: CalendarExams | null,
+  t: Translate,
+): string {
   const marks = [
     day === today() ? t('today') : null,
-    EXAM_DAYS.some((exam) => exam.date === day) ? t('examDay') : null,
+    examDayOn(exams, day) ? t('examDay') : null,
     dot === 'upcoming' ? t('booked') : null,
     dot === 'past' ? t('past') : null,
   ].filter(Boolean);
@@ -153,6 +161,7 @@ function DayButton({
   isInMonth,
   isSelected,
   dot,
+  isExam,
   isLarge,
   onSelect,
   label,
@@ -161,11 +170,11 @@ function DayButton({
   isInMonth: boolean;
   isSelected: boolean;
   dot: 'upcoming' | 'past' | null;
+  isExam: boolean;
   isLarge: boolean;
   onSelect: (date: IsoDate) => void;
   label: string;
 }) {
-  const isExam = EXAM_DAYS.some((exam) => exam.date === day);
   return (
     <span role="gridcell" className="grid place-items-center">
       <button

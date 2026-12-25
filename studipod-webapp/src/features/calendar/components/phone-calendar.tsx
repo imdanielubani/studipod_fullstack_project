@@ -9,12 +9,13 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+import { notify } from '@/components/ui/toast';
 import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { nowMinutes, SAMPLE_TODAY, today } from '../lib/calendar-clock';
+import { nowMinutes, today } from '../lib/calendar-clock';
 import {
   dayOfMonth,
   isSameMonth,
@@ -29,15 +30,11 @@ import {
   type IsoDate,
 } from '../lib/calendar-dates';
 import { comingUpAndRecent, eventsOn, type CalendarEvent } from '../lib/calendar-events';
-import { useCalendarStore } from '../lib/calendar-store';
+import { examDayOn, nextExamDay, type CalendarExams } from '../lib/calendar-exams';
+import { useCalendarExams } from '../lib/use-calendar-exams';
+import { useCalendarTimezones } from '../lib/use-calendar-timezones';
 import { useGoogleSync } from '../lib/use-google-sync';
-import {
-  CALENDAR_ROUTES,
-  CALENDAR_VIEWS,
-  EXAM_DAYS,
-  EXAM_NAME,
-  type ExamDay,
-} from '../lib/sample-calendar';
+import { CALENDAR_ROUTES, CALENDAR_VIEWS, type ExamDay } from '../lib/sample-calendar';
 import {
   CALENDAR_CARD,
   eventBarClass,
@@ -56,8 +53,6 @@ import {
 } from './calendar-states';
 import { MiniMonth } from './mini-month';
 import { TimeGrid, type TimeGridLayout } from './time-grid';
-
-const FIRST_EXAM_DAY = EXAM_DAYS[0]?.date ?? SAMPLE_TODAY;
 
 /** Phones: 07:00 to 23:00, 64px an hour (room for a session's three lines), in a card that scrolls. */
 const PHONE_DAY_LAYOUT: TimeGridLayout = { startHour: 7, endHour: 23, hourHeight: 64 };
@@ -82,22 +77,35 @@ export function PhoneCalendar({
   onConnect,
 }: CalendarViewProps) {
   const t = useTranslations('Calendar');
+  const router = useRouter();
   const syncStatus = useGoogleSync().status;
-  const showSecondTimezone = useCalendarStore((state) => state.showSecondTimezone);
-  const setShowSecondTimezone = useCalendarStore((state) => state.setShowSecondTimezone);
+  const zones = useCalendarTimezones();
+  const { isLive, isShowingSecond, setShowSecond, chooseSecond } = zones;
 
-  const trailing = useMemo(
-    () => (
+  const trailing = useMemo(() => {
+    // The sample's switch flips here; with the API the zone is chosen on Sync calendar, and
+    // hiding it saves none to the account.
+    const toggleSecond = async () => {
+      if (!isLive) return setShowSecond(!isShowingSecond);
+      if (!isShowingSecond) return router.push(CALENDAR_ROUTES.sync);
+      if (!(await chooseSecond(null))) {
+        notify.error({
+          title: t('timezone.saveFailedTitle'),
+          description: t('timezone.saveFailedBody'),
+          dismissLabel: t('toasts.dismiss'),
+        });
+      }
+    };
+    return (
       <PhoneMenu
-        isSecondTimezoneOn={showSecondTimezone}
+        isSecondTimezoneOn={isShowingSecond}
         onSelect={(action) => {
           if (action === 'today') go(view, today());
-          if (action === 'timezone') setShowSecondTimezone(!showSecondTimezone);
+          if (action === 'timezone') void toggleSecond();
         }}
       />
-    ),
-    [go, setShowSecondTimezone, showSecondTimezone, view],
-  );
+    );
+  }, [go, view, isLive, isShowingSecond, setShowSecond, chooseSecond, router, t]);
   usePhonePageHeader({
     title: t('title'),
     backHref: SHELL_ROUTES.home,
@@ -189,7 +197,9 @@ type PhoneViewProps = {
 
 function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
   const t = useTranslations('Calendar.phone');
-  const isExamMonth = isSameMonth(date, FIRST_EXAM_DAY);
+  const exams = useCalendarExams();
+  const examDay = exams ? nextExamDay(exams, today()) : null;
+  const isExamMonth = exams !== null && examDay !== null && isSameMonth(date, examDay);
   const onDay = eventsOn(events, date);
 
   return (
@@ -207,8 +217,8 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
 
       {isExamMonth ? (
         <>
-          <PhoneSection heading={t('examMonthHeading', { exam: EXAM_NAME })}>
-            {EXAM_DAYS.map((day) => (
+          <PhoneSection heading={t('examMonthHeading', { exam: exams.name })}>
+            {exams.days.map((day) => (
               <ExamDayCard key={day.id} day={day} />
             ))}
           </PhoneSection>
@@ -219,22 +229,24 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
         </>
       ) : (
         <>
-          <PhoneSection heading={t('examDaysHeading')}>
-            <button
-              type="button"
-              onClick={() => go('month', FIRST_EXAM_DAY)}
-              className={cn(PHONE_CARD, 'cursor-pointer')}
-            >
-              <span aria-hidden className="w-1 self-stretch rounded-full bg-danger-fg" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-body-md font-medium text-fg">
-                  {t('examDaysSummary', { exam: EXAM_NAME })}
+          {exams && examDay ? (
+            <PhoneSection heading={t('examDaysHeading')}>
+              <button
+                type="button"
+                onClick={() => go('month', examDay)}
+                className={cn(PHONE_CARD, 'cursor-pointer')}
+              >
+                <span aria-hidden className="w-1 self-stretch rounded-full bg-danger-fg" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-body-md font-medium text-fg">
+                    {t('examDaysSummary', { exam: exams.name })}
+                  </span>
+                  <span className="text-caption text-fg-secondary">{examDaysLine(exams)}</span>
                 </span>
-                <span className="text-caption text-fg-secondary">{examDaysLine()}</span>
-              </span>
-              <ExamBadge />
-            </button>
-          </PhoneSection>
+                <ExamBadge />
+              </button>
+            </PhoneSection>
+          ) : null}
           <PhoneSection heading={longDate(date)}>
             {onDay.length === 0 ? (
               <p className="text-body-sm text-fg-secondary">{t('nothingOnDay')}</p>
@@ -280,12 +292,14 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
   );
 }
 
-function examDaysLine(): string {
-  const [first, second] = EXAM_DAYS;
-  if (!first || !second) return '';
-  const firstDate = dayMonthYear(first.date);
-  const secondDate = dayMonth(second.date);
-  return `${firstDate} (${examTimeWords(first.time)}) · ${secondDate} (${formatClock(second.time)})`;
+/** "15 Sep 2027 (morning) · 16 Sep (1:30 PM)": the first day with its year, then the rest. */
+function examDaysLine(exams: CalendarExams): string {
+  return exams.days
+    .map((day, index) => {
+      const date = index === 0 ? dayMonthYear(day.date) : dayMonth(day.date);
+      return day.time ? `${date} (${examTimeWords(day.time)})` : date;
+    })
+    .join(' · ');
 }
 
 /** "morning" mid-sentence, or a start time as "1:30 PM". */
@@ -296,6 +310,7 @@ function examTimeWords(time: string): string {
 
 function PhoneWeek({ date, events, go, onSelect }: PhoneViewProps) {
   const t = useTranslations('Calendar');
+  const exams = useCalendarExams();
   const labels = rangeLabels('week', date);
   return (
     <>
@@ -316,7 +331,7 @@ function PhoneWeek({ date, events, go, onSelect }: PhoneViewProps) {
       </div>
       {weekOf(date).map((day) => {
         const onDay = eventsOn(events, day);
-        const examDay = EXAM_DAYS.find((entry) => entry.date === day);
+        const examDay = examDayOn(exams, day);
         return (
           <PhoneSection key={day} heading={longDate(day)} isToday={day === today()}>
             {examDay ? <ExamDayCard day={examDay} /> : null}
@@ -405,7 +420,7 @@ function PhoneDay({
           events={events}
           layout={PHONE_DAY_LAYOUT}
           variant="day"
-          showSecondTimezone={false}
+          second={null}
           selectedId={selectedId}
           onSelect={onSelect}
         />
@@ -461,7 +476,9 @@ function ExamDayCard({ day }: { day: ExamDay }) {
       <span aria-hidden className="w-1 self-stretch rounded-full bg-danger-fg" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body-md font-medium text-fg">
-          {t('examDayTitle', { number: day.number, time: formatClock(day.time) })}
+          {day.time
+            ? t('examDayTitle', { number: day.number, time: formatClock(day.time) })
+            : t('examDayTitleNoTime', { number: day.number })}
         </span>
         <span className="text-caption text-fg-secondary">{preferredDate(day.date)}</span>
       </span>

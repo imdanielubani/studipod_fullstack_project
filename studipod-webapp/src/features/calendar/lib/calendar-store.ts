@@ -3,8 +3,9 @@ import { create } from 'zustand';
 import type { CalendarPreview } from './sample-calendar';
 
 /**
- * Calendar page settings held in memory for this visit: the second timezone (a view setting
- * only), and the sync state a design preview (`?preview=connected` or `sync-stopped`) starts
+ * Calendar page settings held in memory for this visit: the built-in sample's second timezone
+ * switch (with the API the second timezone is saved to the account, see
+ * `use-calendar-timezones.ts`), and the sync state a design preview (`?preview=connected` or `sync-stopped`) starts
  * the page in. Real Google Calendar sync is read from the API (see `use-google-sync.ts`).
  */
 export type SyncStatus = 'off' | 'connected' | 'stopped';

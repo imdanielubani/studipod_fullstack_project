@@ -17,7 +17,8 @@ import {
   type IsoDate,
 } from '../lib/calendar-dates';
 import { eventsOn, isUpcoming, type CalendarEvent } from '../lib/calendar-events';
-import { EXAM_DAYS, EXAM_NAME } from '../lib/sample-calendar';
+import { examDayOn } from '../lib/calendar-exams';
+import { useCalendarExams } from '../lib/use-calendar-exams';
 import { eventBlockClass, useEventLabel } from './calendar-bits';
 
 /** Sessions shown in a day before "+1 more". */
@@ -40,6 +41,7 @@ type MonthGridProps = {
 export function MonthGrid({ date, events, selectedId, onSelect, onOpenDay }: MonthGridProps) {
   const t = useTranslations('Calendar');
   const label = useEventLabel();
+  const exams = useCalendarExams();
   const days = monthGrid(date);
 
   return (
@@ -59,7 +61,7 @@ export function MonthGrid({ date, events, selectedId, onSelect, onOpenDay }: Mon
           {days.map((day) => {
             const inMonth = isSameMonth(day, date);
             const isToday = day === today();
-            const examDay = EXAM_DAYS.find((entry) => entry.date === day);
+            const examDay = examDayOn(exams, day);
             const onDay = eventsOn(events, day);
             const hidden = onDay.length - MAX_PILLS;
             return (
@@ -92,7 +94,12 @@ export function MonthGrid({ date, events, selectedId, onSelect, onOpenDay }: Mon
                 </span>
                 {examDay ? (
                   <span className="pointer-events-none relative truncate rounded-sm border border-danger-subtle bg-danger-bg px-1.5 py-0.5 text-caption text-danger-fg">
-                    {t('grid.examPill', { exam: EXAM_NAME, time: formatClock(examDay.time) })}
+                    {examDay.time
+                      ? t('grid.examPill', {
+                          exam: exams?.name ?? '',
+                          time: formatClock(examDay.time),
+                        })
+                      : exams?.name}
                   </span>
                 ) : null}
                 {onDay.slice(0, MAX_PILLS).map((event) => (

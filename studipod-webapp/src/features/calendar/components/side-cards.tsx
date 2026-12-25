@@ -3,13 +3,12 @@
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { SAMPLE_TODAY, today } from '../lib/calendar-clock';
+import { today } from '../lib/calendar-clock';
 import {
   daysBetween,
   monthLabel,
@@ -20,42 +19,50 @@ import {
 import type { CalendarEvent } from '../lib/calendar-events';
 import { useSyncedLine } from '@/features/settings/components/calendars/calendar-connections';
 
-import { useCalendarStore } from '../lib/calendar-store';
+import { nextExamDay, type CalendarExams } from '../lib/calendar-exams';
+import { useCalendarTimezones } from '../lib/use-calendar-timezones';
 import { useGoogleSync } from '../lib/use-google-sync';
-import { EXAM_DAYS, EXAM_NAME, HOME_TIMEZONE, SECOND_TIMEZONE } from '../lib/sample-calendar';
 import { CALENDAR_CARD, CARD_TITLE, EventStatusBadge, ExamBadge } from './calendar-bits';
+import { SecondTimezoneControl } from './second-timezone';
 
 const SIDE_CARD = cn(CALENDAR_CARD, 'flex flex-col gap-3 p-4');
 const LINK_BUTTON =
   '-mx-1 cursor-pointer self-start rounded-sm px-1 text-left text-body-md font-medium text-link transition-colors duration-150 hover:underline focus-visible:shadow-focus focus-visible:outline-none';
 
-const FIRST_EXAM = EXAM_DAYS[0]?.date ?? SAMPLE_TODAY;
-
-/** "Your exam days": both Final FRCA days, and a way to the exam month and back. */
+/**
+ * "Your exam days": the main exam's days (the sample's two Final FRCA days), and a way to the
+ * exam month and back.
+ */
 export function ExamDaysCard({
+  exams,
   isShowingExamMonth,
   onShowExamMonth,
   onBack,
 }: {
+  exams: CalendarExams;
   isShowingExamMonth: boolean;
   onShowExamMonth: () => void;
   onBack: () => void;
 }) {
   const t = useTranslations('Calendar.examDays');
+  const target = nextExamDay(exams, today());
+  const daysLeft = daysBetween(today(), target);
   return (
     <section aria-labelledby="calendar-exam-days" className={SIDE_CARD}>
       <h2 id="calendar-exam-days" className={CARD_TITLE}>
         {t('title')}
       </h2>
       <ul className="flex flex-col gap-3">
-        {EXAM_DAYS.map((day) => (
+        {exams.days.map((day) => (
           <li key={day.id} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 flex-col">
               <span className="text-caption text-fg-secondary">
-                {t('when', { date: preferredDate(day.date), time: formatClock(day.time) })}
+                {day.time
+                  ? t('when', { date: preferredDate(day.date), time: formatClock(day.time) })
+                  : preferredDate(day.date)}
               </span>
               <span className="text-body-sm font-medium text-fg">
-                {t('name', { exam: EXAM_NAME, number: day.number })}
+                {t('name', { exam: exams.name, number: day.number })}
               </span>
             </span>
             <ExamBadge />
@@ -69,7 +76,9 @@ export function ExamDaysCard({
       >
         {isShowingExamMonth
           ? t('back', { month: monthLabel(today()) })
-          : t('see', { month: monthLabel(FIRST_EXAM), days: daysBetween(today(), FIRST_EXAM) })}
+          : daysLeft > 0
+            ? t('see', { month: monthLabel(target), days: daysLeft })
+            : t('seeMonth', { month: monthLabel(target) })}
       </button>
     </section>
   );
@@ -223,29 +232,24 @@ export function SyncCard({
   );
 }
 
-/** Your timezone, and a second one shown beside it in Week and Day. */
+/**
+ * Your timezone (the saved region's), and a second one shown beside it in Week and Day:
+ * saved to the account with the API, the sample's New York switch otherwise.
+ */
 export function TimezoneCard() {
   const t = useTranslations('Calendar.timezone');
-  const isOn = useCalendarStore((state) => state.showSecondTimezone);
-  const setShow = useCalendarStore((state) => state.setShowSecondTimezone);
+  const zones = useCalendarTimezones();
   return (
     <section aria-labelledby="calendar-timezone" className={SIDE_CARD}>
       <h2 id="calendar-timezone" className={CARD_TITLE}>
         {t('title')}
       </h2>
       <p className="text-body-sm font-medium text-fg">
-        {t('current', { name: HOME_TIMEZONE.name, offset: HOME_TIMEZONE.offset })}
+        {t('current', { name: zones.home.name, offset: zones.home.offset })}
       </p>
-      <Switch
-        label={
-          <span className="text-body-sm font-normal text-fg-secondary">
-            {isOn
-              ? t('showing', { city: SECOND_TIMEZONE.city, offset: SECOND_TIMEZONE.offset })
-              : t('show')}
-          </span>
-        }
-        checked={isOn}
-        onChange={setShow}
+      <SecondTimezoneControl
+        zones={zones}
+        labelClassName="text-body-sm font-normal text-fg-secondary"
       />
     </section>
   );

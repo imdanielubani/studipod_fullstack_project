@@ -15,7 +15,7 @@ import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { SAMPLE_TODAY, today } from '../lib/calendar-clock';
+import { today } from '../lib/calendar-clock';
 import { isSameMonth, monthLabel, weekOf, type IsoDate } from '../lib/calendar-dates';
 import {
   buildEvents,
@@ -23,15 +23,16 @@ import {
   hasEventsIn,
   type CalendarEvent,
 } from '../lib/calendar-events';
+import { nextExamDay, type CalendarExams } from '../lib/calendar-exams';
 import { rangeLabels, stepDate } from '../lib/calendar-nav';
 import { useCalendarStore } from '../lib/calendar-store';
+import { useCalendarExams } from '../lib/use-calendar-exams';
+import { useCalendarTimezones } from '../lib/use-calendar-timezones';
 import { useGoogleSync } from '../lib/use-google-sync';
 import {
   CALENDAR_ROUTES,
   CALENDAR_VIEWS,
   DEFAULT_VIEW,
-  EXAM_DAYS,
-  EXAM_NAME,
   initialDateFor,
   type CalendarPreview,
   type CalendarView,
@@ -55,7 +56,6 @@ import { DAY_LAYOUT, TimeGrid, WEEK_LAYOUT } from './time-grid';
 /** How long the sample "loading" lasts after Try again. */
 const RETRY_LOADING_MS = 900;
 
-const FIRST_EXAM_DAY = EXAM_DAYS[0]?.date ?? SAMPLE_TODAY;
 /** Phones open on the month with its agenda, as designed. */
 const PHONE_DEFAULT_VIEW: CalendarView = 'month';
 
@@ -196,7 +196,9 @@ function WideCalendar({
 }: CalendarViewProps) {
   const t = useTranslations('Calendar');
   const syncStatus = useGoogleSync().status;
-  const isExamMonth = view === 'month' && isSameMonth(date, FIRST_EXAM_DAY);
+  const exams = useCalendarExams();
+  const examDay = exams ? nextExamDay(exams, today()) : null;
+  const isExamMonth = view === 'month' && examDay !== null && isSameMonth(date, examDay);
   // Connected: the sync settings. Off, or stopped: connect (again).
   const onSync = syncStatus === 'connected' ? onOpenSettings : onConnect;
 
@@ -222,7 +224,7 @@ function WideCalendar({
               onOpenDay={(day) => go('day', day)}
             />
           </div>
-          <Footnote view={view} date={date} />
+          <Footnote view={view} date={date} exams={exams} />
         </section>
 
         <aside
@@ -246,13 +248,16 @@ function WideCalendar({
             </div>
           </div>
           <div className="flex flex-col gap-5 xl:contents">
-            <div className="xl:order-2">
-              <ExamDaysCard
-                isShowingExamMonth={isExamMonth}
-                onShowExamMonth={() => go('month', FIRST_EXAM_DAY)}
-                onBack={() => go('month', today())}
-              />
-            </div>
+            {exams && examDay ? (
+              <div className="xl:order-2">
+                <ExamDaysCard
+                  exams={exams}
+                  isShowingExamMonth={isExamMonth}
+                  onShowExamMonth={() => go('month', examDay)}
+                  onBack={() => go('month', today())}
+                />
+              </div>
+            ) : null}
             <div className="xl:order-4">
               <SyncCard onConnect={onConnect} onOpenSettings={onOpenSettings} />
             </div>
@@ -383,7 +388,7 @@ function CalendarBody({
   onRetry: () => void;
   onOpenDay: (date: IsoDate) => void;
 }) {
-  const showSecondTimezone = useCalendarStore((state) => state.showSecondTimezone);
+  const zones = useCalendarTimezones();
 
   if (loadState === 'loading') return <CalendarLoadingBody />;
   if (loadState === 'error') return <CalendarError onRetry={onRetry} />;
@@ -408,7 +413,15 @@ function CalendarBody({
       events={events}
       layout={view === 'week' ? WEEK_LAYOUT : DAY_LAYOUT}
       variant={view}
-      showSecondTimezone={showSecondTimezone}
+      second={
+        zones.isShowingSecond && zones.second
+          ? {
+              short: zones.second.short,
+              homeShort: zones.home.short,
+              differenceMinutes: zones.differenceOn(days[0] ?? date),
+            }
+          : null
+      }
       selectedId={selectedId}
       onSelect={onSelect}
       overlay={isEmpty ? <NothingBooked isDay={view === 'day'} /> : undefined}
@@ -416,15 +429,28 @@ function CalendarBody({
   );
 }
 
-function Footnote({ view, date }: { view: CalendarView; date: IsoDate }) {
+function Footnote({
+  view,
+  date,
+  exams,
+}: {
+  view: CalendarView;
+  date: IsoDate;
+  exams: CalendarExams | null;
+}) {
   const t = useTranslations('Calendar.grid');
-  const showSecondTimezone = useCalendarStore((state) => state.showSecondTimezone);
-  let text: ReactNode = showSecondTimezone ? t('footnoteSecond') : t('footnote');
+  const { home, second, isShowingSecond } = useCalendarTimezones();
+  const homeZone = { name: home.name, offset: home.offset };
+  let text: ReactNode =
+    isShowingSecond && second
+      ? t('footnoteSecond', { ...homeZone, city: second.city, secondOffset: second.offset })
+      : t('footnote', homeZone);
   if (view === 'month') text = t('monthFootnote');
-  if (view === 'month' && isSameMonth(date, FIRST_EXAM_DAY)) {
+  const examDay = exams ? nextExamDay(exams, today()) : null;
+  if (view === 'month' && exams && examDay && isSameMonth(date, examDay)) {
     text = t.rich('examMonthFootnote', {
-      exam: EXAM_NAME,
-      month: monthLabel(FIRST_EXAM_DAY),
+      exam: exams.name,
+      month: monthLabel(examDay),
       link: (chunks) => (
         <Link href={CALENDAR_ROUTES.myExams} className="font-medium text-link hover:underline">
           {chunks}

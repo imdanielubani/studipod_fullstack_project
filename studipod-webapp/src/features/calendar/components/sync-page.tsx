@@ -4,28 +4,27 @@ import { useTranslations } from 'next-intl';
 
 import { PageIntro } from '@/components/layout/page-intro';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { CalendarReturnToast } from '@/features/settings/hooks/use-calendar-return';
 import { cn } from '@/lib/utilities/cn';
 
-import { useCalendarStore } from '../lib/calendar-store';
+import { useCalendarTimezones } from '../lib/use-calendar-timezones';
 import { useGoogleSync } from '../lib/use-google-sync';
-import { CALENDAR_ROUTES, HOME_TIMEZONE, SECOND_TIMEZONE } from '../lib/sample-calendar';
+import { CALENDAR_ROUTES } from '../lib/sample-calendar';
 import { CALENDAR_CARD, CARD_TITLE } from './calendar-bits';
+import { SecondTimezoneControl } from './second-timezone';
 import { SyncSettingsPanel, useSyncFlow } from './sync-dialogs';
 
 /**
  * Sync calendar (design "Mobile / Calendar, sync"): Google Calendar's real status, and your
- * timezone with the second one. Phones open it from Calendar; it works the same on wider
+ * timezone with the second one (saved to the account with the API). Phones open it from Calendar; it works the same on wider
  * screens. Google sends people back here after connecting from Calendar.
  */
 export function SyncPage() {
   const t = useTranslations('Calendar');
   const google = useGoogleSync();
   const sync = google.status;
-  const isSecondOn = useCalendarStore((state) => state.showSecondTimezone);
-  const setSecond = useCalendarStore((state) => state.setShowSecondTimezone);
+  const zones = useCalendarTimezones();
   const flow = useSyncFlow();
   usePhonePageHeader({
     title: t('syncPanel.title'),
@@ -69,20 +68,9 @@ export function SyncPage() {
         )}
         <section className={cn(CALENDAR_CARD, 'flex flex-col gap-3 p-4')}>
           <p className="text-body-md font-medium text-fg">
-            {t('timezone.current', { name: HOME_TIMEZONE.name, offset: HOME_TIMEZONE.offset })}
+            {t('timezone.current', { name: zones.home.name, offset: zones.home.offset })}
           </p>
-          <Switch
-            label={
-              isSecondOn
-                ? t('timezone.showing', {
-                    city: SECOND_TIMEZONE.city,
-                    offset: SECOND_TIMEZONE.offset,
-                  })
-                : t('timezone.show')
-            }
-            checked={isSecondOn}
-            onChange={setSecond}
-          />
+          <SecondTimezoneControl zones={zones} />
         </section>
       </div>
       {flow.dialogs}
