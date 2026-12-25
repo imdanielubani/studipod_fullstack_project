@@ -37,6 +37,7 @@ export const FALLBACK_AREA_LABELS: Record<AuditArea, string> = {
   moderation: 'Moderation',
   feed: 'Feed',
   resources: 'Resource library',
+  billing: 'Billing',
   notifications: 'Notifications',
   emails: 'Emails',
   legal: 'Legal documents',

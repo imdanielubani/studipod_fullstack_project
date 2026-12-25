@@ -2,6 +2,7 @@ import { format, formatDistanceStrict, isSameDay } from 'date-fns';
 
 import type { HeaderStat } from '@/components/layout/page-header';
 import type { BadgeTone } from '@/components/ui/badge';
+import { formatUsd } from '@/features/subscription-management/lib/money';
 import { formatClockAt } from '@/lib/clock';
 
 import type { DashboardOverview, SupportPriority, SupportTopic } from '../api/contract';
@@ -58,10 +59,29 @@ export function kpiCards({ kpis }: DashboardOverview): KpiCard[] {
     );
   }
   if (kpis.activeSubscriptions) {
-    cards.push(untrackedCard('activeSubscriptions', 'Active subscriptions'));
+    if (kpis.activeSubscriptions.tracked) {
+      count(
+        'activeSubscriptions',
+        'Active subscriptions',
+        kpis.activeSubscriptions.value,
+        'Paying through Stripe now',
+      );
+    } else {
+      cards.push(untrackedCard('activeSubscriptions', 'Active subscriptions'));
+    }
   }
   if (kpis.monthlyRecurringRevenue) {
-    cards.push(untrackedCard('monthlyRecurringRevenue', 'Monthly recurring revenue'));
+    const mrr = kpis.monthlyRecurringRevenue;
+    cards.push(
+      mrr.tracked
+        ? {
+            key: 'monthlyRecurringRevenue',
+            label: 'Monthly recurring revenue',
+            value: formatUsd(mrr.valueCents),
+            detail: mrr.valueCents === 0 ? 'Nothing yet' : 'In US dollars, from subscriptions',
+          }
+        : untrackedCard('monthlyRecurringRevenue', 'Monthly recurring revenue'),
+    );
   }
   if (kpis.studySessions) {
     if (kpis.studySessions.tracked) {

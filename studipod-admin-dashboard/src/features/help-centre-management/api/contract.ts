@@ -17,6 +17,7 @@ export const HELP_ENDPOINTS = {
     `/admin/help/articles/${encodeURIComponent(id)}/versions/${version}`,
   restore: (id: string, version: number) =>
     `/admin/help/articles/${encodeURIComponent(id)}/versions/${version}/restore`,
+  feedback: (id: string) => `/admin/help/articles/${encodeURIComponent(id)}/feedback`,
 } as const;
 
 export const HELP_ERROR_CODES = {
@@ -44,6 +45,8 @@ export const HELP_LIMITS = {
   pageSize: 10,
   /** Articles shown per page under a topic. */
   articlesPerPage: 8,
+  /** "Was this helpful?" comments shown at once. */
+  feedbackPageSize: 10,
 } as const;
 
 /** Topic icons, named as the webapp names them, with how they read here. */
@@ -103,8 +106,23 @@ export const helpTopicSchema = z.object({
 });
 export type HelpTopic = z.infer<typeof helpTopicSchema>;
 
+/** What candidates answered to "Was this helpful?". */
+export const helpFeedbackStatsSchema = z.object({
+  helpful: z.number().int(),
+  notHelpful: z.number().int(),
+  total: z.number().int(),
+  /** Whole percent of "yes"; null with no answers yet. */
+  helpfulPercent: z.number().int().nullable(),
+});
+export type HelpFeedbackStats = z.infer<typeof helpFeedbackStatsSchema>;
+
+export const helpArticleListItemSchema = helpArticleSummarySchema.extend({
+  feedback: helpFeedbackStatsSchema,
+});
+export type HelpArticleListItem = z.infer<typeof helpArticleListItemSchema>;
+
 export const helpTopicWithArticlesSchema = helpTopicSchema.extend({
-  articles: z.array(helpArticleSummarySchema),
+  articles: z.array(helpArticleListItemSchema),
 });
 export type HelpTopicWithArticles = z.infer<typeof helpTopicWithArticlesSchema>;
 
@@ -161,6 +179,23 @@ export const helpVersionPageSchema = z.object({
 });
 export type HelpVersionPage = z.infer<typeof helpVersionPageSchema>;
 
+export const helpFeedbackSchema = helpFeedbackStatsSchema.extend({
+  comments: z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        comment: z.string(),
+        author: z.string(),
+        answeredAt: iso,
+      }),
+    ),
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+  }),
+});
+export type HelpFeedback = z.infer<typeof helpFeedbackSchema>;
+
 export type TopicInput = { title: string; description: string; icon: string };
 export type TopicChanges = Partial<TopicInput> & { visible?: boolean };
 export type ArticleInput = { topicId: string; title: string; summary: string };
@@ -189,4 +224,5 @@ export interface HelpApi {
   versions(id: string, page: number): Promise<HelpVersionPage>;
   version(id: string, version: number): Promise<HelpVersionDetail>;
   restore(id: string, version: number, revision: number): Promise<HelpArticleDetail>;
+  feedback(id: string, page: number): Promise<HelpFeedback>;
 }

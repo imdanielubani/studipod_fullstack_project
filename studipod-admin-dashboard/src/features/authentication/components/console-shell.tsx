@@ -12,7 +12,7 @@ import { useFeedWaitingCount } from '@/features/feed-moderation/api/queries';
 import { useLiveGroupReports } from '@/features/group-management/api/use-live-group-reports';
 import { useLiveOpenReports } from '@/features/moderation-management/api/use-live-open-reports';
 import { useLiveResourceReports } from '@/features/resource-management/api/use-live-resource-reports';
-import { useSupportSummary } from '@/features/support-management/api/queries';
+import { useLiveSupportSummary } from '@/features/support-management/api/use-live-support-summary';
 import { useAdminRealtimeConnection } from '@/services/realtime/use-admin-realtime';
 
 import { describeAdministrator, describeSignIn } from '../lib/identity';
@@ -39,12 +39,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     : false;
   const requestCounts = useRequestCounts(canSeeCatalogue && !hasEnded);
   const waiting = canSeeCatalogue ? (requestCounts.data?.waiting ?? 0) : 0;
-  // Tickets waiting for a first reply, from the support summary (refreshed every minute).
+  // Tickets waiting for a first reply: live from the socket, refreshed every minute.
   const canSeeTickets = administrator
     ? hasPermission(administrator.permissions, 'tickets.view')
     : false;
-  const supportSummary = useSupportSummary(canSeeTickets && !hasEnded);
-  const pendingTickets = canSeeTickets ? (supportSummary.data?.waitingFirstReply ?? 0) : 0;
+  const pendingTickets = useLiveSupportSummary(canSeeTickets && !hasEnded);
   // One /admin socket while signed in (none without NEXT_PUBLIC_WS_URL).
   useAdminRealtimeConnection(Boolean(administrator) && !hasEnded);
   // Open reports in the moderation queue: live from the socket, refreshed every minute.
@@ -52,7 +51,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     ? hasPermission(administrator.permissions, 'moderation.view')
     : false;
   const openReports = useLiveOpenReports(canSeeModeration && !hasEnded);
-  // Reported feed items waiting for an admin.
+  // Reported feed items waiting for an admin: live from the socket, refreshed every minute.
   const canSeeFeed = administrator ? hasPermission(administrator.permissions, 'feed.view') : false;
   const feedWaiting = useFeedWaitingCount(canSeeFeed && !hasEnded);
   // Open reports about study groups: live from the socket, refreshed every minute.

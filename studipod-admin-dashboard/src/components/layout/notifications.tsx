@@ -3,13 +3,16 @@
 import { differenceInMinutes, format, isToday, isYesterday, startOfDay } from 'date-fns';
 import {
   Bell,
+  Camera,
   CircleCheck,
   CreditCard,
   FileText,
   Flag,
   Inbox,
+  LifeBuoy,
   ShieldAlert,
   Users,
+  UsersRound,
   Video,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,7 +26,16 @@ import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 
 export type NotificationKind =
-  'report' | 'payment' | 'access' | 'video' | 'users' | 'resolved' | 'resource';
+  | 'report'
+  | 'payment'
+  | 'access'
+  | 'video'
+  | 'users'
+  | 'resolved'
+  | 'resource'
+  | 'ticket'
+  | 'group'
+  | 'feed';
 export type NotificationSeverity = 'danger' | 'warning' | 'info' | 'success';
 
 export type AdminNotification = {
@@ -48,6 +60,9 @@ const KIND_ICONS: Record<NotificationKind, LucideIcon> = {
   users: Users,
   resolved: CircleCheck,
   resource: FileText,
+  ticket: LifeBuoy,
+  group: UsersRound,
+  feed: Camera,
 };
 
 const SEVERITY_STYLES: Record<NotificationSeverity, string> = {

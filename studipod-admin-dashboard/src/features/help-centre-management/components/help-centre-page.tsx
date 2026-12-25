@@ -19,13 +19,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ConfirmDialog } from '@/features/examination-management/components/shared/dialogs';
+import { SelectField } from '@/features/examination-management/components/shared/controls';
 import { Pagination } from '@/features/examination-management/components/shared/data-list';
 import { cn } from '@/lib/utils';
 
 import {
   HELP_ICON_LABELS,
   HELP_LIMITS,
-  type HelpArticleSummary,
+  type HelpArticleListItem,
   type HelpOverview,
   type HelpTopicWithArticles,
 } from '../api/contract';
@@ -36,7 +37,15 @@ import {
   useReorderTopics,
   useUpdateTopic,
 } from '../api/queries';
-import { editedLine, moved, publishedLine } from '../lib/format';
+import {
+  ARTICLE_SORTS,
+  editedLine,
+  feedbackLine,
+  moved,
+  publishedLine,
+  sortArticles,
+  type ArticleSort,
+} from '../lib/format';
 import { useHelpPermissions } from '../lib/permissions';
 import { NewArticleDialog, TopicDialog } from './help-dialogs';
 import {
@@ -101,7 +110,7 @@ function ArticleRow({
   isMoving,
   onMove,
 }: {
-  article: HelpArticleSummary;
+  article: HelpArticleListItem;
   index: number;
   count: number;
   canManage: boolean;
@@ -125,7 +134,10 @@ function ArticleRow({
             </span>
             <span className="text-body-sm text-fg-secondary">{publishedLine(article)}</span>
           </span>
-          <span className="text-body-sm text-fg-secondary md:flex-1">{editedLine(article)}</span>
+          <span className="flex flex-col gap-0.5 text-body-sm text-fg-secondary md:flex-1">
+            <span>{editedLine(article)}</span>
+            <span>{feedbackLine(article.feedback)}</span>
+          </span>
         </span>
         <ChevronRight
           aria-hidden
@@ -163,12 +175,16 @@ function TopicCard({
   onOpen: (dialog: Dialog) => void;
 }) {
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<ArticleSort>('order');
   const reorder = useReorderArticles();
   const update = useUpdateTopic();
-  const pageCount = Math.max(1, Math.ceil(topic.articles.length / HELP_LIMITS.articlesPerPage));
+  const sorted = sortArticles(topic.articles, sort);
+  // Moving articles only makes sense in the order candidates see.
+  const canMove = canManage && sort === 'order';
+  const pageCount = Math.max(1, Math.ceil(sorted.length / HELP_LIMITS.articlesPerPage));
   const current = Math.min(page, pageCount);
   const first = (current - 1) * HELP_LIMITS.articlesPerPage;
-  const visible = topic.articles.slice(first, first + HELP_LIMITS.articlesPerPage);
+  const visible = sorted.slice(first, first + HELP_LIMITS.articlesPerPage);
   const motion = enter(index);
   const headingId = `help-topic-${topic.id}`;
 
@@ -273,6 +289,25 @@ function TopicCard({
         </div>
       ) : (
         <>
+          {topic.articles.length > 1 ? (
+            <div className="flex flex-col gap-1 border-b border-line px-4 py-3 md:flex-row md:items-end md:gap-4 md:px-5">
+              <SelectField
+                label="Sort articles"
+                options={ARTICLE_SORTS}
+                value={sort}
+                onChange={(next) => {
+                  setSort(next as ArticleSort);
+                  setPage(1);
+                }}
+                className="md:w-64"
+              />
+              {canManage && !canMove ? (
+                <p className="text-body-sm text-fg-secondary md:pb-2.5">
+                  Choose Order candidates see to move articles.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <ul className="divide-y divide-line" aria-busy={reorder.isPending}>
             {visible.map((article, offset) => (
               <ArticleRow
@@ -280,7 +315,7 @@ function TopicCard({
                 article={article}
                 index={first + offset}
                 count={topic.articles.length}
-                canManage={canManage}
+                canManage={canMove}
                 isMoving={reorder.isPending}
                 onMove={(step) => moveArticle(first + offset, step)}
               />
@@ -320,6 +355,13 @@ function OverviewPlaceholder() {
   );
 }
 
+/** The share of "yes" across every article, or a dash before anyone answers. */
+function overallHelpful(articles: readonly HelpArticleListItem[]): string {
+  const yes = articles.reduce((sum, article) => sum + article.feedback.helpful, 0);
+  const total = articles.reduce((sum, article) => sum + article.feedback.total, 0);
+  return total === 0 ? '–' : `${Math.round((yes / total) * 100)}%`;
+}
+
 function stats(data: HelpOverview | undefined) {
   if (!data) return undefined;
   const articles = data.topics.flatMap((topic) => topic.articles);
@@ -330,6 +372,7 @@ function stats(data: HelpOverview | undefined) {
       label: 'Not live yet',
       value: String(articles.filter((article) => article.status !== 'published').length),
     },
+    { label: 'Found helpful', value: overallHelpful(articles) },
   ];
 }
 

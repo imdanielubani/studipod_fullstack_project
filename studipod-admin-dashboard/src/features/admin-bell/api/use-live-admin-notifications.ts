@@ -21,6 +21,15 @@ const BELL_REFRESH_MS = 60_000;
 const KINDS: Record<string, { kind: NotificationKind; severity: NotificationSeverity }> = {
   'resource.added': { kind: 'resource', severity: 'info' },
   'resource.reported': { kind: 'report', severity: 'warning' },
+  'support.ticket_created': { kind: 'ticket', severity: 'info' },
+  'support.ticket_assigned': { kind: 'ticket', severity: 'info' },
+  'moderation.report': { kind: 'report', severity: 'danger' },
+  'moderation.block': { kind: 'access', severity: 'warning' },
+  'groups.report': { kind: 'group', severity: 'warning' },
+  'feed.report': { kind: 'feed', severity: 'warning' },
+  // Both open /billing/transactions/<paymentId> (the link comes with the notice).
+  'billing.payment_failed': { kind: 'payment', severity: 'danger' },
+  'billing.refunded': { kind: 'payment', severity: 'info' },
 };
 const FALLBACK = { kind: 'users', severity: 'info' } as const;
 

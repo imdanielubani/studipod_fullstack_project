@@ -8,6 +8,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TransactionList } from '@/features/subscription-management/components/transaction-list';
 import { cn } from '@/lib/utils';
 
 import type { DashboardOverview } from '../api/contract';
@@ -25,7 +26,7 @@ import {
 
 /** Cards rise in one after another; reduced motion shows them in place. */
 export const ENTER =
-  'motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both motion-safe:duration-300 motion-safe:ease-ui-out';
+  'motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both motion-safe:duration-200 motion-safe:ease-ui-out';
 export const enterDelay = (index: number): CSSProperties => ({
   animationDelay: `${index * 40}ms`,
 });
@@ -33,7 +34,11 @@ export const enterDelay = (index: number): CSSProperties => ({
 const CARD = 'rounded-xl border border-line bg-surface p-5 shadow-elevation-sm';
 
 /** Tiles that open the page behind their number. */
-const TILE_LINKS: Readonly<Record<string, Route>> = { openTickets: '/support' as Route };
+const TILE_LINKS: Readonly<Record<string, { href: Route; page: string }>> = {
+  openTickets: { href: '/support' as Route, page: 'Support' },
+  activeSubscriptions: { href: '/billing/subscriptions' as Route, page: 'Subscriptions' },
+  monthlyRecurringRevenue: { href: '/billing' as Route, page: 'Billing' },
+};
 
 export function KpiTile({ card, index }: { card: KpiCard; index: number }) {
   const content = (
@@ -43,8 +48,8 @@ export function KpiTile({ card, index }: { card: KpiCard; index: number }) {
       <p className="text-caption text-fg-secondary">{card.detail}</p>
     </>
   );
-  const href = TILE_LINKS[card.key];
-  if (!href) {
+  const link = TILE_LINKS[card.key];
+  if (!link || card.detail === NOT_TRACKED) {
     return (
       <div className={cn(CARD, 'flex flex-col gap-1.5', ENTER)} style={enterDelay(index)}>
         {content}
@@ -53,8 +58,8 @@ export function KpiTile({ card, index }: { card: KpiCard; index: number }) {
   }
   return (
     <Link
-      href={href}
-      aria-label={`${card.label}: ${card.value}. ${card.detail}. Open Support`}
+      href={link.href}
+      aria-label={`${card.label}: ${card.value}. ${card.detail}. Open ${link.page}`}
       className={cn(
         CARD,
         'flex flex-col gap-1.5 transition-[border-color,box-shadow] duration-150 ease-ui-out hover:border-line-strong hover:shadow-elevation-lg focus-visible:shadow-focus focus-visible:outline-none',
@@ -233,8 +238,23 @@ export function DashboardWidgets({ overview, now, canOpenAuditLog }: WidgetsProp
   }
   if (recentPayments) {
     widgets.push(
-      <Widget key="payments" title="Recent payments" index={widgets.length}>
-        <Quiet icon={CreditCard}>{NOT_TRACKED}</Quiet>
+      <Widget
+        key="payments"
+        title="Recent payments"
+        index={widgets.length}
+        link={
+          recentPayments.tracked
+            ? { href: '/billing/transactions' as Route, label: 'See all' }
+            : undefined
+        }
+      >
+        {!recentPayments.tracked ? (
+          <Quiet icon={CreditCard}>{NOT_TRACKED}</Quiet>
+        ) : recentPayments.items.length === 0 ? (
+          <Quiet icon={CreditCard}>No payments yet.</Quiet>
+        ) : (
+          <TransactionList items={recentPayments.items} />
+        )}
       </Widget>,
     );
   }

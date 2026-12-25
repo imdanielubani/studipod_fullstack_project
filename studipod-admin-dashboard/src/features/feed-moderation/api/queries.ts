@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { isApiError } from '@/services/http/api-error';
+import { useAdminRealtimeEvent } from '@/services/realtime/use-admin-realtime';
 
 import type {
   AccessQuery,
@@ -14,6 +15,7 @@ import type {
   FeedChange,
   FeedChangeResponse,
   FeedChangeResult,
+  FeedSummary,
   PhotoQuery,
   StoryQuery,
 } from './contract';
@@ -55,16 +57,35 @@ function keepWhilePaging<Q extends { page: number }>(query: Q) {
     return before && withoutPage(before) === withoutPage(query) ? previous : undefined;
   };
 }
-/** The sidebar count refreshes every minute. */
+/** The sidebar count refreshes every minute when the socket isn't available. */
 const SUMMARY_REFRESH_MS = 60_000;
 
+/**
+ * Reported feed items waiting, for the Feed sidebar badge. The /admin socket's feed:summary
+ * event updates it at once (a new report, or a decision elsewhere) and refreshes the Feed
+ * screens, whose report counts change too.
+ */
 export function useFeedWaitingCount(enabled: boolean): number {
+  const queryClient = useQueryClient();
   const summary = useQuery({
     queryKey: feedKeys.summary(),
     queryFn: async () => (await api()).getSummary(),
     enabled,
     refetchInterval: SUMMARY_REFRESH_MS,
   });
+  useAdminRealtimeEvent(
+    'feed:summary',
+    ({ waiting }) => {
+      queryClient.setQueryData<FeedSummary>(feedKeys.summary(), (current) =>
+        current ? { ...current, waiting } : { waiting },
+      );
+      void queryClient.invalidateQueries({
+        queryKey: feedKeys.all,
+        predicate: (query) => query.queryKey[1] !== 'summary',
+      });
+    },
+    enabled,
+  );
   return enabled && summary.data ? summary.data.waiting : 0;
 }
 

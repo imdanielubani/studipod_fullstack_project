@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { transactionRowSchema } from '@/features/subscription-management/api/contract';
 import type { HttpClient } from '@/services/http/http-client';
 
 import {
@@ -14,6 +15,11 @@ export const DASHBOARD_ENDPOINTS = { overview: 'admin/dashboard' } as const;
 
 const untracked = z.object({ tracked: z.literal(false) });
 const count = z.object({ tracked: z.literal(true), value: z.number().int().min(0) });
+const money = z.object({
+  tracked: z.literal(true),
+  valueCents: z.number().int(),
+  currency: z.literal('usd'),
+});
 
 export const overviewSchema = z.object({
   generatedAt: z.iso.datetime({ offset: true }),
@@ -26,8 +32,8 @@ export const overviewSchema = z.object({
     totalUsers: count.extend({ newLast30Days: z.number().int().min(0) }).optional(),
     activeUsers: count.extend({ percentOfUsers: z.number().min(0).max(100) }).optional(),
     newRegistrations: count.extend({ previous30Days: z.number().int().min(0) }).optional(),
-    activeSubscriptions: untracked.optional(),
-    monthlyRecurringRevenue: untracked.optional(),
+    activeSubscriptions: z.union([untracked, count]).optional(),
+    monthlyRecurringRevenue: z.union([untracked, money]).optional(),
     studySessions: z.union([untracked, count]).optional(),
     videoMinutes: untracked.optional(),
     studyGroups: count.extend({ suspended: z.number().int().min(0) }).optional(),
@@ -51,7 +57,12 @@ export const overviewSchema = z.object({
       ),
     })
     .optional(),
-  recentPayments: untracked.optional(),
+  recentPayments: z
+    .union([
+      untracked,
+      z.object({ tracked: z.literal(true), items: z.array(transactionRowSchema) }),
+    ])
+    .optional(),
   failedVideoSessions: untracked.optional(),
   activity: z
     .object({

@@ -19,6 +19,7 @@ export const helpKeys = {
   article: (id: string) => [...helpKeys.all, 'article', id] as const,
   versions: (id: string, page: number) => [...helpKeys.all, 'versions', id, page] as const,
   version: (id: string, version: number) => [...helpKeys.all, 'version', id, version] as const,
+  feedback: (id: string, page: number) => [...helpKeys.all, 'feedback', id, page] as const,
 };
 
 const api = loadHelpApi;
@@ -41,6 +42,14 @@ export const useHelpVersion = (id: string, version: number | null) =>
     queryKey: helpKeys.version(id, version ?? 0),
     queryFn: async () => (await api()).version(id, version ?? 0),
     enabled: version !== null,
+  });
+
+/** Counts and comments from "Was this helpful?" for an article. */
+export const useHelpFeedback = (id: string, page: number) =>
+  useQuery({
+    queryKey: helpKeys.feedback(id, page),
+    queryFn: async () => (await api()).feedback(id, page),
+    placeholderData: keepPreviousData,
   });
 
 /** Refreshes the overview after any change. */

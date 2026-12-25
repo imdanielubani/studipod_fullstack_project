@@ -229,3 +229,68 @@ describe('ArticleEditorPage', () => {
     expect(await screen.findByText('We couldn’t find this article')).toBeTruthy();
   });
 });
+
+describe('Was this helpful? answers', () => {
+  it('shows each article’s answers and sorts by them', async () => {
+    const overview = await api.overview();
+    const [first] = overview.topics;
+    const answered = {
+      ...overview,
+      topics: [
+        {
+          ...first!,
+          articles: first!.articles.map((article, index) => ({
+            ...article,
+            feedback:
+              index === 1
+                ? { helpful: 9, notHelpful: 1, total: 10, helpfulPercent: 90 }
+                : article.feedback,
+          })),
+        },
+        ...overview.topics.slice(1),
+      ],
+    };
+    api = { ...api, overview: async () => answered };
+    renderWithQueries(<HelpCentrePage />);
+    const topic = await screen.findByRole('region', { name: first!.title });
+    expect(within(topic).getByText('90% found it helpful · 10 answers')).toBeTruthy();
+    fireEvent.change(within(topic).getByLabelText('Sort articles'), {
+      target: { value: 'most-helpful' },
+    });
+    const links = within(topic).getAllByRole('link');
+    expect(links[0]!.textContent).toContain(first!.articles[1]!.title);
+    const article = first!.articles[0]!.title;
+    expect(within(topic).queryByRole('button', { name: `Move ${article} up` })).toBeNull();
+  });
+
+  it('shows the counts and comments on the article page', async () => {
+    api = {
+      ...api,
+      feedback: async () => ({
+        helpful: 3,
+        notHelpful: 1,
+        total: 4,
+        helpfulPercent: 75,
+        comments: {
+          items: [
+            {
+              id: 'c1',
+              comment: 'Nothing about refunds.',
+              author: 'Grace Hopper',
+              answeredAt: '2026-12-20T09:00:00.000Z',
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+        },
+      }),
+    };
+    await openEditor();
+    const panel = await screen.findByRole('region', { name: 'Was this helpful?' });
+    expect(await within(panel).findByText('Nothing about refunds.')).toBeTruthy();
+    expect(within(panel).getByText(/Grace Hopper/)).toBeTruthy();
+    expect(within(panel).getByText('75%')).toBeTruthy();
+    expect(within(panel).getByText('75% found it helpful · 4 answers')).toBeTruthy();
+  });
+});

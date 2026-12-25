@@ -41,7 +41,7 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(11);
+    expect(addresses).toHaveLength(5);
     expect(addresses).not.toContain('/dashboard');
     // The Resource library and Reported resources have their own screens.
     expect(addresses).not.toContain('/resources');
@@ -80,6 +80,8 @@ describe('catchAllAddresses', () => {
     expect(addresses).not.toContain('/groups');
     // The audit log has its own screen.
     expect(addresses).not.toContain('/audit-logs');
+    // Every Billing page has its own screen.
+    expect(addresses.filter((address) => address.startsWith('/billing'))).toEqual([]);
   });
 });
 
@@ -158,6 +160,25 @@ describe('findNavLocation', () => {
     expect(findNavLocation('/settings/email-templates/branding/candidate')?.group.key).toBe(
       'settings',
     );
+  });
+
+  it('keeps every Billing page under /billing, open with billing.view', () => {
+    const billing = NAVIGATION.flatMap((section) => section.groups).find(
+      (group) => group.key === 'billing',
+    );
+    expect(billing?.pages.map((page) => [page.label, page.href, page.permission])).toEqual([
+      ['Overview', '/billing', 'billing.view'],
+      ['Plans & pricing', '/billing/plans', 'billing.view'],
+      ['Subscriptions', '/billing/subscriptions', 'billing.view'],
+      ['Transactions', '/billing/transactions', 'billing.view'],
+      ['Entitlements', '/billing/entitlements', 'billing.view'],
+      ['Billing settings', '/billing/settings', 'billing.view'],
+    ]);
+    expect(billing?.pages.every((page) => page.hasDedicatedPage)).toBe(true);
+    expect(findNavLocation('/billing/subscriptions/sub_1')?.page.key).toBe('subscriptions');
+    expect(findNavLocation('/billing/transactions/pay_1')?.page.key).toBe('transactions');
+    expect(findNavLocation('/billing/plans/new')?.page.key).toBe('plans-pricing');
+    expect(filterNavigation(['billing.view']).map((section) => section.key)).toContain('business');
   });
 
   it('finds exact pages only with findNavPageByHref', () => {

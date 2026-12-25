@@ -8,6 +8,7 @@ import {
   type HelpArticleDetail,
   type HelpArticleStatus,
   type HelpArticleSummary,
+  type HelpFeedbackStats,
   type HelpOverview,
   type HelpTopic,
   type HelpVersionDetail,
@@ -17,6 +18,13 @@ const LATENCY_MS = 250;
 const ADMIN_NAME = 'Amara Obi';
 const MAX_BODY_BYTES = 100 * 1024;
 const STARTED_AT = '2026-11-01T09:00:00.000Z';
+/** The sample has no candidates, so nobody has answered "Was this helpful?". */
+const NO_FEEDBACK: HelpFeedbackStats = {
+  helpful: 0,
+  notHelpful: 0,
+  total: 0,
+  helpfulPercent: null,
+};
 
 type MockTopic = Omit<HelpTopic, 'articleCount' | 'publishedCount'>;
 type MockVersion = Omit<HelpVersionDetail, 'isCurrent'>;
@@ -184,7 +192,13 @@ export function createMockHelpApi({
   const overview = (): HelpOverview => ({
     topics: [...topics]
       .sort((a, b) => a.position - b.position)
-      .map((topic) => ({ ...topicView(topic), articles: inTopic(topic.id).map(summary) })),
+      .map((topic) => ({
+        ...topicView(topic),
+        articles: inTopic(topic.id).map((article) => ({
+          ...summary(article),
+          feedback: NO_FEEDBACK,
+        })),
+      })),
     icons: Object.keys(HELP_ICON_LABELS),
   });
   const replace = (next: MockArticle) => {
@@ -399,6 +413,14 @@ export function createMockHelpApi({
         draftUpdatedAt: new Date().toISOString(),
         draftUpdatedBy: ADMIN_NAME,
       });
+    },
+    async feedback(id, page) {
+      await wait(latencyMs);
+      findArticle(id);
+      return {
+        ...NO_FEEDBACK,
+        comments: { items: [], total: 0, page, pageSize: HELP_LIMITS.feedbackPageSize },
+      };
     },
   };
 }

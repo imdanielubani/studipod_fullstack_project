@@ -8,7 +8,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 
-import type { ChangePlanInput, StartActionInput, UserListQuery, UsersApi } from './contract';
+import type { StartActionInput, UserListQuery, UsersApi } from './contract';
 import { loadUsersApi } from './index';
 
 /** Query keys for the user screens. */
@@ -81,15 +81,5 @@ export const useDeclineDeactivation = () => {
     mutationFn: async ({ userId, message }: { userId: string; message: string }) =>
       (await loadUsersApi()).declineDeactivation(userId, message),
     onSettled: () => refresh(),
-  });
-};
-
-/** Free or Plus, with a reason. Refreshes the profile and every list (plan filter, rows). */
-export const useChangePlan = () => {
-  const refresh = useRefreshUsers();
-  return useMutation({
-    mutationFn: async ({ userId, ...input }: { userId: string } & ChangePlanInput) =>
-      (await loadUsersApi()).changePlan(userId, input),
-    onSuccess: () => refresh(),
   });
 };

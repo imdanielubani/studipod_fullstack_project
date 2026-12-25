@@ -3,14 +3,13 @@
 import { useEffect, useState } from 'react';
 
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Flag } from '@/components/ui/flag';
+import { UserPlanCard } from '@/features/subscription-management/components/user/user-plan-card';
 
 import type { UserProfile } from '../../api/contract';
 import { useHideContact } from '../../api/queries';
-import { PLAN_LABELS, PLAN_TONES, STATUS_LABELS, formatDay, formatTime } from '../../lib/format';
-import { PLAN_SUMMARIES } from './change-plan-dialog';
+import { STATUS_LABELS, formatDay, formatTime } from '../../lib/format';
 import {
   NOT_GIVEN,
   formatOpenSessions,
@@ -135,14 +134,12 @@ export function ProfileTab({
   profile,
   canManage,
   onShowContact,
-  onChangePlan,
   onSignOutEverywhere,
   onResetTwoStep,
 }: {
   profile: UserProfile;
   canManage: boolean;
   onShowContact: () => void;
-  onChangePlan: () => void;
   /** "Sign out of all devices" (a reason and the emailed code). */
   onSignOutEverywhere: () => void;
   /** "Turn off two-step" for a lost phone (a reason and the emailed code). */
@@ -200,32 +197,16 @@ export function ProfileTab({
               ]}
             />
           </ProfileCard>
-          <ProfileCard
+          <UserPlanCard
             index={3}
-            title="Plan"
-            subtitle="Set by administrators until billing exists."
-            action={
-              canManage && profile.status !== 'deactivated' ? (
-                <Button variant="secondary" onClick={onChangePlan} aria-haspopup="dialog">
-                  Change plan
-                </Button>
-              ) : null
-            }
-          >
-            <Facts
-              rows={[
-                {
-                  label: 'Plan',
-                  value: <Badge tone={PLAN_TONES[profile.plan]}>{PLAN_LABELS[profile.plan]}</Badge>,
-                },
-                {
-                  label: 'Study groups',
-                  value: profile.plan === 'plus' ? 'Can create and join' : 'Can join only',
-                },
-              ]}
-            />
-            <p className="text-caption text-fg-secondary">{PLAN_SUMMARIES[profile.plan]}</p>
-          </ProfileCard>
+            person={{
+              id: profile.id,
+              name: profile.name,
+              photoUrl: profile.photoUrl,
+              plan: profile.plan,
+              status: profile.status,
+            }}
+          />
           <SignInCard
             index={4}
             profile={profile}

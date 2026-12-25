@@ -21,6 +21,7 @@ export const AUDIT_AREAS = [
   'moderation',
   'feed',
   'resources',
+  'billing',
   'notifications',
   'emails',
   'legal',

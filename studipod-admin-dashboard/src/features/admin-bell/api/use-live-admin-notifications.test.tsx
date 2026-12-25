@@ -120,6 +120,31 @@ describe('toAdminNotification', () => {
     expect(toAdminNotification(notice('x', { link: null })).href).toBeUndefined();
   });
 
+  it('gives new tickets, reports and blocks their own icons', () => {
+    const kindOf = (type: string) => {
+      const { kind, severity } = toAdminNotification(notice('x', { type }));
+      return { kind, severity };
+    };
+    expect(kindOf('support.ticket_created')).toEqual({ kind: 'ticket', severity: 'info' });
+    expect(kindOf('support.ticket_assigned')).toEqual({ kind: 'ticket', severity: 'info' });
+    expect(kindOf('moderation.report')).toEqual({ kind: 'report', severity: 'danger' });
+    expect(kindOf('moderation.block')).toEqual({ kind: 'access', severity: 'warning' });
+    expect(kindOf('groups.report')).toEqual({ kind: 'group', severity: 'warning' });
+    expect(kindOf('feed.report')).toEqual({ kind: 'feed', severity: 'warning' });
+  });
+
+  it('shows failed payments and refunds with the payment icon and their link', () => {
+    const failed = toAdminNotification(
+      notice('x', { type: 'billing.payment_failed', link: '/billing/transactions/pay_1' }),
+    );
+    expect(failed).toMatchObject({ kind: 'payment', severity: 'danger' });
+    expect(failed.href).toBe('/billing/transactions/pay_1');
+    expect(toAdminNotification(notice('x', { type: 'billing.refunded' }))).toMatchObject({
+      kind: 'payment',
+      severity: 'info',
+    });
+  });
+
   it('falls back to a generic kind for types it does not know', () => {
     expect(toAdminNotification(notice('x', { type: 'something.new' }))).toMatchObject({
       kind: 'users',

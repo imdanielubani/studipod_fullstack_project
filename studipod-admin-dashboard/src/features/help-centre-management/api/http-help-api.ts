@@ -7,6 +7,7 @@ import {
   HELP_LIMITS,
   helpArticleDetailSchema,
   helpArticleSummarySchema,
+  helpFeedbackSchema,
   helpOverviewSchema,
   helpTopicSchema,
   helpVersionDetailSchema,
@@ -51,5 +52,10 @@ export function createHttpHelpApi(http: HttpClient): HelpApi {
     version: (id, version) => call(E.version(id, version), helpVersionDetailSchema),
     restore: (id, version, revision) =>
       call(E.restore(id, version), helpArticleDetailSchema, 'POST', { revision }),
+    feedback: (id, page) =>
+      call(
+        `${E.feedback(id)}?page=${page}&pageSize=${HELP_LIMITS.feedbackPageSize}`,
+        helpFeedbackSchema,
+      ),
   };
 }

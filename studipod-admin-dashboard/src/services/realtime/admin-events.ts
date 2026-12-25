@@ -9,6 +9,10 @@ export const ADMIN_EVENT_SCHEMAS = {
   'moderation:summary': z.object({ open: z.number().int().nonnegative() }),
   'notifications:failed': z.object({ deliveryId: z.string() }),
   'groups:summary': z.object({ openReports: z.number().int().nonnegative() }),
+  /** Tickets open, unanswered and unassigned (the Support badge). tickets.view only. */
+  'support:summary': z.object({ waitingFirstReply: z.number().int().nonnegative() }),
+  /** Reported feed items waiting for an administrator (the Feed badge). feed.view only. */
+  'feed:summary': z.object({ waiting: z.number().int().nonnegative() }),
   /** A notice arrived in this administrator's bell. */
   'admin-notifications:new': z.object({
     id: z.string(),

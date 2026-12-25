@@ -1,4 +1,4 @@
-import type { HelpArticleSummary } from '../api/contract';
+import type { HelpArticleSummary, HelpFeedbackStats } from '../api/contract';
 
 export {
   bytesOf,
@@ -33,4 +33,42 @@ export function moved<T>(items: readonly T[], index: number, step: -1 | 1): T[] 
   const next = [...items];
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
+}
+
+/** "82% found it helpful · 50 answers", or "No answers yet". */
+export function feedbackLine(stats: HelpFeedbackStats): string {
+  if (stats.total === 0 || stats.helpfulPercent === null) return 'No answers yet';
+  const answers = stats.total === 1 ? '1 answer' : `${stats.total} answers`;
+  return `${stats.helpfulPercent}% found it helpful · ${answers}`;
+}
+
+export const ARTICLE_SORTS = [
+  { value: 'order', label: 'Order candidates see' },
+  { value: 'most-helpful', label: 'Most helpful' },
+  { value: 'least-helpful', label: 'Least helpful' },
+  { value: 'most-answers', label: 'Most answers' },
+] as const;
+export type ArticleSort = (typeof ARTICLE_SORTS)[number]['value'];
+
+type Sortable = { position: number; feedback: HelpFeedbackStats };
+
+/**
+ * The articles in the chosen order, as a new list. By helpfulness, articles nobody has
+ * answered yet come last; ties keep the order candidates see.
+ */
+export function sortArticles<T extends Sortable>(articles: readonly T[], sort: ArticleSort): T[] {
+  const byPosition = (a: T, b: T) => a.position - b.position;
+  const percent = (row: T) => row.feedback.helpfulPercent;
+  const compare: Record<ArticleSort, (a: T, b: T) => number> = {
+    order: byPosition,
+    'most-answers': (a, b) => b.feedback.total - a.feedback.total || byPosition(a, b),
+    'most-helpful': (a, b) => helpfulness(percent(a), percent(b), -1) || byPosition(a, b),
+    'least-helpful': (a, b) => helpfulness(percent(a), percent(b), 1) || byPosition(a, b),
+  };
+  return [...articles].sort(compare[sort]);
+}
+
+function helpfulness(a: number | null, b: number | null, direction: 1 | -1): number {
+  if (a === null || b === null) return (a === null ? 1 : 0) - (b === null ? 1 : 0);
+  return (a - b) * direction;
 }

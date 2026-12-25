@@ -33,6 +33,7 @@ import {
 import { isDraftChanged } from '../lib/errors';
 import { bytesOf, editedLine, formatDay } from '../lib/format';
 import { useHelpPermissions } from '../lib/permissions';
+import { ArticleFeedback } from './article-feedback';
 import { ArticleSettings } from './article-settings';
 import { HelpHistoryDrawer } from './help-history-drawer';
 import {
@@ -346,6 +347,7 @@ function Editor({ detail, onReload }: { detail: HelpArticleDetail; onReload: () 
               />
             </section>
             <ArticleSettings detail={detail} canManage={canManage} />
+            <ArticleFeedback articleId={detail.id} />
           </div>
           <section
             aria-label="Preview"

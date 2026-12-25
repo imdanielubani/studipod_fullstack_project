@@ -154,7 +154,7 @@ export function RequestsSection({ draft, update, errors, canManage, index }: Sec
     <SettingsCard
       index={index}
       title="Connection requests"
-      subtitle="How requests from Discover work. Free is the only plan today, so the weekly limit applies to everyone."
+      subtitle="How requests from Discover work. The weekly limit applies to the Free plan; paid plans set their own in Billing."
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <NumberField
@@ -183,7 +183,7 @@ export function RequestsSection({ draft, update, errors, canManage, index }: Sec
           }
           limits="weeklyRequestLimit"
           unit="a week"
-          helper="Accepting requests and messaging partners don’t count."
+          helper="Accepting requests and messaging partners don’t count. This is also the Free plan’s partner request limit in Billing › Plans & pricing; change it in either place."
           disabled={!canManage}
           error={errors.weeklyRequestLimit}
         />

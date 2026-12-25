@@ -1,9 +1,13 @@
+import type { TransactionRow } from '@/features/subscription-management/api/contract';
+
 // Dashboard › Overview, as GET /api/v1/admin/dashboard returns it (studipod-backend
 // src/modules/admin/dashboard). Parts the administrator's role can't open are left out.
 
 /** A figure the platform doesn't record yet (payments, subscriptions, video). */
 export type Untracked = { tracked: false };
 export type Count = { tracked: true; value: number };
+/** Money in whole US cents (Billing). */
+export type Money = { tracked: true; valueCents: number; currency: 'usd' };
 
 export const SUPPORT_TOPICS = [
   'video',
@@ -58,8 +62,9 @@ export type DashboardOverview = {
     totalUsers?: Count & { newLast30Days: number };
     activeUsers?: Count & { percentOfUsers: number };
     newRegistrations?: Count & { previous30Days: number };
-    activeSubscriptions?: Untracked;
-    monthlyRecurringRevenue?: Untracked;
+    /** Needs billing.view. */
+    activeSubscriptions?: Untracked | Count;
+    monthlyRecurringRevenue?: Untracked | Money;
     studySessions?: Untracked | Count;
     videoMinutes?: Untracked;
     /** Study groups that exist now (active or suspended). Needs groups.view. */
@@ -67,7 +72,8 @@ export type DashboardOverview = {
     openTickets?: Count & { overdue: number };
   };
   pendingTickets?: { tracked: true; total: number; items: PendingTicket[] };
-  recentPayments?: Untracked;
+  /** The latest 5 payments and refunds. Needs billing.view. */
+  recentPayments?: Untracked | { tracked: true; items: TransactionRow[] };
   failedVideoSessions?: Untracked;
   activity?: { tracked: true; items: ActivityItem[] };
 };

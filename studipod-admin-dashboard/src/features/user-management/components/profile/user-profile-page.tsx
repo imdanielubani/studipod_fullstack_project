@@ -27,7 +27,6 @@ import { useUserProfile, usersKeys } from '../../api/queries';
 import { PLAN_LABELS, STATUS_LABELS, STATUS_TONES, formatLastActive } from '../../lib/format';
 import { useUserPermissions } from '../../lib/permissions';
 import { UserActionDialog } from '../user-action-dialog';
-import { ChangePlanDialog } from './change-plan-dialog';
 import { ActivityTab, ExamsTab, SupportTab } from './other-tabs';
 import { NOT_GIVEN, headerDescription } from './present';
 import { ProfileTab, RestrictionBanner } from './profile-tab';
@@ -108,7 +107,6 @@ export function UserProfilePage({ id }: { id: string }) {
   const knownName = useKnownName(id);
   const [tab, setTab] = useState<ProfileTabKey>('profile');
   const [action, setAction] = useState<UserAction | null>(null);
-  const [isChangingPlan, setIsChangingPlan] = useState(false);
 
   if (!canView) {
     return (
@@ -241,7 +239,6 @@ export function UserProfilePage({ id }: { id: string }) {
                   profile={data}
                   canManage={canManage}
                   onShowContact={() => setAction('show-contact')}
-                  onChangePlan={() => setIsChangingPlan(true)}
                   onSignOutEverywhere={() => setAction('sign-out-everywhere')}
                   onResetTwoStep={() => setAction('reset-two-step')}
                 />
@@ -264,13 +261,6 @@ export function UserProfilePage({ id }: { id: string }) {
           action={action}
           user={{ id: data.id, name: data.name, firstName: data.firstName }}
           onClose={() => setAction(null)}
-        />
-      ) : null}
-      {data && isChangingPlan ? (
-        <ChangePlanDialog
-          user={{ id: data.id, name: data.name }}
-          currentPlan={data.plan}
-          onClose={() => setIsChangingPlan(false)}
         />
       ) : null}
     </>

@@ -82,6 +82,42 @@ describe('dashboard presentation', () => {
     expect(nowStats(overview)).toEqual([{ label: 'Sessions in progress', value: '3' }]);
   });
 
+  it('shows subscriptions, revenue in US dollars and recent payments once Billing tracks them', () => {
+    const overview = {
+      generatedAt: NOW.toISOString(),
+      now: {},
+      kpis: {
+        activeSubscriptions: { tracked: true as const, value: 42 },
+        monthlyRecurringRevenue: {
+          tracked: true as const,
+          valueCents: 41958,
+          currency: 'usd' as const,
+        },
+      },
+      recentPayments: {
+        tracked: true as const,
+        items: [
+          {
+            id: 'pay_1',
+            type: 'payment' as const,
+            paymentId: 'pay_1',
+            user: { id: 'u1', fullName: 'Amara Okafor', email: 'a@example.com', photoUrl: null },
+            amountCents: 999,
+            currency: 'usd' as const,
+            status: 'succeeded',
+            description: 'Plus, monthly',
+            occurredAt: NOW.toISOString(),
+          },
+        ],
+      },
+    };
+    expect(overviewSchema.safeParse(overview).success).toBe(true);
+    expect(kpiCards(overview)).toEqual([
+      expect.objectContaining({ label: 'Active subscriptions', value: '42' }),
+      expect.objectContaining({ label: 'Monthly recurring revenue', value: '$419.58' }),
+    ]);
+  });
+
   it('reads one overdue ticket in the singular', () => {
     const [card] = kpiCards({
       generatedAt: NOW.toISOString(),

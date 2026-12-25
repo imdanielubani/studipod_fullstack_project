@@ -55,6 +55,7 @@ export const AREA_LABELS: Record<string, string> = {
   moderation: 'Moderation',
   feed: 'Feed',
   resources: 'Resource library',
+  billing: 'Billing',
   notifications: 'Notifications',
   emails: 'Emails',
   legal: 'Legal documents',
