@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { ShellIcon } from '@/components/ui/icon';
+import { ViewablePhoto } from '@/components/ui/photo-viewer';
 import { cn } from '@/lib/utilities/cn';
 
 import { FeedAvatar } from '../feed-avatar';
@@ -64,7 +65,14 @@ function PersonAvatar({
       </ProfileStoryRing>
     );
   }
-  if (!isNew) return avatar;
+  // Without stories or new reels, clicking their photo opens it large.
+  if (!isNew) {
+    return (
+      <ViewablePhoto photoUrl={person.photoUrl} name={person.name}>
+        {avatar}
+      </ViewablePhoto>
+    );
+  }
   return (
     <Link
       href={partnerReelsHref(person.id)}

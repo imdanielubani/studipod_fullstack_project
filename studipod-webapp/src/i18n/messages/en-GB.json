@@ -5,7 +5,12 @@
   },
   "Common": {
     "loading": "Loading…",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "photoViewer": {
+      "view": "View {name}'s profile photo",
+      "label": "{name}'s profile photo",
+      "close": "Close photo"
+    }
   },
   "Errors": {
     "unexpectedTitle": "Something went wrong",

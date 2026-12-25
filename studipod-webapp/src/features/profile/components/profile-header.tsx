@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
+import { ViewablePhoto } from '@/components/ui/photo-viewer';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import {
   ProfileStats,
@@ -12,6 +13,7 @@ import {
 } from '@/features/feed/components/profile/profile-stats';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { ProfileStoryRing } from '@/features/feed/components/stories/profile-story-ring';
+import { useStoryRing } from '@/features/feed/hooks/use-story-queries';
 import { ME_ID } from '@/features/feed/lib/sample-feed';
 import { EDIT_FROM_PROFILE_HREF } from '@/features/settings/hooks/use-return-to-profile';
 import { cn } from '@/lib/utilities/cn';
@@ -31,9 +33,18 @@ const PHONE_BUTTON = 'h-[34px] px-3 text-caption font-medium';
 
 /**
  * The photo, or the initials on brand blue, inside a thin white and grey ring. With stories
- * the ring turns blue and rose (grey once you've watched them all) and plays them.
+ * the ring turns blue and rose (grey once you've watched them all) and plays them; without
+ * stories, clicking your photo opens it large.
  */
 function ProfileAvatar({ profile, className }: { profile: OwnProfile; className: string }) {
+  const { hasStories } = useStoryRing(ME_ID, 'you');
+  if (!hasStories) {
+    return (
+      <ViewablePhoto photoUrl={profile.photoUrl} name={profile.name}>
+        <ProfilePhoto profile={profile} className={className} />
+      </ViewablePhoto>
+    );
+  }
   return (
     <ProfileStoryRing
       person={{ id: ME_ID, name: profile.name, relationship: 'you' }}

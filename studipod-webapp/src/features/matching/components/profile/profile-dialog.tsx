@@ -9,6 +9,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Deferred } from '@/components/ui/deferred';
 import { Dialog } from '@/components/ui/dialog';
+import { ViewablePhoto } from '@/components/ui/photo-viewer';
 import { notify } from '@/components/ui/toast';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
@@ -248,14 +249,16 @@ function ProfileBody({
 
         {/* Only the avatar overlaps the band; the name and the ring start below it, on the surface, so they always read. */}
         <div className="-mt-12 flex flex-col items-center gap-3 px-5 text-center md:flex-row md:items-start md:gap-5 md:px-8 md:text-left">
-          <PersonAvatar
-            initials={profile.initials}
-            tone={toneFor(profile.id)}
-            photoUrl={profile.photoUrl}
-            size={96}
-            status={presence}
-            className="animate-pop rounded-full ring-4 ring-surface [&>span:last-child]:right-1 [&>span:last-child]:bottom-1 [&>span:last-child]:size-5 [&>span:last-child]:border-[3px]"
-          />
+          <ViewablePhoto photoUrl={profile.photoUrl} name={profile.name}>
+            <PersonAvatar
+              initials={profile.initials}
+              tone={toneFor(profile.id)}
+              photoUrl={profile.photoUrl}
+              size={96}
+              status={presence}
+              className="animate-pop rounded-full ring-4 ring-surface [&>span:last-child]:right-1 [&>span:last-child]:bottom-1 [&>span:last-child]:size-5 [&>span:last-child]:border-[3px]"
+            />
+          </ViewablePhoto>
           <div className="flex min-w-0 flex-1 flex-col items-center gap-1 md:items-start md:pt-14">
             <h2 id={titleId} className="text-h2 font-bold break-words text-fg">
               {profile.name}
