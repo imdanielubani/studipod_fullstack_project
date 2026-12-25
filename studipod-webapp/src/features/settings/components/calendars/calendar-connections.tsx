@@ -36,9 +36,9 @@ export function useSyncedLine(): (connection: CalendarConnection, now?: Date) =>
 }
 
 /**
- * Settings › Connected accounts › Calendars: Google Calendar and Outlook. Connecting sends
- * the browser to Google or Microsoft and back here; StudiPod then adds confirmed sessions,
- * keeps them up to date and removes cancelled ones. It never reads the calendar.
+ * Settings › Connected accounts › Calendar: Google Calendar. Connecting sends the browser to
+ * Google and back here; StudiPod then adds confirmed sessions, keeps them up to date and
+ * removes cancelled ones. It never reads the calendar.
  */
 export function CalendarConnections() {
   const t = useTranslations('Settings.Calendars');

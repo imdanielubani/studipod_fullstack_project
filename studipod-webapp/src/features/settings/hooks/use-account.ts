@@ -19,6 +19,7 @@ import {
   type TwoStepStatus,
   type TwoStepTurnOff,
 } from '../api/account';
+import { PREFERENCES_QUERY_KEY } from '../lib/language-preferences';
 import { useSettingsStore } from '../lib/settings-store';
 
 export const accountKeys = {
@@ -29,6 +30,7 @@ export const accountKeys = {
   dataExport: ['settings', 'account', 'data-export'] as const,
   twoStep: ['settings', 'account', 'two-step'] as const,
   calendars: ['settings', 'account', 'calendars'] as const,
+  preferences: PREFERENCES_QUERY_KEY,
 };
 
 /** While a file is being prepared, Settings checks again this often. */
@@ -184,7 +186,7 @@ export function useDisconnectProvider() {
   });
 }
 
-/** Google Calendar and Outlook: whether each is connected, broken or not set up yet. */
+/** Google Calendar: whether it is connected, broken or not set up yet. */
 export function useCalendarConnections() {
   return useQuery({
     queryKey: accountKeys.calendars,
@@ -201,8 +203,8 @@ function replaceConnection(
 }
 
 /**
- * Connect a calendar: the browser goes to Google or Microsoft and comes back to `returnTo`
- * (the sample connects at once and resolves with `connected`). Never sees a token.
+ * Connect a calendar: the browser goes to Google and comes back to `returnTo` (the sample
+ * connects at once and resolves with `connected`). Never sees a token.
  */
 export function useConnectCalendar(
   navigate: (url: string) => void = (url) => providerPage.open(url),
@@ -228,7 +230,7 @@ export function useConnectCalendar(
   });
 }
 
-/** Leaving for Google's or Microsoft's page (a full page load). Tests replace `open`. */
+/** Leaving for Google's page (a full page load). Tests replace `open`. */
 export const providerPage = {
   open(url: string): void {
     window.location.assign(url);

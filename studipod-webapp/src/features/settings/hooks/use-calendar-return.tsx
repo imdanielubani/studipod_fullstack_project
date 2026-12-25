@@ -11,8 +11,8 @@ import { parseCalendarReturn, withoutCalendarReturn } from '../lib/calendar-retu
 import { accountKeys } from './use-account';
 
 /**
- * Back from Google or Microsoft: a toast says how it went, the connections are read again,
- * and the query leaves the address so a reload doesn't repeat it.
+ * Back from Google: a toast says how it went, the connections are read again, and the query
+ * leaves the address so a reload doesn't repeat it.
  */
 export function useCalendarReturn(): void {
   const t = useTranslations('Settings.Calendars');

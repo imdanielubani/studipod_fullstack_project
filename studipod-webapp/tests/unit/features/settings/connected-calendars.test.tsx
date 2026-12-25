@@ -11,8 +11,8 @@ import { providerPage } from '@/features/settings/hooks/use-account';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
-// Settings › Connected accounts › Calendars: Google Calendar and Outlook, on the same API as
-// the Calendar page. Connecting leaves for the provider; the API sends the browser back with
+// Settings › Connected accounts › Calendar: Google Calendar only, on the same API as the
+// Calendar page. Connecting leaves for Google; the API sends the browser back with
 // `?calendar=…&status=…`.
 
 const notifySuccess = vi.fn();
@@ -48,7 +48,6 @@ const GOOGLE_OFF: CalendarConnection = {
   lastSyncedAt: null,
   problem: null,
 };
-const OUTLOOK_OFF: CalendarConnection = { ...GOOGLE_OFF, provider: 'microsoft' };
 
 /** The sample account with these calendars, and every calendar call recorded. */
 function withCalendars(connections: CalendarConnection[]) {
@@ -99,16 +98,27 @@ beforeEach(() => {
 });
 
 describe('Calendars', () => {
-  it('connects by going to the provider’s page, never asking for a token', async () => {
-    const calls = withCalendars([GOOGLE_OFF, OUTLOOK_OFF]);
+  it('lists Google Calendar only, under a Calendar heading', async () => {
+    withCalendars([GOOGLE_OFF]);
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Connect Google Calendar' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Calendar' })).toBeTruthy();
+    expect(
+      screen.getByText('Add your confirmed StudiPod sessions to Google Calendar.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Outlook|Microsoft/)).toBeNull();
+  });
+
+  it('connects by going to Google’s page, never asking for a token', async () => {
+    const calls = withCalendars([GOOGLE_OFF]);
     const open = vi.spyOn(providerPage, 'open').mockImplementation(() => undefined);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect Microsoft Outlook' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Google Calendar' }));
     await waitFor(() =>
-      expect(open).toHaveBeenCalledWith('https://accounts.example.test/authorize?for=microsoft'),
+      expect(open).toHaveBeenCalledWith('https://accounts.example.test/authorize?for=google'),
     );
-    expect(calls.connect).toHaveBeenCalledWith('microsoft', 'settings');
-    // Busy until the page goes; the other calendar waits.
+    expect(calls.connect).toHaveBeenCalledWith('google', 'settings');
+    // Busy until the page goes.
     expect(
       screen.getByRole('button', { name: 'Connect Google Calendar' }).matches(':disabled'),
     ).toBe(true);
@@ -124,7 +134,6 @@ describe('Calendars', () => {
         connectedAt: '2026-11-01T09:00:00.000Z',
         lastSyncedAt: null,
       },
-      OUTLOOK_OFF,
     ]);
     renderPage();
     const row = await rowOf('Google Calendar');
@@ -136,7 +145,6 @@ describe('Calendars', () => {
   it('disconnects with “also remove StudiPod sessions” ticked unless unticked', async () => {
     const calls = withCalendars([
       { ...GOOGLE_OFF, status: 'connected', accountEmail: 'daniel.ubani@gmail.com' },
-      OUTLOOK_OFF,
     ]);
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Google Calendar' }));
@@ -158,7 +166,6 @@ describe('Calendars', () => {
   it('keeps the sessions in the calendar when the box is unticked', async () => {
     const calls = withCalendars([
       { ...GOOGLE_OFF, status: 'connected', accountEmail: 'daniel.ubani@gmail.com' },
-      OUTLOOK_OFF,
     ]);
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Google Calendar' }));
@@ -180,7 +187,6 @@ describe('Calendars', () => {
   it('offers Reconnect when sync stopped', async () => {
     const calls = withCalendars([
       { ...GOOGLE_OFF, status: 'broken', problem: 'revoked', accountEmail: 'd@gmail.com' },
-      OUTLOOK_OFF,
     ]);
     const open = vi.spyOn(providerPage, 'open').mockImplementation(() => undefined);
     renderPage();
@@ -197,9 +203,9 @@ describe('Calendars', () => {
   });
 
   it('says Not available yet, with no button, when StudiPod can’t connect a calendar', async () => {
-    withCalendars([GOOGLE_OFF, { ...OUTLOOK_OFF, available: false }]);
+    withCalendars([{ ...GOOGLE_OFF, available: false }]);
     renderPage();
-    const row = await rowOf('Microsoft Outlook');
+    const row = await rowOf('Google Calendar');
     expect(within(row).getByText('Not available yet')).toBeTruthy();
     expect(within(row).queryByRole('button')).toBeNull();
   });
@@ -217,7 +223,7 @@ describe('Calendars', () => {
 
 describe('Back from the provider', () => {
   it('says the calendar is connected and clears the address', async () => {
-    withCalendars([GOOGLE_OFF, OUTLOOK_OFF]);
+    withCalendars([GOOGLE_OFF]);
     search = new URLSearchParams('calendar=google&status=connected');
     renderPage();
     await waitFor(() =>
@@ -232,13 +238,13 @@ describe('Back from the provider', () => {
   });
 
   it('says why it didn’t connect', async () => {
-    withCalendars([GOOGLE_OFF, OUTLOOK_OFF]);
-    search = new URLSearchParams('calendar=microsoft&status=error&reason=denied');
+    withCalendars([GOOGLE_OFF]);
+    search = new URLSearchParams('calendar=google&status=error&reason=denied');
     renderPage();
     await waitFor(() =>
       expect(notifyError).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'Microsoft Outlook isn’t connected',
+          title: 'Google Calendar isn’t connected',
           description:
             'You didn’t allow StudiPod to add sessions. Connect again whenever you like.',
         }),

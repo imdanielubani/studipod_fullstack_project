@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/toast';
 import { InstallPromptCapture } from '@/features/app-prompts/components/install-prompt-capture';
 import { PullToRefresh } from '@/features/app-shell/components/pull-to-refresh';
 import { ClockFormatBoundary } from '@/features/settings/components/clock-format-boundary';
+import { CookieBanner } from '@/features/settings/components/cookie-banner';
 import { createQueryClient } from '@/lib/api/query-client';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -54,6 +55,8 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
       <QueryClientProvider client={queryClient}>
         <InstallPromptCapture />
         <ClockFormatBoundary>{children}</ClockFormatBoundary>
+        {/* Until a cookie choice exists (this browser's, or the account's once signed in). */}
+        <CookieBanner />
         {/* Pull down from the top of any page to reload it (touch screens). */}
         <PullToRefresh />
         {isProduction ? null : <ReactQueryDevtools initialIsOpen={false} />}

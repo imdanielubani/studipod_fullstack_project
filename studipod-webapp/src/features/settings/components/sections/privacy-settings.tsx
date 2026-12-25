@@ -20,6 +20,7 @@ import {
   examLabel,
   labelOf,
 } from '../../lib/sample-settings';
+import { useSaveCookieChoices } from '../../hooks/use-cookie-choices';
 import {
   useProfileVisibility,
   type ProfileDetails,
@@ -68,7 +69,8 @@ function sampleDetails(
  * Privacy & visibility (design "Settings — privacy & visibility"): who can find you, what your
  * card shows, and messages and data. Each change applies straight away and goes back, with a
  * note, if it can't be saved. Hiding your online status hides everyone else's from you too;
- * Analytics cookies are shared with Cookie settings and kept in this browser.
+ * Analytics cookies are shared with Cookie settings and the cookie banner, and saved to the
+ * account (`useSaveCookieChoices`).
  * With an API: who can find you, what your profile shows and "Use my activity" are kept with
  * the onboarding visibility answer (`useProfileVisibility`); online status, read receipts and
  * "Who can message you" by Messages (`useMessagingSettings`).
@@ -82,7 +84,10 @@ export function PrivacySettings() {
   const messagesTitleId = useId();
   const privacy = useSettingsStore((state) => state.privacy);
   const profile = useSettingsStore((state) => state.profile);
-  const analytics = useSettingsStore((state) => state.cookies.analytics);
+  const cookies = useSettingsStore((state) => state.cookies);
+  const analytics = cookies.analytics;
+  const saveCookies = useSaveCookieChoices();
+  const tCookies = useTranslations('Settings.Terms.Cookies');
   const update = useSettingsStore((state) => state.update);
   // Kept by Messages; the store holds them with the sample (and until they load).
   const messaging = useMessagingSettings();
@@ -294,8 +299,16 @@ export function PrivacySettings() {
             description={t('analyticsHint')}
             checked={analytics}
             onChange={(isOn) => {
-              update('cookies', { analytics: isOn });
               toast('settings-saved', tc('savedTitle'), tc('savedBody'));
+              void saveCookies({ ...cookies, analytics: isOn }, 'settings').then((isSaved) => {
+                if (isSaved) return;
+                notify.error({
+                  id: 'settings-saved',
+                  title: tCookies('failedTitle'),
+                  description: tCookies('failedBody'),
+                  dismissLabel: tc('dismiss'),
+                });
+              });
             }}
           />
         </div>

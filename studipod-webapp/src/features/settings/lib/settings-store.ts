@@ -1,9 +1,17 @@
 import { create } from 'zustand';
 
-import { setClockFormat, type ClockFormat } from '@/lib/utilities/clock';
-import { readClockFormat, writeClockFormat } from '@/lib/utilities/clock-preference';
+import type { ClockFormat } from '@/lib/utilities/clock';
+import type { DateFormat, WeekStart } from '@/lib/utilities/date-preferences';
 
 import { readCookieChoices, writeCookieChoices } from './cookie-choices';
+import {
+  applyLanguage,
+  DEFAULT_LANGUAGE,
+  isSameLanguage,
+  readCachedLanguage,
+  writeCachedLanguage,
+  type LanguageChoices,
+} from './language-preferences';
 
 import type { PartnerLevel } from './sample-settings';
 
@@ -46,15 +54,15 @@ export type Privacy = {
   useActivity: boolean;
 };
 
-export type DateFormat = 'weekday' | 'numeric' | 'iso';
+export type { DateFormat, WeekStart };
 export type TimeFormat = ClockFormat;
-export type WeekStart = 'monday' | 'sunday' | 'saturday';
 
 export type SettingsState = {
   personal: Personal;
   profile: Profile;
   location: { countryCode: string; regionId: string };
-  language: { app: 'en-GB'; dateFormat: DateFormat; timeFormat: TimeFormat; weekStart: WeekStart };
+  /** Saved to the account (`useLanguagePreferences`); applied to every date and time shown. */
+  language: LanguageChoices;
   privacy: Privacy;
   /** Shared by Privacy & visibility and Cookie settings. Off until the candidate opts in. */
   cookies: { analytics: boolean; preferences: boolean };
@@ -79,7 +87,7 @@ export const INITIAL_SETTINGS: SettingsState = {
     partnerLevel: 'similar',
   },
   location: { countryCode: 'GB', regionId: 'london' },
-  language: { app: 'en-GB', dateFormat: 'weekday', timeFormat: '12h', weekStart: 'monday' },
+  language: DEFAULT_LANGUAGE,
   privacy: {
     visibility: 'same-exam',
     showProfession: true,
@@ -111,13 +119,20 @@ type SettingsStore = SettingsState & {
    */
   seedFromSession: (candidate: { firstName: string; lastName: string; email: string }) => void;
   hasSeeded: boolean;
+  /**
+   * A cookie choice exists (this browser's, or the account's once loaded): the cookie banner
+   * is not shown. Changing `cookies` sets it.
+   */
+  hasCookieChoice: boolean;
+  /** This browser's cookie choices have been read (after hydration). */
+  hasReadCookieChoices: boolean;
   /** Takes the cookie choices saved in this browser (after hydration, so nothing flickers). */
   loadCookieChoices: () => void;
   /**
-   * Takes the 12- or 24-hour choice saved in this browser (after hydration, so the server's
-   * page and the first paint match); ignored while preference cookies are off.
+   * Takes this browser's copy of the account's Language & region choices (after hydration, so
+   * the server's page and the first paint match), until the account's own arrive.
    */
-  loadTimeFormat: () => void;
+  loadCachedLanguage: () => void;
   reset: () => void;
 };
 
@@ -125,11 +140,14 @@ type SettingsStore = SettingsState & {
  * The candidate's settings for this visit (sample data, kept in memory only): a change on
  * one page shows on the others, and a reload starts from the sample again. Exceptions:
  * cookie choices are kept in this browser, and with an API Privacy & visibility reads and
- * saves its choices there (`useProfileVisibility`, `useMessagingSettings`).
+ * saves its choices there (`useProfileVisibility`, `useMessagingSettings`), and so does
+ * Language & region (`useLanguagePreferences`; this slice mirrors the account's choices).
  */
 export const useSettingsStore = create<SettingsStore>((set) => ({
   ...INITIAL_SETTINGS,
   hasSeeded: false,
+  hasCookieChoice: false,
+  hasReadCookieChoices: false,
   seedFromSession: (candidate) =>
     set((state) =>
       state.hasSeeded
@@ -146,18 +164,17 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     ),
   loadCookieChoices: () => {
     const saved = readCookieChoices();
-    if (saved) set({ cookies: saved });
-  },
-  loadTimeFormat: () => {
-    if (readCookieChoices()?.preferences === false) return;
-    const saved = readClockFormat();
-    if (!saved) return;
-    setClockFormat(saved);
-    set((state) =>
-      state.language.timeFormat === saved
-        ? state
-        : { language: { ...state.language, timeFormat: saved } },
+    set(
+      saved
+        ? { cookies: saved, hasCookieChoice: true, hasReadCookieChoices: true }
+        : { hasReadCookieChoices: true },
     );
+  },
+  loadCachedLanguage: () => {
+    const saved = readCachedLanguage();
+    if (!saved) return;
+    applyLanguage(saved);
+    set((state) => (isSameLanguage(state.language, saved) ? state : { language: saved }));
   },
   update: (key, patch) =>
     set((state) => {
@@ -166,23 +183,30 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
         : { ...(state[key] as object), ...(patch as object) };
       // Cookie choices outlive the visit: they're kept in this browser.
       if (key === 'cookies') {
-        const cookies = next as SettingsState['cookies'];
-        writeCookieChoices(cookies);
-        // Preference cookies cover the time format: kept while allowed, forgotten when not.
-        writeClockFormat(cookies.preferences ? state.language.timeFormat : null);
+        writeCookieChoices(next as SettingsState['cookies']);
+        // Preference cookies cover this browser's copy of Language & region: kept while
+        // allowed, forgotten when not (the account keeps the choices either way).
+        writeCachedLanguage(state.language);
       }
       if (key === 'language') {
-        const { timeFormat } = next as SettingsState['language'];
-        // Set before anything redraws, so every time shown uses the new format.
-        setClockFormat(timeFormat);
-        const cookies = readCookieChoices() ?? state.cookies;
-        writeClockFormat(cookies.preferences ? timeFormat : null);
+        const language = next as LanguageChoices;
+        // Set before anything redraws, so every date and time shown uses the new choice.
+        applyLanguage(language);
+        writeCachedLanguage(language);
+      }
+      if (key === 'cookies') {
+        return { cookies: next as SettingsState['cookies'], hasCookieChoice: true };
       }
       return { [key]: next };
     }),
   reset: () => {
-    setClockFormat(INITIAL_SETTINGS.language.timeFormat);
-    set({ ...INITIAL_SETTINGS, hasSeeded: false });
+    applyLanguage(INITIAL_SETTINGS.language);
+    set({
+      ...INITIAL_SETTINGS,
+      hasSeeded: false,
+      hasCookieChoice: false,
+      hasReadCookieChoices: false,
+    });
   },
 }));
 

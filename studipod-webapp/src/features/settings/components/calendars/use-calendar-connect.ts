@@ -14,8 +14,8 @@ import { useConnectCalendar } from '../../hooks/use-account';
 import { useSettingsToast } from '../settings-ui';
 
 /**
- * Connect (or reconnect) a calendar. With the API the browser leaves for Google or
- * Microsoft, so the button stays busy until the page goes; the sample connects at once.
+ * Connect (or reconnect) Google Calendar. With the API the browser leaves for Google, so the
+ * button stays busy until the page goes; the sample connects at once.
  */
 export function useCalendarConnect(
   returnTo: CalendarReturnTo,

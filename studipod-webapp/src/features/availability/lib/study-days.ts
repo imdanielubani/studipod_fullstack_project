@@ -1,4 +1,5 @@
 import { DAY_SLOTS, type DaySlot, type ExamDay } from '@/features/onboarding/api';
+import { getWeekStart, weekStartIndex, type WeekStart } from '@/lib/utilities/date-preferences';
 import {
   addDays,
   daysInMonth,
@@ -65,15 +66,18 @@ export function mainSlot(days: readonly ExamDay[]): DaySlot | null {
 
 const DAYS_PER_WEEK = 7;
 
-/** Monday of the week the date falls in. */
-export function weekStartOf(iso: string): string {
-  const weekday = (parseIsoDate(iso).getUTCDay() + 6) % DAYS_PER_WEEK;
-  return addDays(iso, -weekday);
+/**
+ * The first day of the week the date falls in: the day chosen in Settings › Language &
+ * region (Monday unless changed).
+ */
+export function weekStartOf(iso: string, weekStart: WeekStart = getWeekStart()): string {
+  const mondayFirst = (parseIsoDate(iso).getUTCDay() + 6) % DAYS_PER_WEEK;
+  return addDays(iso, -((mondayFirst - weekStartIndex(weekStart) + DAYS_PER_WEEK) % DAYS_PER_WEEK));
 }
 
-/** The seven dates of the week starting on `monday`. */
-export function weekDates(monday: string): string[] {
-  return Array.from({ length: DAYS_PER_WEEK }, (_, index) => addDays(monday, index));
+/** The seven dates of the week starting on `first`. */
+export function weekDates(first: string): string[] {
+  return Array.from({ length: DAYS_PER_WEEK }, (_, index) => addDays(first, index));
 }
 
 // ---------------------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import {
   longDate,
   monthGrid,
   shortDate,
-  WEEKDAYS_SHORT,
+  weekdaysInOrder,
   type IsoDate,
 } from '../lib/calendar-dates';
 import { eventsOn, isUpcoming, type CalendarEvent } from '../lib/calendar-events';
@@ -32,7 +32,8 @@ type MonthGridProps = {
 };
 
 /**
- * Month view: six weeks from Monday, days outside the month greyed. Each day lists its
+ * Month view: six weeks from the first day of the week (Settings › Language & region; Monday
+ * unless changed), days outside the month greyed. Each day lists its
  * sessions as pills (booked ones with their start time); exam days are red. Selecting a
  * day opens it in Day view, selecting a pill opens the session's details.
  */
@@ -45,7 +46,7 @@ export function MonthGrid({ date, events, selectedId, onSelect, onOpenDay }: Mon
     <div className="overflow-x-auto">
       <div className="min-w-[560px]">
         <div className="grid grid-cols-7" aria-hidden>
-          {WEEKDAYS_SHORT.map((weekday) => (
+          {weekdaysInOrder().map((weekday) => (
             <span
               key={weekday}
               className="px-2 pb-2 text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-secondary uppercase"

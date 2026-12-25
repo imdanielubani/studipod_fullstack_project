@@ -5,6 +5,7 @@ import { signInWithGoogle } from '@/features/authentication/api/google-sign-in';
 import { candidateSchema, withAccessToken } from '@/features/authentication/api/session-request';
 import type { SsoProvider } from '@/features/authentication/api/contract';
 import { apiRequest } from '@/lib/api/http-client';
+import { DATE_FORMATS, WEEK_STARTS } from '@/lib/utilities/date-preferences';
 import { useSessionStore } from '@/stores/session-store';
 
 import { visibleSignInProviders } from '../../lib/sign-in-rows';
@@ -16,6 +17,7 @@ import {
   type CalendarConnection,
   type CalendarProvider,
   type AccountApi,
+  type AccountPreferences,
   type DataExport,
   type DeviceSession,
   type PendingEmail,
@@ -46,6 +48,8 @@ export const ACCOUNT_ENDPOINTS = {
   twoStepConfirm: '/account/two-step/setup/confirm',
   recoveryCodes: '/account/two-step/recovery-codes',
   twoStepDisable: '/account/two-step/disable',
+  preferences: '/account/preferences',
+  consent: '/account/preferences/consent',
   calendarConnections: '/calendar/connections',
   calendarConnect: (provider: CalendarProvider) => `/calendar/${provider}/connect`,
   calendar: (provider: CalendarProvider, removeEvents: boolean) =>
@@ -116,6 +120,17 @@ export const calendarConnectionSchema: z.ZodType<CalendarConnection> = z.object(
   problem: z.enum(['revoked']).nullable(),
 });
 
+export const accountPreferencesSchema: z.ZodType<AccountPreferences> = z.object({
+  language: z.literal('en-GB'),
+  timeFormat: z.enum(['12h', '24h']),
+  dateFormat: z.enum(DATE_FORMATS),
+  weekStart: z.enum(WEEK_STARTS),
+  updatedAt: iso.nullable(),
+  // Older API versions don't send the cookie choices: read as not chosen yet.
+  cookies: z.object({ preferences: z.boolean(), analytics: z.boolean() }).nullable().default(null),
+  consentUpdatedAt: iso.nullable().default(null),
+});
+
 const calendarConnectSchema = z.object({ authorizeUrl: z.url(), expiresAt: iso });
 
 export const dataExportSchema: z.ZodType<DataExport> = z.object({
@@ -164,7 +179,7 @@ export function createHttpAccountApi(
   const send = <T>(
     path: string,
     schema: z.ZodType<T> | null,
-    options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
+    options: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown } = {},
   ) =>
     withAccessToken(baseUrl, (accessToken) =>
       apiRequest(baseUrl, path, { schema, accessToken, ...options }),
@@ -243,6 +258,17 @@ export function createHttpAccountApi(
       );
       return { kind: 'redirect', authorizeUrl: started.authorizeUrl };
     },
+    preferences: () => send(ACCOUNT_ENDPOINTS.preferences, accountPreferencesSchema),
+    updatePreferences: (change) =>
+      send(ACCOUNT_ENDPOINTS.preferences, accountPreferencesSchema, {
+        method: 'PATCH',
+        body: change,
+      }),
+    saveCookieChoices: (choices, source) =>
+      send(ACCOUNT_ENDPOINTS.consent, accountPreferencesSchema, {
+        method: 'PUT',
+        body: { ...choices, source },
+      }),
     disconnectCalendar: (provider, removeEvents) =>
       send(ACCOUNT_ENDPOINTS.calendar(provider, removeEvents), calendarConnectionSchema, {
         method: 'DELETE',

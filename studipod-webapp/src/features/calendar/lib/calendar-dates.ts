@@ -1,6 +1,15 @@
+import {
+  getWeekStart,
+  inWeekOrder,
+  numericDate,
+  weekStartIndex,
+  type WeekStart,
+} from '@/lib/utilities/date-preferences';
+
 /**
  * Calendar dates as plain "YYYY-MM-DD" strings, worked out in UTC so a day never shifts with
- * the viewer's timezone. Today and the time now come from calendar-clock.
+ * the viewer's timezone. Today and the time now come from calendar-clock. Weeks start on the
+ * day chosen in Settings › Language & region (Monday unless changed).
  */
 export type IsoDate = string;
 
@@ -81,13 +90,19 @@ export function weekdayIndex(iso: IsoDate): number {
   return (utcOf(iso).getUTCDay() + 6) % 7;
 }
 
-export function startOfWeek(iso: IsoDate): IsoDate {
-  return addDays(iso, -weekdayIndex(iso));
+/** The first day of the week `iso` is in: the chosen week start on or before it. */
+export function startOfWeek(iso: IsoDate, weekStart: WeekStart = getWeekStart()): IsoDate {
+  return addDays(iso, -((weekdayIndex(iso) - weekStartIndex(weekStart) + 7) % 7));
 }
 
-export function weekOf(iso: IsoDate): IsoDate[] {
-  const monday = startOfWeek(iso);
-  return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+export function weekOf(iso: IsoDate, weekStart: WeekStart = getWeekStart()): IsoDate[] {
+  const first = startOfWeek(iso, weekStart);
+  return Array.from({ length: 7 }, (_, index) => addDays(first, index));
+}
+
+/** "Mon" to "Sun", starting on the chosen first day of the week. */
+export function weekdaysInOrder(weekStart: WeekStart = getWeekStart()): string[] {
+  return inWeekOrder(WEEKDAYS_SHORT, weekStart);
 }
 
 export function startOfMonth(iso: IsoDate): IsoDate {
@@ -105,9 +120,12 @@ export function isSameMonth(a: IsoDate, b: IsoDate): boolean {
   return a.slice(0, 7) === b.slice(0, 7);
 }
 
-/** Six weeks from the Monday on or before the 1st, so every month has the same height. */
-export function monthGrid(iso: IsoDate): IsoDate[] {
-  const first = startOfWeek(startOfMonth(iso));
+/**
+ * Six weeks from the first day of the week on or before the 1st, so every month has the
+ * same height.
+ */
+export function monthGrid(iso: IsoDate, weekStart: WeekStart = getWeekStart()): IsoDate[] {
+  const first = startOfWeek(startOfMonth(iso), weekStart);
   return Array.from({ length: 42 }, (_, index) => addDays(first, index));
 }
 
@@ -136,6 +154,15 @@ export function shortDateWithYear(iso: IsoDate): string {
   return `${shortDate(iso)} ${partsOf(iso).year}`;
 }
 
+/**
+ * A full date in the format chosen in Settings: "Wed 15 Sep 2027" (as `shortDateWithYear`),
+ * "15/09/2027" or "2027-09-15".
+ */
+export function preferredDate(iso: IsoDate): string {
+  const { year, month, day } = partsOf(iso);
+  return numericDate(new Date(year, month - 1, day)) ?? shortDateWithYear(iso);
+}
+
 /** "Thursday 26 November" */
 export function longDate(iso: IsoDate): string {
   const { month, day } = partsOf(iso);
@@ -157,8 +184,12 @@ export function monthLabel(iso: IsoDate): string {
  * The week's range. Long: "23 – 29 November 2026", "30 November – 6 December 2026",
  * "28 December 2026 – 3 January 2027". Short (tablet): "23–29 Nov 2026".
  */
-export function weekRangeLabel(iso: IsoDate, isShort = false): string {
-  const days = weekOf(iso);
+export function weekRangeLabel(
+  iso: IsoDate,
+  isShort = false,
+  weekStart: WeekStart = getWeekStart(),
+): string {
+  const days = weekOf(iso, weekStart);
   const first = partsOf(days[0] ?? iso);
   const last = partsOf(days[6] ?? iso);
   const months = isShort ? MONTHS_SHORT : MONTHS_LONG;

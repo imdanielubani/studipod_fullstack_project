@@ -6,8 +6,10 @@ import { visibleSignInProviders } from '../../lib/sign-in-rows';
 import {
   ACCOUNT_ERROR_CODES as CODES,
   CALENDAR_PROVIDERS,
+  DEFAULT_ACCOUNT_PREFERENCES,
   type Account,
   type AccountApi,
+  type AccountPreferences,
   type CalendarConnection,
   type CalendarProvider,
   type DataExport,
@@ -27,6 +29,8 @@ import {
  *
  * Two-step verification (sample): any 6-digit code works except 000000, which shows the
  * wrong-code state. The recovery codes are always the same sample set.
+ *
+ * Language & region (sample): kept in memory for the page load, from the app's defaults.
  *
  * Calendars (sample): Connect connects at once, without leaving the page, and Disconnect
  * disconnects. Nothing is written to any calendar.
@@ -236,6 +240,8 @@ export function createMockAccountApi({
     };
     return exportState;
   };
+
+  let preferences: AccountPreferences = { ...DEFAULT_ACCOUNT_PREFERENCES };
 
   let twoStep: TwoStepStatus = { enabled: false, enabledAt: null, recoveryCodesLeft: 0 };
   let usedRecoveryCodes = new Set<string>();
@@ -491,7 +497,7 @@ export function createMockAccountApi({
         provider,
         available: true,
         status: 'connected',
-        accountEmail: provider === 'google' ? `${local ?? 'you'}@gmail.com` : account.email,
+        accountEmail: `${local ?? 'you'}@gmail.com`,
         connectedAt: at(0),
         lastSyncedAt: at(0),
         problem: null,
@@ -501,6 +507,20 @@ export function createMockAccountApi({
     async disconnectCalendar(provider) {
       await wait();
       return saveCalendar(notConnected(provider));
+    },
+    async preferences() {
+      await wait();
+      return preferences;
+    },
+    async updatePreferences(change) {
+      await wait();
+      preferences = { ...preferences, ...change, updatedAt: at(0) };
+      return preferences;
+    },
+    async saveCookieChoices(choices) {
+      await wait();
+      preferences = { ...preferences, cookies: { ...choices }, consentUpdatedAt: at(0) };
+      return preferences;
     },
   };
 }

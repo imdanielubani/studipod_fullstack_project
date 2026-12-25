@@ -51,7 +51,7 @@ describe('Connected accounts › which log-in rows show', () => {
   });
 });
 
-describe('Back from Google or Microsoft', () => {
+describe('Back from Google', () => {
   it('reads a connected calendar', () => {
     expect(parseCalendarReturn(new URLSearchParams('calendar=google&status=connected'))).toEqual({
       provider: 'google',
@@ -61,8 +61,8 @@ describe('Back from Google or Microsoft', () => {
 
   it('reads why it didn’t connect, treating anything unknown as failed', () => {
     expect(
-      parseCalendarReturn(new URLSearchParams('calendar=microsoft&status=error&reason=denied')),
-    ).toEqual({ provider: 'microsoft', outcome: 'error', reason: 'denied' });
+      parseCalendarReturn(new URLSearchParams('calendar=google&status=error&reason=denied')),
+    ).toEqual({ provider: 'google', outcome: 'error', reason: 'denied' });
     expect(
       parseCalendarReturn(new URLSearchParams('calendar=google&status=error&reason=odd')),
     ).toEqual({ provider: 'google', outcome: 'error', reason: 'failed' });

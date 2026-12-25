@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
 /**
- * Cookie choices belong to this browser, not the account (they apply before signing in and
- * differ per device), so they are kept in localStorage rather than sent to the API.
+ * Cookie choices. Signed-in candidates keep them with the account (`useSaveCookieChoices`,
+ * `PUT /account/preferences/consent`); this browser keeps a copy, which is all a signed-out
+ * visitor has. At log in an account without a choice takes this browser's, and an account
+ * with one replaces it. Never a token or anything personal.
  */
 export const COOKIE_CHOICES_KEY = 'studipod.cookie-choices';
 
@@ -31,5 +33,15 @@ export function writeCookieChoices(choices: CookieChoices): void {
     window.localStorage.setItem(COOKIE_CHOICES_KEY, JSON.stringify(choices));
   } catch {
     // Storage full or blocked: the choice still applies for this visit.
+  }
+}
+
+/** Forgets this browser's choices (a choice that couldn't be saved, made where none was). */
+export function clearCookieChoices(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(COOKIE_CHOICES_KEY);
+  } catch {
+    // Storage blocked: nothing was kept.
   }
 }

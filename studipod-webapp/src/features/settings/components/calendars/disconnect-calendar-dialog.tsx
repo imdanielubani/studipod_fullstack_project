@@ -12,7 +12,7 @@ import { useLastValue } from '../dialogs/popup';
 import { useSettingsToast } from '../settings-ui';
 
 /**
- * Disconnect Google Calendar or Outlook. "Also remove StudiPod sessions from this calendar"
+ * Disconnect Google Calendar. "Also remove StudiPod sessions from this calendar"
  * starts ticked: unticked, the sessions already added stay where they are.
  */
 export function DisconnectCalendarDialog({

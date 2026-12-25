@@ -1,3 +1,5 @@
+import { getWeekStart, weekStartIndex, type WeekStart } from '@/lib/utilities/date-preferences';
+
 import { DAY_SLOTS, type DaySlot, type ExamDay } from '../../api';
 
 const DAY_SLOT_SET: ReadonlySet<DaySlot> = new Set(DAY_SLOTS);
@@ -123,12 +125,16 @@ export function parseExamMonth(value: string | null | undefined): YearMonth | nu
 }
 
 /**
- * Weeks of the month, Monday first. Days outside the month are `null` (the design leaves
- * those cells blank rather than showing the neighbouring month).
+ * Weeks of the month, from the first day of the week chosen in Settings › Language & region
+ * (Monday unless changed). Days outside the month are `null` (the design leaves those cells
+ * blank rather than showing the neighbouring month).
  */
-export function monthWeeks(view: YearMonth): (string | null)[][] {
+export function monthWeeks(
+  view: YearMonth,
+  weekStart: WeekStart = getWeekStart(),
+): (string | null)[][] {
   const first = new Date(Date.UTC(view.year, view.month, 1));
-  const leading = (first.getUTCDay() + 6) % 7;
+  const leading = (((first.getUTCDay() + 6) % 7) - weekStartIndex(weekStart) + 7) % 7;
   const cells: (string | null)[] = [
     ...Array.from({ length: leading }, () => null),
     ...Array.from({ length: daysInMonth(view) }, (_, index) =>

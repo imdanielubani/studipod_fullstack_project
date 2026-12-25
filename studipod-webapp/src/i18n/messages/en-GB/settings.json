@@ -272,7 +272,7 @@
         "step": "Step 1 of 3 · scan the code",
         "stepCode": "Step 2 of 3 · enter the code",
         "stepCodes": "Step 3 of 3 · save your recovery codes",
-        "scan": "Scan with an authenticator app (for example Microsoft or Google Authenticator).",
+        "scan": "Scan with an authenticator app (for example Google Authenticator).",
         "qrAlt": "QR code for your authenticator app",
         "keyLabel": "Can’t scan? Enter this key",
         "copyKey": "Copy key",
@@ -419,7 +419,10 @@
         "saturday": "Saturday"
       },
       "timezone": "Timezone: {zone} (automatic from your state or region).",
-      "changeRegion": "Change region"
+      "changeRegion": "Change region",
+      "savedBody": "Dates and times follow it on every device you use.",
+      "failedTitle": "Couldn’t save your choice",
+      "failedBody": "It’s back to how it was. Check your connection and try again."
     },
     "Privacy": {
       "findTitle": "Who can find you",
@@ -656,7 +659,16 @@
         "preferencesHint": "Remember choices like your language and filters.",
         "submit": "Save choices",
         "doneTitle": "Cookie choices saved",
-        "doneBody": "Change them any time from Terms & privacy."
+        "doneBody": "Change them any time from Terms & privacy.",
+        "failedTitle": "Couldn’t save your cookie choices",
+        "failedBody": "They’re back to how they were. Check your connection and try again.",
+        "Banner": {
+          "title": "Cookies on StudiPod",
+          "body": "Essential cookies keep you logged in and are always on. Choose whether StudiPod can also remember your preferences and measure how the app is used.",
+          "acceptAll": "Accept all",
+          "essentialOnly": "Essential only",
+          "manage": "Manage choices"
+        }
       }
     },
     "Account": {
@@ -752,10 +764,9 @@
       "unblock": "Unblock"
     },
     "Calendars": {
-      "title": "Calendars",
-      "subtitle": "Add your confirmed StudiPod sessions to your calendar.",
+      "title": "Calendar",
+      "subtitle": "Add your confirmed StudiPod sessions to Google Calendar.",
       "google": "Google Calendar",
-      "microsoft": "Microsoft Outlook",
       "notConnected": "Adds confirmed sessions and keeps them up to date",
       "connected": "Connected",
       "stopped": "Sync stopped",

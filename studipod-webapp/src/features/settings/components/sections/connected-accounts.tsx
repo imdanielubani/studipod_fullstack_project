@@ -75,7 +75,7 @@ export function canDisconnect(methods: SignInMethods, identityId: string): boole
  * `providers`: someone who logs in with Google sees only Google, with Apple only Apple, and
  * an email and password account sees both until it connects one. Connecting opens the same
  * Google or Apple pop-up as log in; disconnecting is offered only while another way to log
- * in remains. Coming back from Google or Microsoft after connecting a calendar shows a toast.
+ * in remains. Coming back from Google after connecting a calendar shows a toast.
  */
 export function ConnectedAccounts() {
   const methods = useSignInMethods();

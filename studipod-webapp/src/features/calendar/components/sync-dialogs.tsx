@@ -180,8 +180,8 @@ function SyncSettingsDialog({
 
 /**
  * Google Calendar's status (design "Mobile / Sync calendar"): connected with the account and
- * when it last synced, or stopped with Reconnect; Disconnect, and the way to Outlook and the
- * rest in Settings. Used on the phone page and in the Sync settings popup.
+ * when it last synced, or stopped with Reconnect; Disconnect, and the way to the rest in
+ * Settings. Used on the phone page and in the Sync settings popup.
  */
 export function SyncSettingsPanel({
   onDisconnect,

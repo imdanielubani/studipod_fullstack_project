@@ -6,6 +6,7 @@
  */
 
 import { formatClockAt } from '@/lib/utilities/clock';
+import { getDateFormat, numericDate, type DateFormat } from '@/lib/utilities/date-preferences';
 
 /** Design states reachable with `?preview=` on any Settings page. */
 export const SETTINGS_PREVIEWS = [
@@ -234,8 +235,21 @@ export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }
 
-/** "Thu 26 Nov" or, with the year, "Thu 26 Nov 2026" (no commas, as in the design). */
-export function formatDay(date: Date, { withYear = false, withWeekday = true } = {}): string {
+/**
+ * "Thu 26 Nov" or, with the year, "Thu 26 Nov 2026" (no commas, as in the design). A date
+ * with its year follows the date format chosen in Settings › Language & region
+ * ("26/11/2026", "2026-11-26"); `format` overrides it.
+ */
+export function formatDay(
+  date: Date,
+  {
+    withYear = false,
+    withWeekday = true,
+    format = getDateFormat(),
+  }: { withYear?: boolean; withWeekday?: boolean; format?: DateFormat } = {},
+): string {
+  const numeric = withYear ? numericDate(date, format) : null;
+  if (numeric) return numeric;
   return (
     new Intl.DateTimeFormat('en-GB', {
       ...(withWeekday ? { weekday: 'short' as const } : {}),

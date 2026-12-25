@@ -1,4 +1,6 @@
 import type { Candidate, SsoProvider } from '@/features/authentication/api/contract';
+import type { ClockFormat } from '@/lib/utilities/clock';
+import type { DateFormat, WeekStart } from '@/lib/utilities/date-preferences';
 
 /**
  * Settings › Personal information, Password & security, Connected accounts and Download your
@@ -80,8 +82,8 @@ export type SignInMethods = {
   providers: SsoProvider[];
 };
 
-/** Calendars StudiPod can add sessions to (one way: it never reads them). */
-export const CALENDAR_PROVIDERS = ['google', 'microsoft'] as const;
+/** The calendar StudiPod can add sessions to (one way: it never reads it). Google only. */
+export const CALENDAR_PROVIDERS = ['google'] as const;
 export type CalendarProvider = (typeof CALENDAR_PROVIDERS)[number];
 
 export type CalendarConnectionStatus = 'not_connected' | 'connected' | 'broken';
@@ -152,6 +154,41 @@ export type TwoStepEnabled = RecoveryCodes & { enabledAt: string };
 /** Turning off: the password (when there is one) and a code or a recovery code. */
 export type TwoStepTurnOff = { password?: string; code?: string; recoveryCode?: string };
 
+/**
+ * Settings › Language & region, saved to the account (studipod-backend
+ * `GET /account/preferences`). The defaults until something is saved: en-GB, 12-hour,
+ * "Thu 26 Nov 2026" and weeks from Monday.
+ */
+export type AccountPreferences = {
+  language: 'en-GB';
+  timeFormat: ClockFormat;
+  dateFormat: DateFormat;
+  weekStart: WeekStart;
+  /** When a choice was last saved; null while the defaults apply. */
+  updatedAt: string | null;
+  /** Cookie choices; null until the candidate makes one. Strictly necessary are always on. */
+  cookies: { preferences: boolean; analytics: boolean } | null;
+  consentUpdatedAt: string | null;
+};
+
+/** Where a cookie choice was made (kept in the account's consent history). */
+export type ConsentSource = 'banner' | 'settings' | 'sign-in';
+
+export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
+  language: 'en-GB',
+  timeFormat: '12h',
+  dateFormat: 'weekday',
+  weekStart: 'monday',
+  updatedAt: null,
+  cookies: null,
+  consentUpdatedAt: null,
+};
+
+/** Only what changes. */
+export type AccountPreferencesChange = Partial<
+  Pick<AccountPreferences, 'language' | 'timeFormat' | 'dateFormat' | 'weekStart'>
+>;
+
 /** Stable error codes the screens branch on (`ApiError.code`). */
 export const ACCOUNT_ERROR_CODES = {
   unavailable: 'ACCOUNT_UNAVAILABLE',
@@ -214,7 +251,7 @@ export interface AccountApi {
   /** Needs a code from the app or the password; the old codes stop working. */
   regenerateRecoveryCodes(proof: { code?: string; password?: string }): Promise<RecoveryCodes>;
   turnOffTwoStep(proof: TwoStepTurnOff): Promise<TwoStepStatus>;
-  /** Google Calendar then Outlook. */
+  /** Google Calendar. */
   calendarConnections(): Promise<CalendarConnection[]>;
   connectCalendar(
     provider: CalendarProvider,
@@ -225,4 +262,13 @@ export interface AccountApi {
     provider: CalendarProvider,
     removeEvents: boolean,
   ): Promise<CalendarConnection>;
+  /** Language & region: the saved choices, or the defaults. */
+  preferences(): Promise<AccountPreferences>;
+  /** Saves only what changes; returns every choice. */
+  updatePreferences(change: AccountPreferencesChange): Promise<AccountPreferences>;
+  /** Saves the cookie choices and adds them to the consent history; returns every choice. */
+  saveCookieChoices(
+    choices: { preferences: boolean; analytics: boolean },
+    source: ConsentSource,
+  ): Promise<AccountPreferences>;
 }

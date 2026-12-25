@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
+import { inWeekOrder } from '@/lib/utilities/date-preferences';
 
 import { today } from '../lib/calendar-clock';
 import {
@@ -21,6 +22,7 @@ import {
 import { dotFor, type CalendarEvent } from '../lib/calendar-events';
 import { EXAM_DAYS } from '../lib/sample-calendar';
 
+/** Monday first; shown from the first day of the week chosen in Settings. */
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
 type MiniMonthProps = {
@@ -92,7 +94,7 @@ export function MiniMonth({
 
       <div role="grid" aria-label={monthLabel(shown)} className="flex flex-col gap-1">
         <div role="row" className="grid grid-cols-7">
-          {LETTERS.map((letter, index) => (
+          {inWeekOrder(LETTERS).map((letter, index) => (
             <span
               key={`${letter}-${index}`}
               role="columnheader"

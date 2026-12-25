@@ -317,15 +317,6 @@ describe('Calendar on tablet and desktop', () => {
             lastSyncedAt: '2026-11-20T09:00:00.000Z',
             problem: 'revoked',
           },
-          {
-            provider: 'microsoft',
-            available: false,
-            status: 'not_connected',
-            accountEmail: null,
-            connectedAt: null,
-            lastSyncedAt: null,
-            problem: null,
-          },
         ]),
     };
     renderCalendar();
@@ -509,7 +500,6 @@ describe('Settings › Connected accounts and Calendar sync', () => {
     await api.connectCalendar('google', 'calendar');
     renderSettings();
     expect(await screen.findByRole('button', { name: 'Disconnect Google Calendar' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Connect Microsoft Outlook' })).toBeTruthy();
     expect(screen.queryByText('Coming soon')).toBeNull();
   });
 });

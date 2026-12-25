@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { inWeekOrder, weekStartIndex } from '@/lib/utilities/date-preferences';
 
 import {
   WEEKDAY_KEYS,
@@ -96,7 +97,8 @@ export function ExamCalendar({ selected, onToggle, initialMonth, today }: ExamCa
   }, [focusedDate, view]);
 
   const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const weekday = (parseIsoDate(focusedDate).getUTCDay() + 6) % 7;
+    // The day's place in the week as shown (it may start on Sunday or Saturday).
+    const weekday = (((parseIsoDate(focusedDate).getUTCDay() + 6) % 7) - weekStartIndex() + 7) % 7;
     let next: string | null = null;
     if (event.key in DAY_KEY_MOVES) next = addDays(focusedDate, DAY_KEY_MOVES[event.key] ?? 0);
     else if (event.key === 'Home') next = addDays(focusedDate, -weekday);
@@ -188,7 +190,7 @@ export function ExamCalendar({ selected, onToggle, initialMonth, today }: ExamCa
           className="flex w-[304px] flex-col gap-3"
         >
           <div role="row" className="flex gap-1">
-            {WEEKDAY_KEYS.map((key) => (
+            {inWeekOrder(WEEKDAY_KEYS).map((key) => (
               <span
                 key={key}
                 role="columnheader"

@@ -20,6 +20,7 @@ import {
   isSameMonth,
   longDate,
   monthLabel,
+  preferredDate,
   shortDate,
   shortDateWithYear,
   shortWeekday,
@@ -461,7 +462,7 @@ function ExamDayCard({ day }: { day: ExamDay }) {
         <span className="text-body-md font-medium text-fg">
           {t('examDayTitle', { number: day.number, time: formatClock(day.time) })}
         </span>
-        <span className="text-caption text-fg-secondary">{shortDateWithYear(day.date)}</span>
+        <span className="text-caption text-fg-secondary">{preferredDate(day.date)}</span>
       </span>
       <ExamBadge />
     </div>

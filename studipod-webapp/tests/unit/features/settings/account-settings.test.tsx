@@ -411,10 +411,10 @@ describe('Connected accounts', () => {
     expect(screen.queryByText('Apple')).toBeNull();
   });
 
-  it('lists Google Calendar and Outlook with Connect, never Coming soon', async () => {
+  it('lists Google Calendar only, with Connect, never Coming soon', async () => {
     renderWithIntl(<ConnectedAccounts />);
     expect(await screen.findByRole('button', { name: 'Connect Google Calendar' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Connect Microsoft Outlook' })).toBeTruthy();
+    expect(screen.queryByText(/Outlook|Microsoft/)).toBeNull();
     expect(screen.queryByText('Coming soon')).toBeNull();
     expect(
       screen.getByText(

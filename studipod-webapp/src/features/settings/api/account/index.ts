@@ -44,6 +44,9 @@ function createUnavailableAccountApi(): AccountApi {
     calendarConnections: unavailable,
     connectCalendar: unavailable,
     disconnectCalendar: unavailable,
+    preferences: unavailable,
+    updatePreferences: unavailable,
+    saveCookieChoices: unavailable,
   };
 }
 

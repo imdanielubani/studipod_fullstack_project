@@ -6,11 +6,14 @@ import { useEffect, useId, useRef } from 'react';
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
+import { notify } from '@/components/ui/toast';
 import { formatClock } from '@/lib/utilities/clock';
+import { DATE_FORMATS, numericDate, WEEK_STARTS } from '@/lib/utilities/date-preferences';
 
 import { settingsHref } from '../../lib/sections';
+import { useSaveLanguage } from '../../hooks/use-language-preferences';
 import { useSavedTimezone } from '../../hooks/use-saved-timezone';
-import { formatDay, isoDay } from '../../lib/sample-settings';
+import { formatDay } from '../../lib/sample-settings';
 import {
   useSettingsStore,
   type DateFormat,
@@ -19,8 +22,6 @@ import {
 } from '../../lib/settings-store';
 import { Hint, SettingsCard, useSettingsToast } from '../settings-ui';
 
-const DATE_FORMATS: readonly DateFormat[] = ['weekday', 'numeric', 'iso'];
-const WEEK_STARTS: readonly WeekStart[] = ['monday', 'sunday', 'saturday'];
 /** The example day in the lists: an afternoon, so 24- and 12-hour differ. */
 const EXAMPLE = new Date(2026, 10, 26, 19, 0);
 
@@ -30,17 +31,15 @@ const EXAMPLE = new Date(2026, 10, 26, 19, 0);
  */
 let isTimeFormatJustChanged = false;
 
-/** "Thu 26 Nov 2026", "26/11/2026" or "2026-11-26" for one day. */
+/** "Thu 26 Nov 2026", "26/11/2026" or "2026-11-26" for one day, whatever is chosen now. */
 export function formatWith(format: DateFormat, date: Date): string {
-  if (format === 'weekday') return formatDay(date, { withYear: true });
-  if (format === 'iso') return isoDay(date);
-  const [year, month, day] = isoDay(date).split('-');
-  return `${day}/${month}/${year}`;
+  return numericDate(date, format) ?? formatDay(date, { withYear: true, format });
 }
 
 /**
  * Language & region (design "Settings — language & region"): app language (English only
- * for now), and how dates, times and weeks look. Each choice applies straight away.
+ * for now), and how dates, times and weeks look. Each choice applies straight away and is
+ * saved to the account, so every device follows it; it goes back if it can't be saved.
  */
 export function LanguageSettings() {
   const t = useTranslations('Settings.Language');
@@ -50,15 +49,23 @@ export function LanguageSettings() {
   const timeLabelId = useId();
   const timeFormatRef = useRef<HTMLDivElement>(null);
   const language = useSettingsStore((state) => state.language);
-  const update = useSettingsStore((state) => state.update);
+  const save = useSaveLanguage();
   const timezone = useSavedTimezone();
 
   const change = (patch: Partial<typeof language>) => {
     if (patch.timeFormat && patch.timeFormat !== language.timeFormat) {
       isTimeFormatJustChanged = true;
     }
-    update('language', patch);
-    toast('settings-saved', tc('savedTitle'), tc('savedBody'));
+    toast('settings-saved', tc('savedTitle'), t('savedBody'));
+    void save(patch).then((isSaved) => {
+      if (isSaved) return;
+      notify.error({
+        id: 'settings-saved',
+        title: t('failedTitle'),
+        description: t('failedBody'),
+        dismissLabel: tc('dismiss'),
+      });
+    });
   };
 
   useEffect(() => {

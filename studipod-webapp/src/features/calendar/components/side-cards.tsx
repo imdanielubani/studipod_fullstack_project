@@ -13,8 +13,8 @@ import { SAMPLE_TODAY, today } from '../lib/calendar-clock';
 import {
   daysBetween,
   monthLabel,
+  preferredDate,
   shortDate,
-  shortDateWithYear,
   type IsoDate,
 } from '../lib/calendar-dates';
 import type { CalendarEvent } from '../lib/calendar-events';
@@ -52,7 +52,7 @@ export function ExamDaysCard({
           <li key={day.id} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 flex-col">
               <span className="text-caption text-fg-secondary">
-                {t('when', { date: shortDateWithYear(day.date), time: formatClock(day.time) })}
+                {t('when', { date: preferredDate(day.date), time: formatClock(day.time) })}
               </span>
               <span className="text-body-sm font-medium text-fg">
                 {t('name', { exam: EXAM_NAME, number: day.number })}
