@@ -147,7 +147,7 @@ export function MembersCard({
                   motion.className,
                 )}
               >
-                <Avatar initials={member.initials} />
+                <Avatar initials={member.initials} photoUrl={member.photoUrl} />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <PersonLink id={member.id} fullName={member.fullName} className="text-body-sm" />
                   <span className="text-caption text-fg-secondary">

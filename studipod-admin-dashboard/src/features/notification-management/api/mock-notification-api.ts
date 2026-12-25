@@ -278,7 +278,12 @@ export function createMockNotificationApi({
       key: item.key,
       name: item.name,
       channel: item.channel,
-      user: { id: person.id, shortId: person.shortId, name: person.fullName },
+      user: {
+        id: person.id,
+        shortId: person.shortId,
+        name: person.fullName,
+        photoUrl: null,
+      },
       status: item.status,
       reason: item.reason,
       attempts: item.attempts,

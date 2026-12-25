@@ -720,6 +720,7 @@ export function createMockMatchingApi({ latencyMs = LATENCY_MS } = {}): Matching
           .map((part) => part[0])
           .join('')
           .slice(0, 2),
+        photoUrl: null,
         maskedEmail: `${candidate.email[0]}•••@${candidate.email.split('@')[1]?.[0] ?? ''}•••`,
         profession: candidate.profession,
         country: candidate.country,

@@ -55,6 +55,7 @@ export function createHttpMatchingApi(http: HttpClient): MatchingApi {
         id: row.id,
         name: row.name,
         initials: row.initials,
+        photoUrl: row.photoUrl,
         maskedEmail: row.maskedEmail,
         profession: row.profession,
         country: row.country?.name ?? null,

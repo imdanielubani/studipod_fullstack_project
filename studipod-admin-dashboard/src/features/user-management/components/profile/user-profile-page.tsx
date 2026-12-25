@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import { PageContent, PageHeader } from '@/components/layout/page-header';
+import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { UserSessionsTab } from '@/features/booking-management/components/user-sessions-tab';
@@ -188,6 +189,9 @@ export function UserProfilePage({ id }: { id: string }) {
       <PageHeader
         title={name}
         breadcrumb={[ALL_USERS, { label: name }]}
+        leading={
+          data ? <Avatar size="lg" initials={data.initials} photoUrl={data.photoUrl} /> : undefined
+        }
         description={data ? headerDescription(data) : undefined}
         badge={
           data ? (

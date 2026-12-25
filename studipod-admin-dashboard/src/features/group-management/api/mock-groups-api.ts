@@ -126,6 +126,7 @@ export function createMockGroupsApi({
                 id: subject.id,
                 fullName: subject.fullName,
                 initials: subject.initials,
+                photoUrl: subject.photoUrl,
                 reference: subject.reference,
               }
             : null,
@@ -250,6 +251,7 @@ export function createMockGroupsApi({
                 id: owner.id,
                 fullName: owner.fullName,
                 initials: owner.initials,
+                photoUrl: owner.photoUrl,
                 reference: owner.reference,
               }
             : null,

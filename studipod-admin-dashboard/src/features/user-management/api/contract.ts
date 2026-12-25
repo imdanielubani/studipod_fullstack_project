@@ -112,12 +112,15 @@ const iso = z.string();
 const countrySchema = z.object({ code: z.string(), name: z.string() });
 const statusSchema = z.enum(USER_STATUSES);
 const planSchema = z.enum(PLANS);
+/** Their profile photo; null (or left out by an older API) when they have none. */
+const photoUrlSchema = z.string().nullable().default(null);
 
 export const userRowSchema = z.object({
   id: z.string(),
   reference: z.string(),
   name: z.string(),
   initials: z.string(),
+  photoUrl: photoUrlSchema,
   maskedEmail: z.string(),
   profession: z.string().nullable(),
   educationLevel: z.string().nullable(),
@@ -166,6 +169,7 @@ export const deactivationRequestSchema = z.object({
   name: z.string(),
   firstName: z.string(),
   initials: z.string(),
+  photoUrl: photoUrlSchema,
   maskedEmail: z.string(),
   reason: z.string(),
   details: z.string().nullable(),
@@ -203,6 +207,7 @@ export const userProfileSchema = z.object({
   firstName: z.string(),
   name: z.string(),
   initials: z.string(),
+  photoUrl: photoUrlSchema,
   status: statusSchema,
   joinedAt: iso,
   lastActiveAt: iso.nullable(),

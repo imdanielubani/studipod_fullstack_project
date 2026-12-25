@@ -152,7 +152,7 @@ function CandidatePicker({
       <div className="flex flex-col gap-1.5">
         <p className="text-caption font-medium text-fg-secondary">{label}</p>
         <div className="flex animate-in items-center gap-3 rounded-lg border border-line bg-canvas p-3 animation-duration-200 slide-in-from-bottom-1">
-          <Avatar initials={value.initials} />
+          <Avatar initials={value.initials} photoUrl={value.photoUrl} />
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="truncate text-body-sm font-medium text-fg">{value.name}</p>
             <p className="truncate text-caption text-fg-secondary">
@@ -217,7 +217,7 @@ function CandidatePicker({
                     onClick={() => onChange(option)}
                     className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none"
                   >
-                    <Avatar initials={option.initials} />
+                    <Avatar initials={option.initials} photoUrl={option.photoUrl} />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate text-body-sm font-medium text-fg">
                         {option.name}

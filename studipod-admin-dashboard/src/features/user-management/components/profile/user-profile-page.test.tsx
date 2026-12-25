@@ -43,6 +43,7 @@ function buildProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     firstName: 'Chiamaka',
     name: 'Chiamaka Eze',
     initials: 'CE',
+    photoUrl: null,
     status: 'active',
     joinedAt: '2025-08-14T10:00:00.000Z',
     lastActiveAt: null,
@@ -174,6 +175,23 @@ describe('UserProfilePage', () => {
     expect(screen.getByText('1 device')).toBeTruthy();
     expect(screen.getByText('Email and password')).toBeTruthy();
     expect(screen.queryByText('Email confirmed')).toBeNull();
+  });
+
+  it('shows the candidate’s profile photo in the header, or their initials without one', async () => {
+    const photo = 'https://media.studipod.com/users/u1/photo-new.webp';
+    api.getUser.mockResolvedValue(buildProfile({ photoUrl: photo }));
+    const { container, unmount } = renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
+    const header = container.querySelector('header');
+    expect(header?.querySelector(`img[src="${photo}"]`)).not.toBeNull();
+    unmount();
+
+    api.getUser.mockResolvedValue(buildProfile());
+    const again = renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
+    const plain = again.container.querySelector('header');
+    expect(plain?.querySelector('img[src^="https://media.studipod.com/"]')).toBeNull();
+    expect(plain).toHaveTextContent('CE');
   });
 
   it('shows their region, About you and study preferences, read only', async () => {

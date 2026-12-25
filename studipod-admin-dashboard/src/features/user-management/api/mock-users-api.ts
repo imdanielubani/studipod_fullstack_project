@@ -15,6 +15,7 @@ import {
   type UserStatus,
   type UsersApi,
 } from './contract';
+import { samplePhoto } from './mock-photos';
 
 /**
  * Development-only users API (NEXT_PUBLIC_AUTH_MOCK=true). Data lives in memory
@@ -266,6 +267,7 @@ function seed(now: Date): MockUser[] {
         name: `${first} ${last}`,
         firstName: first,
         initials: `${first[0]}${last[0]}`,
+        photoUrl: samplePhoto(index),
         email,
         maskedEmail: maskEmail(email),
         profession: PROFESSIONS[profession] ?? null,
@@ -351,6 +353,7 @@ export function createMockUsersApi(): UsersApi {
       name: u.name,
       firstName: u.firstName,
       initials: u.initials,
+      photoUrl: u.photoUrl,
       maskedEmail: u.maskedEmail,
       reason: u.request.reason,
       details: u.request.details,
@@ -368,6 +371,7 @@ export function createMockUsersApi(): UsersApi {
     reference: u.reference,
     name: u.name,
     initials: u.initials,
+    photoUrl: u.photoUrl,
     maskedEmail: u.maskedEmail,
     profession: u.profession,
     educationLevel: u.educationLevel,
@@ -445,6 +449,7 @@ export function createMockUsersApi(): UsersApi {
       firstName: u.firstName,
       name: u.name,
       initials: u.initials,
+      photoUrl: u.photoUrl,
       status: u.status,
       joinedAt: u.joinedAt,
       lastActiveAt: u.lastActiveAt,

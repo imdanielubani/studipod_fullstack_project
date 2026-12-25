@@ -263,6 +263,7 @@ export function DashboardWidgets({ overview, now, canOpenAuditLog }: WidgetsProp
                 leading={
                   <Avatar
                     initials={initialsOf(item.administrator.name)}
+                    photoUrl={item.administrator.photoUrl ?? null}
                     className="size-6 text-caption"
                   />
                 }

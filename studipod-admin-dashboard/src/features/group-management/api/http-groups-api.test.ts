@@ -114,7 +114,15 @@ describe('groupDetailSchema', () => {
       resolvedBy: { id: 'adm_1', fullName: 'Daniel Ubani' },
       resolutionNote: 'Advert removed.',
     };
-    expect(shape.groupReports.parse([report])).toEqual([report]);
+    // An API from before profile photos leaves photoUrl out: it reads as no photo.
+    expect(shape.groupReports.parse([report])).toEqual([
+      { ...report, reporter: { ...report.reporter, photoUrl: null } },
+    ]);
+    const withPhoto = {
+      ...report,
+      reporter: { ...report.reporter, photoUrl: 'https://media.studipod.com/users/u1/photo.webp' },
+    };
+    expect(shape.groupReports.parse([withPhoto])).toEqual([withPhoto]);
     expect(() => shape.groupReports.parse([{ ...report, reason: 'fake' }])).toThrow();
   });
 });

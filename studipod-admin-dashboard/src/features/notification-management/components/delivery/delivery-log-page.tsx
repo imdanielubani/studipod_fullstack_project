@@ -74,7 +74,7 @@ const columnsFor = (onOpen: (row: DeliveryRow) => void): ReadonlyArray<Column<De
     width: 260,
     cell: (row) => (
       <span className="flex min-w-0 items-center gap-2.5">
-        <Avatar initials={initialsOf(row.user.name)} />
+        <Avatar initials={initialsOf(row.user.name)} photoUrl={row.user.photoUrl} />
         <TwoLine primary={row.user.name} secondary={row.user.shortId} />
       </span>
     ),

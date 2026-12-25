@@ -40,7 +40,7 @@ export function Avatar({ initials, photoUrl, size = 'md', className }: AvatarPro
 }
 
 /**
- * A photo filling its round parent. It fades in once loaded and disappears if
+ * A photo filling its round parent. It shows once loaded (no fade) and disappears if
  * it cannot load, so the initials underneath stay visible.
  */
 export function AvatarPhoto({ src, sizes: imageSizes }: { src: string; sizes: string }) {
@@ -57,10 +57,7 @@ export function AvatarPhoto({ src, sizes: imageSizes }: { src: string; sizes: st
       draggable={false}
       onLoad={() => setState('loaded')}
       onError={() => setState('failed')}
-      className={cn(
-        'object-cover transition-opacity duration-200 ease-ui-out',
-        state === 'loaded' ? 'opacity-100' : 'opacity-0',
-      )}
+      className={cn('object-cover', state === 'loaded' ? 'visible' : 'invisible')}
     />
   );
 }

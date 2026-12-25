@@ -7,6 +7,7 @@ const person = (fullName: string) => ({
   id: fullName,
   fullName,
   initials: 'XX',
+  photoUrl: null,
   reference: 'usr_1',
 });
 

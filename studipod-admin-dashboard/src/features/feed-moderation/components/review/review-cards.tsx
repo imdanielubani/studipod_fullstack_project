@@ -54,7 +54,7 @@ export function AuthorCard({
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <Avatar size="lg" initials={initialsOf(author.fullName)} photoUrl={null} />
+        <Avatar size="lg" initials={initialsOf(author.fullName)} photoUrl={author.avatarUrl} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <Link
             href={userHref(author.id)}
@@ -417,7 +417,7 @@ export function FeedPreviewDialog({ model, onClose }: { model: ReviewModel; onCl
     >
       <article className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <header className="flex items-center gap-3">
-          <Avatar size="md" initials={initialsOf(author.fullName)} photoUrl={null} />
+          <Avatar size="md" initials={initialsOf(author.fullName)} photoUrl={author.avatarUrl} />
           <div className="flex min-w-0 flex-col">
             <p className="truncate text-body-sm font-medium text-fg">{author.fullName}</p>
             <p className="truncate text-caption text-fg-secondary">

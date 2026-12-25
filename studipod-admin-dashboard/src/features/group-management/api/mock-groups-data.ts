@@ -1,3 +1,4 @@
+import { samplePhoto } from '@/features/user-management/api/mock-photos';
 import type {
   GroupDetail,
   GroupEventKind,
@@ -61,6 +62,7 @@ export function personAt(index: number): MockPerson {
     id,
     fullName,
     initials: `${words[0]?.[0] ?? ''}${words.at(-1)?.[0] ?? ''}`.toUpperCase(),
+    photoUrl: samplePhoto(index),
     reference: `usr_${id.slice(-8)}`,
     email,
   };
@@ -316,10 +318,11 @@ function event(
   };
 }
 
-const plain = ({ id, fullName, initials, reference }: GroupPerson): GroupPerson => ({
+const plain = ({ id, fullName, initials, photoUrl, reference }: GroupPerson): GroupPerson => ({
   id,
   fullName,
   initials,
+  photoUrl,
   reference,
 });
 

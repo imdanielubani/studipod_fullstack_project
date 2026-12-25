@@ -356,7 +356,10 @@ export const userMatchingSchema = z.object({
 export type UserMatching = z.infer<typeof userMatchingSchema>;
 
 /** A candidate to pick in the Match checker (from the users list). */
-export type CandidateOption = Pick<UserRow, 'id' | 'name' | 'initials' | 'maskedEmail'> & {
+export type CandidateOption = Pick<
+  UserRow,
+  'id' | 'name' | 'initials' | 'photoUrl' | 'maskedEmail'
+> & {
   profession: string | null;
   country: string | null;
 };

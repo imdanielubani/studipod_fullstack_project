@@ -65,6 +65,7 @@ export function AnswerByBadge({ request }: { request: DeactivationRequest }) {
 export function PersonCell({
   name,
   initials,
+  photoUrl,
   reference,
   maskedEmail,
   href,
@@ -72,6 +73,7 @@ export function PersonCell({
 }: {
   name: string;
   initials: string;
+  photoUrl: string | null;
   reference: string;
   maskedEmail: string;
   /** The name links here (the profile). */
@@ -94,7 +96,7 @@ export function PersonCell({
   );
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Avatar initials={initials} className="size-6 text-[12px] leading-4" />
+      <Avatar initials={initials} photoUrl={photoUrl} className="size-6 text-[12px] leading-4" />
       <TwoLine primary={label} secondary={`${reference} · ${maskedEmail}`} />
     </div>
   );
@@ -109,6 +111,7 @@ export const USER_COLUMNS: ReadonlyArray<Column<UserRow>> = [
       <PersonCell
         name={u.name}
         initials={u.initials}
+        photoUrl={u.photoUrl}
         reference={u.reference}
         maskedEmail={u.maskedEmail}
         href={profileHref(u.id)}
@@ -169,6 +172,7 @@ export function requestColumns(
         <PersonCell
           name={r.name}
           initials={r.initials}
+          photoUrl={r.photoUrl}
           reference={r.reference}
           maskedEmail={r.maskedEmail}
           onOpen={() => onOpen(r)}

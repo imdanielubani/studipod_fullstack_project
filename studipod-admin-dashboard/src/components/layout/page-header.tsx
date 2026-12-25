@@ -16,6 +16,8 @@ type PageHeaderProps = {
   title: string;
   description?: ReactNode;
   breadcrumb?: ReadonlyArray<Crumb>;
+  /** Shown before the title (for example the person's photo on a profile). */
+  leading?: ReactNode;
   /** Status badge beside the title (for example "Live data"). */
   badge?: ReactNode;
   stats?: ReadonlyArray<HeaderStat>;
@@ -37,6 +39,7 @@ export function PageHeader({
   title,
   description,
   breadcrumb = [],
+  leading,
   badge,
   stats = [],
   showStatsOnPhone = true,
@@ -86,6 +89,7 @@ export function PageHeader({
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
           <div className="flex min-w-0 flex-col gap-3 md:gap-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {leading}
               <h1 className="text-[26px] leading-[38px] font-bold tracking-[-0.015em] text-white md:text-h1">
                 {title}
               </h1>

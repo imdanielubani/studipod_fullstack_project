@@ -34,7 +34,12 @@ export type PendingTicket = {
 
 export type ActivityItem = {
   id: string;
-  administrator: { id: string | null; name: string };
+  administrator: {
+    id: string | null;
+    name: string;
+    /** Their profile photo; null or left out when they have none. */
+    photoUrl?: string | null;
+  };
   /** "Signed in from Lagos, NG". */
   description: string;
   createdAt: string;

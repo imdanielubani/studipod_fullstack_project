@@ -254,7 +254,13 @@ export type TemplateDetail = z.infer<typeof templateDetailSchema>;
 export const testResultSchema = z.object({ sentTo: z.string() });
 export type TestResult = z.infer<typeof testResultSchema>;
 
-const personRefSchema = z.object({ id: z.string(), shortId: z.string(), name: z.string() });
+const personRefSchema = z.object({
+  id: z.string(),
+  shortId: z.string(),
+  name: z.string(),
+  /** Their profile photo; null (or left out by an older API) when they have none. */
+  photoUrl: z.string().nullable().default(null),
+});
 
 export const deliveryRowSchema = z.object({
   id: z.string(),

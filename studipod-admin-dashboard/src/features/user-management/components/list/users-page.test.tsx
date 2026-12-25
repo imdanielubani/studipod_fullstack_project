@@ -56,6 +56,7 @@ function row(overrides: Partial<UserRow> = {}): UserRow {
     reference: 'usr_2f81c0aa',
     name: 'Tunde Bakare',
     initials: 'TB',
+    photoUrl: null,
     maskedEmail: 't•••@g•••.com',
     profession: 'Software engineer',
     educationLevel: 'Bachelor’s degree',
@@ -94,6 +95,7 @@ const REQUEST: DeactivationRequest = {
   name: 'Bilal Ahmed',
   firstName: 'Bilal',
   initials: 'BA',
+  photoUrl: null,
   maskedEmail: 'b•••@h•••.com',
   reason: 'I passed my exam',
   details: null,
@@ -149,6 +151,20 @@ describe('All users', () => {
     expect(screen.getByText('9,812')).toBeInTheDocument();
     expect(screen.queryByText('Pending verification')).toBeNull();
     expect(screen.getByText('Showing 1–2 of 12,480 users')).toBeInTheDocument();
+  });
+
+  it('shows each candidate’s profile photo over their initials', async () => {
+    const photo = 'https://media.studipod.com/users/u1/photo-new.webp';
+    api.listUsers.mockResolvedValue(
+      page([row({ photoUrl: photo }), row({ id: 'u9', name: 'Bilal Ahmed', initials: 'BA' })]),
+    );
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Users' });
+    const photos = table.querySelectorAll('img[src^="https://media.studipod.com/"]');
+    expect(photos).toHaveLength(1);
+    expect(photos[0]).toHaveAttribute('src', photo);
+    expect(within(table).getByText('TB')).toBeInTheDocument();
+    expect(within(table).getByText('BA')).toBeInTheDocument();
   });
 
   it('switches to the Suspended tab', async () => {

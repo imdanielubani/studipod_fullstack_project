@@ -18,6 +18,8 @@ export const feedPersonSchema = z.object({
   fullName: z.string(),
   /** Masked, as on the Users pages. */
   email: z.string(),
+  /** Their profile photo; null (or left out by an older API) when they have none. */
+  avatarUrl: z.string().nullable().default(null),
   /** The exam they prepare for ("Final FRCA"), or "No exam yet". */
   exam: z.string(),
   /** "Medical doctor", or "Not given". */

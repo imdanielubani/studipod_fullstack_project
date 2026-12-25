@@ -110,6 +110,8 @@ export const groupPersonSchema = z.object({
   id: z.string(),
   fullName: z.string(),
   initials: z.string(),
+  /** Their profile photo; null (or left out by an older API) when they have none. */
+  photoUrl: z.string().nullable().default(null),
   /** "usr_2f81c0aa". */
   reference: z.string(),
 });

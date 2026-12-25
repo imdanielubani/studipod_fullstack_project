@@ -1,3 +1,5 @@
+import { samplePhoto } from '@/features/user-management/api/mock-photos';
+
 import type { FeedPerson } from './contract';
 
 type PersonSeed = [
@@ -51,6 +53,7 @@ export const PEOPLE: Readonly<Record<string, FeedPerson>> = Object.fromEntries(
       id: `sample-candidate-${String(index + 1).padStart(3, '0')}`,
       fullName,
       email: email ?? `${slug(fullName)}@gmail.com`,
+      avatarUrl: samplePhoto(index),
       exam,
       profession,
       joined,
