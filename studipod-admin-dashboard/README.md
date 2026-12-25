@@ -11,9 +11,8 @@ WebSocket; the backend owns data, business rules, authentication and authorisati
 > **Status:** foundation, administrator authentication (sign-in with an emailed code,
 > password reset, access denied, protected routes, 24-hour inactivity timeout) and the app
 > shell (sidebar, page header, search, notifications, account menu, mobile drawer).
-> Console screens inside the shell are not built yet.
-> The backend authentication module is not built yet; development uses an in-memory mock
-> of the [admin authentication contract](docs/api/admin-authentication-contract.md).
+> Every screen reads live data from `studipod-backend`; the console ships no demo or
+> sample data, so empty lists show an empty state.
 
 ## Stack
 
@@ -28,8 +27,7 @@ Exact versions are pinned in `package.json`.
 - Node.js 22.12 or newer (`.nvmrc` pins 22 to match the production image)
 - pnpm 12 (`npm install --global pnpm@12.21.0`)
 - Docker (optional, for the production image)
-- A running `studipod-backend` once its admin authentication module exists (until then,
-  use the development mock below)
+- A running `studipod-backend` (the console has no offline or demo mode)
 
 ## Getting started
 
@@ -39,13 +37,9 @@ pnpm install
 pnpm dev                 # http://localhost:3200
 ```
 
-`.env.development.example` turns on the authentication mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
-Sign in with any `@studipod.com` email, the password `correct-horse-battery` and the code
-`123456`. Every other scenario (locked account, access denied, expired links and so on) is
-listed in the [contract document](docs/api/admin-authentication-contract.md#development-mock).
-My profile and Security use the same switch; their extra test accounts are in the
-[account contract](docs/api/admin-account-contract.md#development-mock).
-Production builds never include the mock.
+Point `NEXT_PUBLIC_API_URL` at a running `studipod-backend` and sign in with an
+administrator account from that backend. Unit tests use in-memory fakes and fixtures from
+`tests/fixtures` and `tests/support`; the console code in `src/` never imports them.
 
 ## Scripts
 

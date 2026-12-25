@@ -5,16 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as AdministratorsApiModule from '@/features/administrator-management/api';
 import type { AdministratorsApi } from '@/features/administrator-management/api/contract';
-import { createMockAdministratorsApi } from '@/features/administrator-management/api/mock-administrators-api';
+import { createMockAdministratorsApi } from '@tests/fixtures/administrator-management/mock-administrators-api';
 import {
   MOCK_TEAM_CODE,
   MockTeamStore,
-} from '@/features/administrator-management/api/mock-team-store';
-import { signInWith } from '@/features/examination-management/test-utils';
+} from '@tests/fixtures/administrator-management/mock-team-store';
+import { signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as RolesApiModule from '../api';
 import type { RolesApi } from '../api/contract';
-import { createMockRolesApi } from '../api/mock-roles-api';
+import { createMockRolesApi } from '@tests/fixtures/role-management/mock-roles-api';
 import { checkRole, NewRolePage, RoleEditorPage } from './role-editor-page';
 import { RolesPage } from './roles-page';
 

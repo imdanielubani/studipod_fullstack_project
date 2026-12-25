@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../../api';
 import type { BookingsApi } from '../../api/contract';
-import { createMockBookingsApi } from '../../api/mock-bookings-api';
+import { createMockBookingsApi } from '@tests/fixtures/booking-management/mock-bookings-api';
 
 import { SessionDetailPage } from './session-detail-page';
 

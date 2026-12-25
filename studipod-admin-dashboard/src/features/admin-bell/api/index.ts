@@ -9,11 +9,6 @@ export * from './contract';
 let bellApiPromise: Promise<AdminBellApi> | null = null;
 
 async function createAdminBellApi(): Promise<AdminBellApi> {
-  // NODE_ENV is inlined at build time, so production bundles never include the mock.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockAdminBellApi } = await import('./mock-admin-bell-api');
-    return createMockAdminBellApi();
-  }
   return createHttpAdminBellApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

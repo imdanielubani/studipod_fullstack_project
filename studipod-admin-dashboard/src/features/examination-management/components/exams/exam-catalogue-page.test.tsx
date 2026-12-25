@@ -11,7 +11,7 @@ import {
   GROUPS,
   renderWithQueries,
   signInWith,
-} from '../../test-utils';
+} from '@tests/support/examination-management/test-utils';
 import { coversFrom } from './exam-form-dialog';
 import { ExamCataloguePage } from './exam-catalogue-page';
 

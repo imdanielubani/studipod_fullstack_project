@@ -7,7 +7,7 @@ import { emitAdminEvent } from '@/services/realtime/admin-events';
 
 import type * as ApiModule from './index';
 import type { SupportApi, SupportSummary } from './contract';
-import { createMockSupportApi } from './mock-support-api';
+import { createMockSupportApi } from '@tests/fixtures/support-management/mock-support-api';
 import { supportKeys } from './queries';
 import { useLiveSupportSummary } from './use-live-support-summary';
 

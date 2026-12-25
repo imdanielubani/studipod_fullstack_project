@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MOCK_ACTION_CODE, createMockUsersApi } from '../../api/mock-users-api';
+import {
+  MOCK_ACTION_CODE,
+  createMockUsersApi,
+} from '@tests/fixtures/user-management/mock-users-api';
 import type { UserProfile } from '../../api/contract';
 import {
   DataExportsCard,

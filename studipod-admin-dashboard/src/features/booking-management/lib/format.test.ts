@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/services/http/api-error';
 
-import { DEFAULT_SETTINGS } from '../api/mock-bookings-api';
+import { DEFAULT_SETTINGS } from '@tests/fixtures/booking-management/mock-bookings-api';
 import {
   averageRatingLine,
   formatMinutes,

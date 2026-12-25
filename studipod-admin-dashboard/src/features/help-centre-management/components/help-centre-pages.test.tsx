@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
-import { toasts } from '../../email-settings/test-utils';
+import { toasts } from '@tests/support/email-settings/test-utils';
 import type * as ApiModule from '../api';
 import type { HelpApi } from '../api/contract';
-import { createMockHelpApi } from '../api/mock-help-api';
+import { createMockHelpApi } from '@tests/fixtures/help-centre-management/mock-help-api';
 import { ArticleEditorPage } from './article-editor-page';
 import { HelpCentrePage } from './help-centre-page';
 
@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/support/help-centre',
 }));
 vi.mock('@/components/ui/toast', async () => ({
-  notify: (await import('../../email-settings/test-utils')).toasts,
+  notify: (await import('@tests/support/email-settings/test-utils')).toasts,
 }));
 
 let api: HelpApi;

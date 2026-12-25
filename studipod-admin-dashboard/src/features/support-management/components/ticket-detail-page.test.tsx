@@ -1,14 +1,18 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { signInWith } from '@/features/examination-management/test-utils';
+import { signInWith } from '@tests/support/examination-management/test-utils';
 import { ApiError } from '@/services/http/api-error';
 
 import type * as SupportApiModule from '../api';
 import type { SupportApi } from '../api/contract';
-import { createMockSupportApi } from '../api/mock-support-api';
+import { createMockSupportApi } from '@tests/fixtures/support-management/mock-support-api';
 import { TicketDetailPage } from './detail/ticket-detail-page';
-import { polyfillDialog, renderPage, ticketIdOf } from './test-utils';
+import {
+  polyfillDialog,
+  renderPage,
+  ticketIdOf,
+} from '@tests/support/support-management/test-utils';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),

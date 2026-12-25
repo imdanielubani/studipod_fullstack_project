@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sampleOverview } from '../api/mock-dashboard-api';
+import { sampleOverview } from '@tests/fixtures/dashboard-overview/sample-overview';
 import { overviewSchema } from '../api/http-dashboard-api';
 import {
   age,

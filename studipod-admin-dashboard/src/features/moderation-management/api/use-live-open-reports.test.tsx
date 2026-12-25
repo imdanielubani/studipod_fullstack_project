@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { emitAdminEvent } from '@/services/realtime/admin-events';
 
 import type * as ApiModule from './index';
-import { createMockModerationApi } from './mock-moderation-api';
+import { createMockModerationApi } from '@tests/fixtures/moderation-management/mock-moderation-api';
 import { useLiveOpenReports } from './use-live-open-reports';
 
 const api = createMockModerationApi({ latencyMs: 0 });

@@ -7,10 +7,11 @@ const isCI = Boolean(process.env.CI);
 /**
  * End-to-end configuration. Specs live in tests/e2e.
  *
- * Locally and in CI the specs run against the development server with the
- * in-memory authentication mock (NEXT_PUBLIC_AUTH_MOCK=true), because the
- * backend authentication module does not exist yet. Production builds never
- * include the mock. Set PLAYWRIGHT_BASE_URL to test an already running server.
+ * The specs run against the development server, which talks to the real
+ * studipod-backend at NEXT_PUBLIC_API_URL: the console has no mock or demo mode,
+ * so that backend must be running with the accounts the specs sign in with
+ * (tests/e2e/support/auth.ts). Set PLAYWRIGHT_BASE_URL to test an already
+ * running server.
  */
 export default defineConfig({
   testDir: './tests/e2e',
@@ -46,7 +47,6 @@ export default defineConfig({
           NEXT_PUBLIC_APP_URL: baseURL,
           NEXT_PUBLIC_API_URL: 'http://localhost:3000/api/v1',
           NEXT_PUBLIC_WS_URL: 'ws://localhost:3001',
-          NEXT_PUBLIC_AUTH_MOCK: 'true',
           NEXT_TELEMETRY_DISABLED: '1',
         },
       },

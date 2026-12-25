@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { signInWith } from '@/features/examination-management/test-utils';
+import { signInWith } from '@tests/support/examination-management/test-utils';
 import { ApiError } from '@/services/http/api-error';
 
 import type * as UsersApiModule from '../../api';

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../api';
 import type { AdminPlan, BillingApi } from '../api/contract';

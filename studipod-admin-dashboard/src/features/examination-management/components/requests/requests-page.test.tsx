@@ -14,7 +14,7 @@ import {
   renderWithQueries,
   REQUEST_COUNTS,
   signInWith,
-} from '../../test-utils';
+} from '@tests/support/examination-management/test-utils';
 import { RequestsPage } from './requests-page';
 
 const api = createApiMock();

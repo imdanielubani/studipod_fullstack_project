@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DIGESTS_RULE_DEFAULTS, SETUP_RULE_DEFAULTS } from '../api/contract';
-import { createMockNotificationApi } from '../api/mock-notification-api';
+import { createMockNotificationApi } from '@tests/fixtures/notification-management/mock-notification-api';
 import { digestsChanges, hourLabel, setupChanges, setupProblems } from './rules';
 
 describe('getting started rule', () => {

@@ -38,13 +38,9 @@ const realtimeUrl = z.url({ protocol: /^(wss?|https?)$/ });
 
 /**
  * The Socket.IO gateway for live updates (ws://, wss://, http:// or https://), or null
- * when NEXT_PUBLIC_WS_URL is empty or invalid: then there is no socket. The development
- * mock (NEXT_PUBLIC_AUTH_MOCK=true) has no gateway to talk to, so it never connects.
+ * when NEXT_PUBLIC_WS_URL is empty or invalid: then there is no socket.
  */
 export function getRealtimeUrl(): string | null {
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    return null;
-  }
   const parsed = realtimeUrl.safeParse(process.env.NEXT_PUBLIC_WS_URL);
   return parsed.success ? parsed.data.replace(/\/+$/, '') : null;
 }

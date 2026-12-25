@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Values understood by the development auth mock (docs/api/admin-authentication-contract.md). */
+/** Accounts and codes the end-to-end backend must provide for these specs. */
 export const MOCK = {
   password: 'correct-horse-battery',
   validCode: '123456',

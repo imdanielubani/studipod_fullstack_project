@@ -9,12 +9,6 @@ export * from './contract';
 let resourcesApiPromise: Promise<ResourcesApi> | null = null;
 
 async function createResourcesApi(): Promise<ResourcesApi> {
-  // NODE_ENV is inlined at build time, so production bundles drop this branch
-  // and never include the mock module.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockResourcesApi } = await import('./mock-resources-api');
-    return createMockResourcesApi();
-  }
   return createHttpResourcesApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

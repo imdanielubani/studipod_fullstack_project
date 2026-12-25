@@ -9,12 +9,6 @@ export * from './contract';
 let usersApiPromise: Promise<UsersApi> | null = null;
 
 async function createUsersApi(): Promise<UsersApi> {
-  // NODE_ENV is inlined at build time, so production bundles drop this branch
-  // and never include the mock module.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockUsersApi } = await import('./mock-users-api');
-    return createMockUsersApi();
-  }
   return createHttpUsersApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

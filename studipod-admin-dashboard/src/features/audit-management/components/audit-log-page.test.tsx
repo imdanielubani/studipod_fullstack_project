@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../api';
 import type { AuditApi } from '../api/contract';
-import { createMockAuditApi } from '../api/mock-audit-api';
-import { AUDIT_ADMINISTRATORS } from '../api/mock-audit-data';
+import { createMockAuditApi } from '@tests/fixtures/audit-management/mock-audit-api';
+import { AUDIT_ADMINISTRATORS } from '@tests/fixtures/audit-management/mock-audit-data';
 
 import { AuditLogPage } from './audit-log-page';
 

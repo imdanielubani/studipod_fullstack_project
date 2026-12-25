@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 import { ApiError } from '@/services/http/api-error';
 
 import type * as ApiModule from '../../api';
 import type { MatchingApi } from '../../api/contract';
-import { createMockMatchingApi } from '../../api/mock-matching-api';
+import { createMockMatchingApi } from '@tests/fixtures/matching-management/mock-matching-api';
 import { MatchingConfigurationPage } from './configuration-page';
 
 let api: MatchingApi;

@@ -11,7 +11,7 @@ The frame around every console page, built from the Layout Patterns (App Shell) 
 | Mobile top bar/drawer | `src/components/navigation/mobile-navigation.tsx`                                |
 | Page header           | `src/components/layout/page-header.tsx`                                          |
 | Account menu          | `src/components/layout/account-menu.tsx`                                         |
-| Notifications         | `src/components/layout/notifications.tsx`, `use-admin-notifications.ts`          |
+| Notifications         | `src/components/layout/notifications.tsx`                                        |
 | Search and shortcuts  | `src/components/layout/search-command.tsx`, `keyboard-shortcuts.tsx`             |
 | Shell state           | `src/components/layout/shell-store.ts`                                           |
 
@@ -94,8 +94,8 @@ tickets, payments) needs a backend search endpoint and is not built yet.
 
 ## Waiting on backend data
 
-These parts of the design are built and tested with sample data, but show their empty
-state until the backend provides the data. No values are invented in the meantime.
+These parts of the design are built and covered by tests, but show their empty state until
+the backend provides the data. No values are invented in the meantime.
 
 | Design element                        | Needs                                                     |
 | ------------------------------------- | --------------------------------------------------------- |

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { TEAM_ERROR_CODES as CODES } from '@/features/administrator-management/api/contract';
-import { ME_ID } from '@/features/administrator-management/api/mock-team-data';
+import { ME_ID } from '@tests/fixtures/administrator-management/mock-team-data';
 import {
   MOCK_TEAM_CODE,
   MockTeamStore,
-} from '@/features/administrator-management/api/mock-team-store';
-import { createMockAdministratorsApi } from '@/features/administrator-management/api/mock-administrators-api';
+} from '@tests/fixtures/administrator-management/mock-team-store';
+import { createMockAdministratorsApi } from '@tests/fixtures/administrator-management/mock-administrators-api';
 import type { HttpClient } from '@/services/http/http-client';
 
 import {
@@ -18,7 +18,7 @@ import {
   teamChallengeSchema,
 } from './contract';
 import { createHttpRolesApi } from './http-roles-api';
-import { createMockRolesApi } from './mock-roles-api';
+import { createMockRolesApi } from '@tests/fixtures/role-management/mock-roles-api';
 
 describe('http roles API', () => {
   it('builds addresses and sends the right bodies', async () => {

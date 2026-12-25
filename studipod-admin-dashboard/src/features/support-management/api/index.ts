@@ -9,12 +9,6 @@ export * from './contract';
 let supportApiPromise: Promise<SupportApi> | null = null;
 
 async function createSupportApi(): Promise<SupportApi> {
-  // NODE_ENV is inlined at build time, so production bundles drop this branch
-  // and never include the mock module.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockSupportApi } = await import('./mock-support-api');
-    return createMockSupportApi();
-  }
   return createHttpSupportApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

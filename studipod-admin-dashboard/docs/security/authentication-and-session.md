@@ -1,9 +1,8 @@
 # Authentication and session architecture
 
 > **Status:** implemented in the dashboard against the proposed
-> [admin authentication contract](../api/admin-authentication-contract.md). The backend
-> module does not exist yet, so local development and the end-to-end tests use the
-> development mock. The backend (`studipod-backend`) owns every authentication and
+> [admin authentication contract](../api/admin-authentication-contract.md). The dashboard
+> always talks to the real API; it has no mock or demo mode. The backend (`studipod-backend`) owns every authentication and
 > authorisation decision; this document describes how the dashboard takes part.
 
 ## Screens and code

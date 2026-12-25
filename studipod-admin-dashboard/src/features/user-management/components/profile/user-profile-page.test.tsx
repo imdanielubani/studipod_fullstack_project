@@ -37,7 +37,7 @@ vi.mock('../../api', async (importOriginal) => ({
 }));
 vi.mock('@/features/matching-management/api/index', async (importOriginal) => {
   const { createMockMatchingApi } =
-    await import('@/features/matching-management/api/mock-matching-api');
+    await import('@tests/fixtures/matching-management/mock-matching-api');
   return {
     ...(await importOriginal<object>()),
     loadMatchingApi: () => Promise.resolve(createMockMatchingApi({ latencyMs: 0 })),

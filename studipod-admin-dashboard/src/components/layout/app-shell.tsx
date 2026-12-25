@@ -17,7 +17,6 @@ import { NotificationCenter, type AdminNotification } from './notifications';
 import { buildSearchDestinations, SearchDialog, SearchTrigger } from './search-command';
 import { ShellProvider, type BackLink } from './shell-context';
 import { isSidebarCollapsed, useShellStore } from './shell-store';
-import { useAdminNotifications } from './use-admin-notifications';
 
 export type ShellAdministrator = {
   fullName: string;
@@ -49,6 +48,13 @@ export type ShellNotifications = {
   markAllRead: () => void;
 };
 
+/** The bell when the console passes none: empty, never sample notices. */
+const NO_NOTIFICATIONS: ShellNotifications = {
+  items: [],
+  markRead: () => {},
+  markAllRead: () => {},
+};
+
 /**
  * Console frame from the layout patterns: sidebar (expanded 264px, collapsed
  * 72px, drawer on phones), the shell utilities in the page header, search,
@@ -68,8 +74,7 @@ export function AppShell({
   const isWideScreen = useMediaQuery(MEDIA.wide);
   const isTabletUp = useMediaQuery(MEDIA.tablet);
   const { sidebarMode, openGroupKey, isMobileNavOpen, ...shell } = useShellStore();
-  const emptyNotifications = useAdminNotifications();
-  const notifications: ShellNotifications = liveNotifications ?? emptyNotifications;
+  const notifications: ShellNotifications = liveNotifications ?? NO_NOTIFICATIONS;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [backLink, setBackLink] = useState<BackLink | null>(null);

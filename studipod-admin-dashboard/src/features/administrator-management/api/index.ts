@@ -6,26 +6,14 @@ import { createHttpAdministratorsApi, createHttpInvitationsApi } from './http-ad
 
 export * from './contract';
 
-const isMockMode = () =>
-  // NODE_ENV is inlined at build time, so production bundles drop the mock branch.
-  process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true';
-
 let administratorsApiPromise: Promise<AdministratorsApi> | null = null;
 let invitationsApiPromise: Promise<InvitationsApi> | null = null;
 
 async function createAdministratorsApi(): Promise<AdministratorsApi> {
-  if (isMockMode()) {
-    const { createMockAdministratorsApi } = await import('./mock-administrators-api');
-    return createMockAdministratorsApi();
-  }
   return createHttpAdministratorsApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 
 async function createInvitationsApi(): Promise<InvitationsApi> {
-  if (isMockMode()) {
-    const { createMockInvitationsApi } = await import('./mock-administrators-api');
-    return createMockInvitationsApi();
-  }
   return createHttpInvitationsApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

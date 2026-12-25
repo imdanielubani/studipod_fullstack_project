@@ -7,11 +7,11 @@ import type {
   CatalogueExam,
   ProfessionGroup,
 } from '@/features/examination-management/api/contract';
-import { createApiMock, signInWith } from '@/features/examination-management/test-utils';
+import { createApiMock, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ResourcesApiModule from '../api';
 import type { ResourcesApi } from '../api/contract';
-import { createMockResourcesApi } from '../api/mock-resources-api';
+import { createMockResourcesApi } from '@tests/fixtures/resource-management/mock-resources-api';
 import { fileProblem } from './add-resource-dialog';
 import { ResourceDetailPage } from './detail/resource-detail-page';
 import { ResourcesPage, resourcesFooter } from './list/resources-page';

@@ -3,15 +3,18 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { signInWith } from '@/features/examination-management/test-utils';
+import { signInWith } from '@tests/support/examination-management/test-utils';
 import type * as RolesApiModule from '@/features/role-management/api';
 import type { RolesApi } from '@/features/role-management/api/contract';
-import { createMockRolesApi } from '@/features/role-management/api/mock-roles-api';
+import { createMockRolesApi } from '@tests/fixtures/role-management/mock-roles-api';
 
 import type * as AdministratorsApiModule from '../api';
 import type { AdministratorsApi } from '../api/contract';
-import { createMockAdministratorsApi } from '../api/mock-administrators-api';
-import { MOCK_TEAM_CODE, MockTeamStore } from '../api/mock-team-store';
+import { createMockAdministratorsApi } from '@tests/fixtures/administrator-management/mock-administrators-api';
+import {
+  MOCK_TEAM_CODE,
+  MockTeamStore,
+} from '@tests/fixtures/administrator-management/mock-team-store';
 import { AdministratorDetailPage } from './detail/administrator-detail-page';
 import { checkInvite } from './list/invite-dialog';
 import { AdministratorsPage } from './list/administrators-page';

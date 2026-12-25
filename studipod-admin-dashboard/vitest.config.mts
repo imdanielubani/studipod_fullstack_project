@@ -4,12 +4,16 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Test-only fixtures and helpers; never imported by the console itself.
+      '@tests': fileURLToPath(new URL('./tests', import.meta.url)),
+    },
   },
   oxc: { jsx: { runtime: 'automatic' } },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'tests/fixtures/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/setup/vitest.setup.ts'],
     restoreMocks: true,
     coverage: {

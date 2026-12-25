@@ -138,17 +138,3 @@ Any other failure shows "Try again" with the `requestId` as the reference to quo
   password changes. Reporting the same attempt twice is accepted and changes nothing.
 - Wrong current passwords count towards the same 5-attempt lock as sign-in.
 - `password.maxAgeDays` is informational: the backend does not yet force a change.
-
-## Development mock
-
-With `NEXT_PUBLIC_AUTH_MOCK=true` (development builds only) the dashboard uses an in-memory
-mock of these endpoints. Sign in as `daniel.ubani@studipod.com` for the full profile, or as one
-of these (same mock password) to see the other states:
-
-| Email                         | Shows                                                         |
-| ----------------------------- | ------------------------------------------------------------- |
-| `new.admin@studipod.com`      | Profile not set up yet; only this device; no sign-in activity |
-| `profile-error@studipod.com`  | The profile fails to load (reference `err_7d21c`)             |
-| `sessions-error@studipod.com` | Active sessions fail to load (reference `err_3a9f0`)          |
-
-In the mock, the current password for Change password is the mock sign-in password.

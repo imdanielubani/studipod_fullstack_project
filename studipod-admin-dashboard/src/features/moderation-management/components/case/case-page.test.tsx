@@ -2,11 +2,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSessionStore } from '@/features/authentication/session/session-store';
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../../api';
 import type { ModerationApi } from '../../api/contract';
-import { MOCK_MODERATION_CODE, createMockModerationApi } from '../../api/mock-moderation-api';
+import {
+  MOCK_MODERATION_CODE,
+  createMockModerationApi,
+} from '@tests/fixtures/moderation-management/mock-moderation-api';
 import { CasePage } from './case-page';
 
 let api: ModerationApi;

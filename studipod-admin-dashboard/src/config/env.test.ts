@@ -26,7 +26,6 @@ describe('getPublicEnv', () => {
 
 describe('getRealtimeUrl', () => {
   it('returns the gateway address without a trailing slash', () => {
-    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'false');
     vi.stubEnv('NEXT_PUBLIC_WS_URL', 'http://localhost:3001/');
     expect(getRealtimeUrl()).toBe('http://localhost:3001');
     vi.stubEnv('NEXT_PUBLIC_WS_URL', 'wss://ws.studipod.com');
@@ -34,16 +33,9 @@ describe('getRealtimeUrl', () => {
   });
 
   it('means no socket when the address is empty or invalid', () => {
-    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'false');
     vi.stubEnv('NEXT_PUBLIC_WS_URL', '');
     expect(getRealtimeUrl()).toBeNull();
     vi.stubEnv('NEXT_PUBLIC_WS_URL', 'javascript:alert(1)');
-    expect(getRealtimeUrl()).toBeNull();
-  });
-
-  it('never connects with the development mock', () => {
-    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
-    vi.stubEnv('NEXT_PUBLIC_WS_URL', 'ws://localhost:3001');
     expect(getRealtimeUrl()).toBeNull();
   });
 });

@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { COLLAPSED_COUNT } from '@/components/shared/collapsible-list';
 
-import { MANY_EXAMS_CANDIDATE_ID, createMockMatchingApi } from '../../api/mock-matching-api';
+import {
+  MANY_EXAMS_CANDIDATE_ID,
+  createMockMatchingApi,
+} from '@tests/fixtures/matching-management/mock-matching-api';
 import { ExamComparison, MatchSummary } from './check-exams';
 
 const check = (firstUserId: string, secondUserId: string) =>

@@ -3,12 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { signInWith } from '@/features/examination-management/test-utils';
+import { signInWith } from '@tests/support/examination-management/test-utils';
 import { ApiError } from '@/services/http/api-error';
 
 import type * as GroupsApiModule from '../api';
 import type { GroupsApi } from '../api/contract';
-import { createMockGroupsApi } from '../api/mock-groups-api';
+import { createMockGroupsApi } from '@tests/fixtures/group-management/mock-groups-api';
 import { GroupDetailPage } from './detail/group-detail-page';
 import { GroupsPage } from './list/groups-page';
 

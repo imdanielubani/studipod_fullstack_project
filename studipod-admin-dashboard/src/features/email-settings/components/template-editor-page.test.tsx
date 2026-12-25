@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../api';
 import type { EmailSettingsApi } from '../api/contract';
-import { createMockEmailSettingsApi } from '../api/mock-email-settings-api';
-import { toasts } from '../test-utils';
+import { createMockEmailSettingsApi } from '@tests/fixtures/email-settings/mock-email-settings-api';
+import { toasts } from '@tests/support/email-settings/test-utils';
 import { TemplateEditorPage } from './template-editor-page';
 
 const push = vi.fn();
@@ -14,7 +14,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/settings/email-templates/staff.sign-in-code',
 }));
-vi.mock('@/components/ui/toast', async () => ({ notify: (await import('../test-utils')).toasts }));
+vi.mock('@/components/ui/toast', async () => ({
+  notify: (await import('@tests/support/email-settings/test-utils')).toasts,
+}));
 
 let api: EmailSettingsApi;
 vi.mock('../api/index', async (importOriginal) => ({

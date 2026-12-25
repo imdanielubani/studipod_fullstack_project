@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 import { ApiError } from '@/services/http/api-error';
 
 import type * as ApiModule from '../api';
 import type { EmailSettingsApi } from '../api/contract';
-import { createMockEmailSettingsApi } from '../api/mock-email-settings-api';
+import { createMockEmailSettingsApi } from '@tests/fixtures/email-settings/mock-email-settings-api';
 import { EmailTemplatesPage } from './templates-page';
 
 const replace = vi.fn();

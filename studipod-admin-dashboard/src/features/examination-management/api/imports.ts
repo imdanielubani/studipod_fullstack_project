@@ -23,7 +23,7 @@ export type ImportRecord = {
   by: { id?: string | null; name: string };
   added: number;
   updated: number;
-  /** Rows already in the list as they are (from the server; the mock leaves it out). */
+  /** Rows already in the list as they are (from the server; may be left out). */
   unchanged?: number;
   /** Template columns, in the order of each skipped row's values. */
   columns: ReadonlyArray<string>;
@@ -38,14 +38,14 @@ export type RunImportInput = {
   changes: ReadonlyArray<RowChange>;
   /** Every row of the file in template column order; the server checks them again. */
   rows: ReadonlyArray<{ row: number; values: ReadonlyArray<string> }>;
-  /** The rows the check skipped (the mock keeps them; the server checks again). */
+  /** The rows the check skipped, kept with the import record. */
   skipped: ReadonlyArray<SkippedRow>;
   by: { name: string };
   /** Called after each row with how many are done. */
   onProgress?: (done: number) => void;
 };
 
-/** Where imports are saved and listed: the API, or the in-browser mock in development. */
+/** Where imports are saved and listed (the API). */
 export interface ImportsApi {
   listImports(): Promise<ImportRecord[]>;
   runImport(input: RunImportInput): Promise<ImportRecord>;
@@ -58,14 +58,6 @@ export interface ImportsApi {
 let importsApiPromise: Promise<ImportsApi> | null = null;
 
 async function createImportsApi(): Promise<ImportsApi> {
-  // NODE_ENV is inlined at build time, so production bundles never include the mock.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const [{ createMockImportsApi }, { loadCatalogueApi }] = await Promise.all([
-      import('./mock-imports-api'),
-      import('./index'),
-    ]);
-    return createMockImportsApi(await loadCatalogueApi());
-  }
   const [{ createHttpImportsApi }, { createHttpClient }, { getPublicEnv }] = await Promise.all([
     import('./http-imports-api'),
     import('@/services/http/http-client'),

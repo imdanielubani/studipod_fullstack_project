@@ -7,7 +7,7 @@ import { emitAdminEvent } from '@/services/realtime/admin-events';
 
 import type * as ApiModule from './index';
 import type { GroupsApi } from './contract';
-import { createMockGroupsApi } from './mock-groups-api';
+import { createMockGroupsApi } from '@tests/fixtures/group-management/mock-groups-api';
 import { groupsKeys } from './queries';
 import { useLiveGroupReports } from './use-live-group-reports';
 

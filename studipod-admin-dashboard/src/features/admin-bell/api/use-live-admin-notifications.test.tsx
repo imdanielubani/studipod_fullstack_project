@@ -7,7 +7,7 @@ import { emitAdminEvent } from '@/services/realtime/admin-events';
 
 import type * as BellModule from './index';
 import type { BellNotice } from './contract';
-import { createMockAdminBellApi } from './mock-admin-bell-api';
+import { createMockAdminBellApi } from '@tests/fixtures/admin-bell/mock-admin-bell-api';
 import { toAdminNotification, useLiveAdminNotifications } from './use-live-admin-notifications';
 
 let api: ReturnType<typeof createMockAdminBellApi>;

@@ -310,7 +310,7 @@ export const activityEntrySchema = z.object({
 });
 export type ActivityEntry = z.infer<typeof activityEntrySchema>;
 
-/** Everything in the feed: what the sample data (mock mode and tests) is made of. */
+/** Everything in the feed as one snapshot. */
 export type FeedState = {
   content: ReadonlyArray<ContentItem>;
   comments: ReadonlyArray<CommentItem>;
@@ -616,7 +616,7 @@ export const FEED_ENDPOINTS = {
   resend: (challengeId: string) => `${BASE}/challenges/${enc(challengeId)}/resend`,
 };
 
-/** The Feed endpoints, from the API or from the sample data in mock mode. */
+/** The Feed endpoints (the API). */
 export interface FeedApi {
   getSummary(): Promise<FeedSummary>;
   getFilters(): Promise<FeedFilters>;

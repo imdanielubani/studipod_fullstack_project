@@ -9,11 +9,6 @@ export * from './contract';
 let dashboardApiPromise: Promise<DashboardApi> | null = null;
 
 async function createDashboardApi(): Promise<DashboardApi> {
-  // NODE_ENV is inlined at build time, so production bundles never include the mock.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockDashboardApi } = await import('./mock-dashboard-api');
-    return createMockDashboardApi();
-  }
   return createHttpDashboardApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

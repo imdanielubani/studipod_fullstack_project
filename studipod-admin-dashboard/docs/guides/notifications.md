@@ -216,11 +216,6 @@ sent it and when, how many in-app notices were created, and how many push and em
 were delivered, skipped or failed. Push and email numbers come from the delivery log, so they
 cover the last 30 days.
 
-In development with `NEXT_PUBLIC_AUTH_MOCK=true` the page runs on five sample announcements
-(one scheduled, one cancelled, three sent), eight sample countries and exams with made-up
-audience counts. Any 6-digit code works except `000000`, which is always incorrect, and
-`NEXT_PUBLIC_MOCK_PUSH=off` shows the console as if push isn't set up.
-
 ## Live updates
 
 When the dashboard is connected to the live updates gateway (`NEXT_PUBLIC_WS_URL`), the

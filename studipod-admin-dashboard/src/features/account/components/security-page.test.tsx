@@ -7,7 +7,12 @@ import { ApiError } from '@/services/http/api-error';
 import type * as AccountApiModule from '../api';
 import type { AccountApi } from '../api';
 import type { SignInEvent } from '../api/contract';
-import { ACTIVITY, buildProfile, renderWithQueries, SESSIONS } from '../test-utils';
+import {
+  ACTIVITY,
+  buildProfile,
+  renderWithQueries,
+  SESSIONS,
+} from '@tests/support/account/test-utils';
 import { SecurityPage } from './security-page';
 
 const api = {

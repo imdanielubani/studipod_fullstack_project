@@ -9,12 +9,6 @@ export * from './contract';
 let apiPromise: Promise<ModerationApi> | null = null;
 
 async function createModerationApi(): Promise<ModerationApi> {
-  // NODE_ENV is inlined at build time, so production bundles drop this branch
-  // and never include the mock module.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockModerationApi } = await import('./mock-moderation-api');
-    return createMockModerationApi();
-  }
   return createHttpModerationApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

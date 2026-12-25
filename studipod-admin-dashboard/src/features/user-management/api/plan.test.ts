@@ -5,7 +5,7 @@ import type { HttpClient } from '@/services/http/http-client';
 
 import { NO_FILTERS, planChangeSchema, USERS_ENDPOINTS, USERS_ERROR_CODES } from './contract';
 import { createHttpUsersApi } from './http-users-api';
-import { createMockUsersApi } from './mock-users-api';
+import { createMockUsersApi } from '@tests/fixtures/user-management/mock-users-api';
 
 describe('plans in the contract', () => {
   it('accepts Free and Plus, and the plan change answer', () => {

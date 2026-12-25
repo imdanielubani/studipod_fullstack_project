@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/services/http/api-error';
 
-import { DEFAULT_SETTINGS } from '../api/mock-matching-api';
+import { DEFAULT_SETTINGS } from '@tests/fixtures/matching-management/mock-matching-api';
 import { formatReplyTime, serverErrors, settingsErrors, weightTotal } from './rules';
 
 describe('settingsErrors', () => {

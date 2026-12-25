@@ -9,12 +9,6 @@ export * from './contract';
 let catalogueApiPromise: Promise<CatalogueApi> | null = null;
 
 async function createCatalogueApi(): Promise<CatalogueApi> {
-  // NODE_ENV is inlined at build time, so production bundles drop this branch
-  // and never include the mock module.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockCatalogueApi } = await import('./mock-catalogue-api');
-    return createMockCatalogueApi();
-  }
   return createHttpCatalogueApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

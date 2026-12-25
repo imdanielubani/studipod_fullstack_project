@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCountry, buildExam, buildRequest, REQUEST_COUNTS } from '../test-utils';
+import {
+  buildCountry,
+  buildExam,
+  buildRequest,
+  REQUEST_COUNTS,
+} from '@tests/support/examination-management/test-utils';
 import {
   CATALOGUE_ENDPOINTS,
   countrySchema,

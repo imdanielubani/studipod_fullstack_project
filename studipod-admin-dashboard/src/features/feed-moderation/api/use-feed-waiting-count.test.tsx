@@ -7,7 +7,7 @@ import { emitAdminEvent } from '@/services/realtime/admin-events';
 
 import type * as ApiModule from './index';
 import type { FeedApi } from './contract';
-import { createMockFeedApi } from './mock-feed-api';
+import { createMockFeedApi } from '@tests/fixtures/feed-moderation/mock-feed-api';
 import { feedKeys, useFeedWaitingCount } from './queries';
 
 let api: FeedApi;

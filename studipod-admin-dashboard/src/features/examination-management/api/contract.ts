@@ -228,7 +228,7 @@ export type AddFromRequestInput = {
 export type MatchRequestInput = { itemId: string; notify?: boolean };
 export type DeclineRequestInput = { reason: DeclineReason; message?: string; notify?: boolean };
 
-/** Operations the catalogue screens need. Implemented over HTTP, or by the development mock. */
+/** Operations the catalogue screens need. Implemented over HTTP. */
 export interface CatalogueApi {
   listExams(): Promise<CatalogueExam[]>;
   createExam(input: ExamInput): Promise<CatalogueExam>;

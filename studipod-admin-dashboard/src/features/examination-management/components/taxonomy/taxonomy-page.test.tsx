@@ -12,7 +12,7 @@ import {
   REGIONS,
   renderWithQueries,
   signInWith,
-} from '../../test-utils';
+} from '@tests/support/examination-management/test-utils';
 import { TaxonomyPage } from './taxonomy-page';
 
 const push = vi.fn();

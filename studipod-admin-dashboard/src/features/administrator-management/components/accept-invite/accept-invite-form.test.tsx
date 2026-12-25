@@ -6,7 +6,10 @@ import { useAuthFlowStore } from '@/features/authentication/session/auth-flow-st
 
 import type * as AdministratorsApiModule from '../../api';
 import type { InvitationsApi } from '../../api/contract';
-import { createMockInvitationsApi, MOCK_INVITE_TOKENS } from '../../api/mock-administrators-api';
+import {
+  createMockInvitationsApi,
+  MOCK_INVITE_TOKENS,
+} from '@tests/fixtures/administrator-management/mock-administrators-api';
 import { AcceptInviteForm } from './accept-invite-form';
 
 const replace = vi.fn();

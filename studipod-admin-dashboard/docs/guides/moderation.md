@@ -144,8 +144,3 @@ account), always with a reason. The candidate is told by email.
 
 If an administrator's account is deleted, their decisions and escalations stay, and show
 "Deleted administrator" in their place.
-
-## Testing without the backend
-
-With `NEXT_PUBLIC_AUTH_MOCK=true` in development the pages run on sample data kept in memory
-for the page load. The emailed code is always `123456`, and you are signed in as a Super Admin.

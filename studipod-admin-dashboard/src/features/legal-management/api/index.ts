@@ -9,11 +9,6 @@ export * from './contract';
 let apiPromise: Promise<LegalApi> | null = null;
 
 async function createLegalApi(): Promise<LegalApi> {
-  // NODE_ENV is inlined at build time, so production bundles drop the mock module.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockLegalApi } = await import('./mock-legal-api');
-    return createMockLegalApi();
-  }
   return createHttpLegalApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 

@@ -3,12 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { signInWith } from '@/features/examination-management/test-utils';
+import { signInWith } from '@tests/support/examination-management/test-utils';
 import { ApiError } from '@/services/http/api-error';
 
 import type * as ApiModule from '../api';
 import type { FeedApi } from '../api/contract';
-import { createMockFeedApi } from '../api/mock-feed-api';
+import { createMockFeedApi } from '@tests/fixtures/feed-moderation/mock-feed-api';
 import { AccessPage } from './access-page';
 import { ActivityPage } from './activity-page';
 import { CommentsPage } from './comments-page';

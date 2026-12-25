@@ -9,7 +9,7 @@ import {
   PROFESSIONS,
   renderWithQueries,
   signInWith,
-} from '../../test-utils';
+} from '@tests/support/examination-management/test-utils';
 import { moveId } from './levels-panel';
 import { ProfessionsPage } from './professions-page';
 

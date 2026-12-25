@@ -4,7 +4,7 @@ import type { HttpClient } from '@/services/http/http-client';
 
 import { NO_SESSION_FILTERS } from './contract';
 import { createHttpBookingsApi } from './http-bookings-api';
-import { DEFAULT_SETTINGS } from './mock-bookings-api';
+import { DEFAULT_SETTINGS } from '@tests/fixtures/booking-management/mock-bookings-api';
 
 const person = { id: 'usr_1', fullName: 'Sarah Okafor', email: 'sarah@example.com' };
 const session = {

@@ -6,7 +6,7 @@ import { useSessionStore } from '@/features/authentication/session/session-store
 import { ApiError } from '@/services/http/api-error';
 
 import type { DashboardOverview } from '../api/contract';
-import { sampleOverview } from '../api/mock-dashboard-api';
+import { sampleOverview } from '@tests/fixtures/dashboard-overview/sample-overview';
 import { DashboardOverviewPage } from './dashboard-overview-page';
 
 vi.mock('next/navigation', () => ({

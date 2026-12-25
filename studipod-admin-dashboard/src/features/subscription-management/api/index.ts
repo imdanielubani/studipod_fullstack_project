@@ -9,8 +9,8 @@ export * from './contract';
 let billingApi: BillingApi | null = null;
 
 /**
- * The Billing API (created once per page load). It always talks to studipod-backend:
- * billing has no sample data, so screens show real figures or an empty state.
+ * The Billing API (created once per page load). It always talks to studipod-backend,
+ * so screens show real figures or an empty state.
  */
 export function loadBillingApi(): Promise<BillingApi> {
   billingApi ??= createHttpBillingApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));

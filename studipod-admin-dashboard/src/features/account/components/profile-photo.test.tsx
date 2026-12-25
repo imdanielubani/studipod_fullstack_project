@@ -7,7 +7,7 @@ import { ApiError } from '@/services/http/api-error';
 
 import type * as AccountApiModule from '../api';
 import type { AccountApi } from '../api';
-import { buildProfile, renderWithQueries } from '../test-utils';
+import { buildProfile, renderWithQueries } from '@tests/support/account/test-utils';
 import { checkPhotoFile, ProfilePhoto } from './profile-photo';
 
 const api = {

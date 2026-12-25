@@ -111,7 +111,7 @@ export const passwordPolicyMetaSchema = z.object({
 });
 export type PasswordPolicyRule = z.infer<typeof passwordPolicyMetaSchema>['rule'];
 
-/** Operations the dashboard needs. Implemented over HTTP, or by the development mock. */
+/** Operations the dashboard needs. Implemented over HTTP. */
 export interface AuthApi {
   signIn(input: { email: string; password: string }): Promise<SignInChallenge>;
   verifyCode(input: { challengeId: string; code: string }): Promise<Session>;

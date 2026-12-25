@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../../api';
 import type { NotificationApi } from '../../api/contract';
-import { createMockNotificationApi } from '../../api/mock-notification-api';
+import { createMockNotificationApi } from '@tests/fixtures/notification-management/mock-notification-api';
 import { RemindersPage } from './reminders-page';
 
 let api: NotificationApi;

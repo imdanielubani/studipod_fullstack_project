@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildProfile } from '../test-utils';
+import { buildProfile } from '@tests/support/account/test-utils';
 import { accountProfileSchema } from './contract';
 
 describe('accountProfileSchema', () => {

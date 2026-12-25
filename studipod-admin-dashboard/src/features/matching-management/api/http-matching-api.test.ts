@@ -4,7 +4,7 @@ import type { HttpClient } from '@/services/http/http-client';
 
 import { checkResultSchema, settingsSchema } from './contract';
 import { createHttpMatchingApi } from './http-matching-api';
-import { DEFAULT_SETTINGS } from './mock-matching-api';
+import { DEFAULT_SETTINGS } from '@tests/fixtures/matching-management/mock-matching-api';
 
 const PERSON = {
   id: 'a',

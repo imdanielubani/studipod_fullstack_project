@@ -121,7 +121,7 @@ export const passwordChangedSchema = z.object({
 });
 export type PasswordChanged = z.infer<typeof passwordChangedSchema>;
 
-/** Operations the account screens need. Implemented over HTTP, or by the development mock. */
+/** Operations the account screens need. Implemented over HTTP. */
 export interface AccountApi {
   getProfile(): Promise<AccountProfile>;
   updateProfile(update: ProfileUpdate): Promise<AccountProfile>;

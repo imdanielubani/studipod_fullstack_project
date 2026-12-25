@@ -14,7 +14,7 @@ import {
   PROFESSIONS,
   renderWithQueries,
   signInWith,
-} from '../../test-utils';
+} from '@tests/support/examination-management/test-utils';
 import { ImportExportPage } from './import-export-page';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));

@@ -1,11 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries } from '@/features/examination-management/test-utils';
+import { renderWithQueries } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../api';
 import type { MatchingApi } from '../api/contract';
-import { createMockMatchingApi } from '../api/mock-matching-api';
+import { createMockMatchingApi } from '@tests/fixtures/matching-management/mock-matching-api';
 import { UserMatchingTab } from './user-matching-tab';
 
 let api: MatchingApi;

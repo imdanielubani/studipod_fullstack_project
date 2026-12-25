@@ -85,11 +85,3 @@ Choosing the plan they're already on changes nothing. The Users list can be filt
 
 The dashboard shows a **Study groups** card (active and suspended groups, and how many are
 suspended) to administrators with `groups.view`.
-
-## Testing without the backend
-
-With `NEXT_PUBLIC_AUTH_MOCK=true` in development the pages run on eight sample groups kept in
-memory for the page load: active, suspended (with a removed member) and deleted groups, some
-with reports that match the sample Moderation cases. **Final NMC CBT, March 2027** has one open
-and one resolved group report, and **ACCA SBL case study club** has one open group report. The
-candidates who own them are on Plus.

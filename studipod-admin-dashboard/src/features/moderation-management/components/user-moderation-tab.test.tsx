@@ -1,12 +1,12 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
+import { renderWithQueries, signInWith } from '@tests/support/examination-management/test-utils';
 
 import type * as ApiModule from '../api';
 import type { ModerationApi } from '../api/contract';
-import { createMockModerationApi } from '../api/mock-moderation-api';
-import { personAt } from '../api/mock-moderation-data';
+import { createMockModerationApi } from '@tests/fixtures/moderation-management/mock-moderation-api';
+import { personAt } from '@tests/fixtures/moderation-management/mock-moderation-data';
 import { UserModerationTab } from './user-moderation-tab';
 
 let api: ModerationApi;
