@@ -38,6 +38,7 @@ export const FALLBACK_AREA_LABELS: Record<AuditArea, string> = {
   feed: 'Feed',
   notifications: 'Notifications',
   emails: 'Emails',
+  legal: 'Legal documents',
   support: 'Support',
   audit: 'Audit log',
   other: 'Other',
@@ -52,6 +53,7 @@ export const FALLBACK_TARGET_LABELS: Record<AuditTargetType, string> = {
   session: 'Study session',
   ticket: 'Support ticket',
   announcement: 'Announcement',
+  legal_document: 'Legal document',
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

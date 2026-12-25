@@ -13,7 +13,7 @@ import {
 const allPages = NAVIGATION.flatMap((section) => section.groups.flatMap((group) => group.pages));
 
 describe('navigation config', () => {
-  it('matches the designed structure: 5 sections, 16 groups, 49 pages', () => {
+  it('matches the designed structure: 5 sections, 16 groups, 50 pages', () => {
     expect(NAVIGATION.map((section) => section.label)).toEqual([
       'Operate',
       'Intelligence',
@@ -22,7 +22,7 @@ describe('navigation config', () => {
       'Platform',
     ]);
     expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(16);
-    expect(allPages).toHaveLength(49);
+    expect(allPages).toHaveLength(50);
     // Dashboard, Users, Study groups and Analytics are single links in the sidebar.
     expect(
       NAVIGATION.flatMap((section) => section.groups)

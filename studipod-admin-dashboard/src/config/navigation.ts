@@ -509,6 +509,13 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
             permission: 'audit.view',
             hasDedicatedPage: true,
           },
+          {
+            key: 'legal-documents',
+            label: 'Legal documents',
+            href: '/legal',
+            permission: 'legal.view',
+            hasDedicatedPage: true,
+          },
           { key: 'security', label: 'Security', href: '/security', permission: 'security.view' },
         ],
       },
