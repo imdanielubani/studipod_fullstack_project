@@ -37,9 +37,10 @@ const retryOnce = (failures: number, error: unknown) =>
   failures < 1 && (!isApiError(error) || error.isRetryable);
 const api = () => loadResourcesApi();
 
-export function useResourceLibrary(query: LibraryQuery) {
+export function useResourceLibrary(query: LibraryQuery, { enabled = true } = {}) {
   return useQuery({
     queryKey: resourcesKeys.list(query),
+    enabled,
     queryFn: async () => (await api()).list(query),
     placeholderData: keepPreviousData,
     staleTime: STALE_MS,

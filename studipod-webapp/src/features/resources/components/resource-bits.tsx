@@ -16,6 +16,10 @@ import { cn } from '@/lib/utilities/cn';
 import type { Resource, ResourceKind } from '../api';
 import { resourceProblemOf } from '../lib/resource-files';
 
+/** Small caps label: a card's kind line and the All resources heading. */
+export const OVERLINE =
+  'text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-tertiary uppercase';
+
 /** White bordered card the library sits on. */
 export const CARD = 'rounded-2xl border border-line bg-surface';
 
@@ -86,25 +90,38 @@ export function SelectBox({
   );
 }
 
-const KIND_TILES: Record<ResourceKind, string> = {
-  pdf: 'bg-danger-bg text-icon-danger',
-  word: 'bg-info-bg text-info-fg',
-  powerpoint: 'bg-warning-bg text-icon-warning',
+const KIND_TILES: Record<ResourceKind, { tone: string; icon: ShellIconName }> = {
+  pdf: { tone: 'bg-danger-bg text-icon-danger', icon: 'file-pdf' },
+  word: { tone: 'bg-info-bg text-info-fg', icon: 'file-word' },
+  powerpoint: { tone: 'bg-warning-bg text-icon-warning', icon: 'file-slides' },
 };
 
-/** The file's type: a coloured tile with the file icon and PDF, Word or PowerPoint under it. */
-export function FileTypeTile({ kind, size = 'md' }: { kind: ResourceKind; size?: 'md' | 'lg' }) {
-  const t = useTranslations('Resources.kinds');
+const TILE_SIZES = {
+  sm: { box: 'size-8 rounded-md', icon: 16 },
+  md: { box: 'size-12 rounded-xl', icon: 22 },
+  lg: { box: 'size-16 rounded-xl', icon: 28 },
+} as const;
+
+/**
+ * The file's type as a coloured tile with its own icon (PDF, Word, PowerPoint). No words
+ * show; screen readers hear "PDF document" and the like.
+ */
+export function FileTypeTile({
+  kind,
+  size = 'md',
+}: {
+  kind: ResourceKind;
+  size?: keyof typeof TILE_SIZES;
+}) {
+  const t = useTranslations('Resources.kindNames');
+  const tile = KIND_TILES[kind];
   return (
     <span
-      className={cn(
-        'flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl font-semibold',
-        size === 'lg' ? 'size-16 text-caption' : 'size-12 text-[10px] leading-none',
-        KIND_TILES[kind],
-      )}
+      role="img"
+      aria-label={t(kind)}
+      className={cn('grid shrink-0 place-items-center', TILE_SIZES[size].box, tile.tone)}
     >
-      <ShellIcon name="file" size={size === 'lg' ? 24 : 18} />
-      <span>{t(kind)}</span>
+      <ShellIcon name={tile.icon} size={TILE_SIZES[size].icon} />
     </span>
   );
 }
@@ -118,7 +135,7 @@ export function useScopeLabel() {
       : resource.exam.name;
 }
 
-const initialsOf = (name: string) =>
+export const initialsOf = (name: string) =>
   name
     .split(/\s+/)
     .filter(Boolean)
@@ -142,7 +159,7 @@ export function UploaderLine({ resource, size = 24 }: { resource: Resource; size
             size === 32 ? 'size-8' : 'size-6',
           )}
         >
-          <ShellIcon name="sparkle" size={size === 32 ? 16 : 12} />
+          <ShellIcon name="check-circle" size={size === 32 ? 16 : 12} />
         </span>
       )}
       <span className="truncate">{uploader ? uploader.fullName : t('studipodTeam')}</span>
@@ -161,15 +178,17 @@ export function ResourcesLoading({ count = 6 }: { count?: number }) {
     <div role="status" aria-label={t('loading')} className={RESOURCE_GRID}>
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className={cn(CARD, 'flex flex-col gap-3 p-4 md:p-5')}>
-          <div className="flex items-center gap-3">
-            <Bone className="size-12 shrink-0 rounded-xl" />
-            <div className="flex flex-1 flex-col gap-2">
-              <Bone className="h-4 w-2/3" />
+          <div className="flex items-center gap-2">
+            <Bone className="size-8 shrink-0 rounded-md" />
+            <div className="flex flex-1 flex-col gap-1.5">
+              <Bone className="h-3 w-1/3" />
               <Bone className="h-3 w-1/2" />
             </div>
           </div>
+          <Bone className="h-4 w-2/3" />
           <Bone className="h-3 w-full" />
-          <Bone className="h-8 w-1/3" />
+          <Bone className="h-5 w-1/3 rounded-full" />
+          <Bone className="h-9 w-28" />
         </div>
       ))}
     </div>

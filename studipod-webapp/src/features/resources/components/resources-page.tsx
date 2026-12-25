@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useDeferredValue, useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import { PageIntro } from '@/components/layout/page-intro';
@@ -24,6 +24,7 @@ import {
 import { AddResourceDialog } from './add-resource-dialog';
 import { EditResourceDialog } from './edit-resource-dialog';
 import {
+  OVERLINE,
   RESOURCE_GRID,
   ResourcesError,
   ResourcesLoading,
@@ -34,6 +35,7 @@ import { ResourceCard } from './resource-card';
 import {
   DEFAULT_FILTERS,
   hasNarrowing,
+  isDefaultView,
   ResourceFilters,
   type LibraryFilters,
 } from './resource-filters';
@@ -179,6 +181,9 @@ export function ResourcesPage({
   );
 }
 
+/** How many My exams picks sit above the library. */
+const RECOMMENDED_COUNT = 3;
+
 type DownloadFlow = ReturnType<typeof useDownloadFlow>;
 
 function LibraryPanel({
@@ -197,6 +202,12 @@ function LibraryPanel({
   const [page, setPage] = useState(1);
   const search = useDeferredValue(filters.search);
   const hasNoExams = filters.myExams && options !== undefined && options.myExamIds.length === 0;
+  const canRecommend = page === 1 && isDefaultView(filters) && (options?.myExamIds.length ?? 0) > 0;
+  const picksQuery = useResourceLibrary(
+    { myExams: true, sort: 'downloads', page: 1, pageSize: RECOMMENDED_COUNT },
+    { enabled: canRecommend },
+  );
+  const picks = canRecommend ? (picksQuery.data?.items.slice(0, RECOMMENDED_COUNT) ?? []) : [];
   const library = useResourceLibrary({
     ...(search.trim() ? { search: search.trim() } : {}),
     ...(filters.examId ? { examId: filters.examId } : {}),
@@ -266,23 +277,36 @@ function LibraryPanel({
         </ResourcesStateCard>
       );
     }
+    // The picks show above, so the grid leaves them out (the page count still includes them).
+    const pickIds = new Set(picks.map((resource) => resource.id));
+    const gridItems = library.data.items.filter((resource) => !pickIds.has(resource.id));
     return (
       <>
-        <ul
-          aria-label={pageT('listLabel')}
-          aria-busy={library.isPlaceholderData || undefined}
-          className={RESOURCE_GRID}
-        >
-          {library.data.items.map((resource) => (
-            <li key={resource.id} className="flex min-w-0">
-              <ResourceCard
-                resource={resource}
-                isDownloading={download.pendingId === resource.id}
-                onDownload={download.start}
-              />
-            </li>
-          ))}
-        </ul>
+        {picks.length > 0 ? (
+          <Recommended
+            items={picks}
+            options={options}
+            download={download}
+            hasMore={gridItems.length > 0}
+          />
+        ) : null}
+        {gridItems.length > 0 ? (
+          <ul
+            aria-label={pageT('listLabel')}
+            aria-busy={library.isPlaceholderData || undefined}
+            className={RESOURCE_GRID}
+          >
+            {gridItems.map((resource) => (
+              <li key={resource.id} className="flex min-w-0">
+                <ResourceCard
+                  resource={resource}
+                  isDownloading={download.pendingId === resource.id}
+                  onDownload={download.start}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <ResourcePagination
           page={library.data.page}
           pages={library.data.totalPages}
@@ -303,6 +327,65 @@ function LibraryPanel({
         <ResourceFilters filters={filters} options={options} onChange={change} />
       </div>
       {body}
+    </>
+  );
+}
+
+/**
+ * Up to three of the most downloaded resources for the candidate's exams, with the exams
+ * named, then an "All resources" label when the library below has more to show.
+ */
+function Recommended({
+  items,
+  options,
+  download,
+  hasMore,
+}: {
+  items: Resource[];
+  options: ResourceOptions | undefined;
+  download: DownloadFlow;
+  hasMore: boolean;
+}) {
+  const t = useTranslations('Resources');
+  const format = useFormatter();
+  const headingId = useId();
+  const myExamIds = options?.myExamIds ?? [];
+  const examNames = myExamIds.flatMap((id) => {
+    const exam = options?.exams.find((item) => item.id === id);
+    return exam ? [exam.name] : [];
+  });
+  return (
+    <>
+      <section
+        aria-labelledby={headingId}
+        className="flex animate-enter flex-col gap-3 rounded-2xl bg-brand-soft p-4 md:gap-4 md:p-5"
+      >
+        <div className="flex flex-col gap-2 md:gap-3">
+          <h2 id={headingId} className="flex items-center gap-2 text-body-lg font-semibold text-fg">
+            <ShellIcon name="bookmark" size={18} className="text-icon-brand" />
+            {t('recommended.title')}
+          </h2>
+          {examNames.length > 0 ? (
+            <p className="text-body-sm text-fg-secondary">
+              {t('recommended.reason', {
+                exams: format.list(examNames, { type: 'conjunction' }),
+              })}
+            </p>
+          ) : null}
+        </div>
+        <ul aria-label={t('recommended.listLabel')} className={RESOURCE_GRID}>
+          {items.map((resource) => (
+            <li key={resource.id} className="flex min-w-0">
+              <ResourceCard
+                resource={resource}
+                isDownloading={download.pendingId === resource.id}
+                onDownload={download.start}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+      {hasMore ? <h2 className={cn(OVERLINE, 'pt-1')}>{t('allResources')}</h2> : null}
     </>
   );
 }

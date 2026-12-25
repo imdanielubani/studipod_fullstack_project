@@ -59,18 +59,38 @@ function Providers({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The library without the Recommended picks, so tests about the grid see every resource in
+ * it (the picks are left out of the grid while they show).
+ */
+const withoutPicks = (mock: ResourcesApi): ResourcesApi => ({
+  ...mock,
+  list: (query) =>
+    query.pageSize === 3
+      ? Promise.resolve({ items: [], page: 1, pageSize: 3, total: 0, totalPages: 1 })
+      : mock.list(query),
+});
+
 const navigate = vi.fn();
 const renderLibrary = (tab: 'library' | 'mine' = 'library') =>
   render(<ResourcesPage initialTab={tab} navigate={navigate} />, { wrapper: Providers });
 const renderDetail = (id: string) =>
   render(<ResourceDetailScreen resourceId={id} navigate={navigate} />, { wrapper: Providers });
 
+const grid = () => screen.findByRole('list', { name: 'Resources' });
 const titles = async () => {
-  const list = await screen.findByRole('list', { name: 'Resources' });
+  const list = await grid();
   return within(list)
     .getAllByRole('heading', { level: 3 })
     .map((heading) => heading.textContent);
 };
+
+/** What a Label: Value filter button shows (its select is invisible on top). */
+const shownOn = (select: HTMLElement) =>
+  Array.from(select.parentElement!.querySelectorAll('span[aria-hidden]'))
+    .map((node) => node.textContent)
+    .filter(Boolean)
+    .join(' ');
 
 const fileOf = (name: string, size: number, type = 'application/pdf') => {
   const file = new File(['x'], name, { type });
@@ -85,7 +105,7 @@ const chooseFile = (file: File) =>
 
 beforeEach(() => {
   resetMockResourcesState();
-  api = createMockResourcesApi();
+  api = withoutPicks(createMockResourcesApi());
   notifySuccess.mockClear();
   notifyError.mockClear();
   notifyInfo.mockClear();
@@ -117,9 +137,10 @@ describe('Resource library', () => {
     );
     await waitFor(async () => expect(await titles()).toHaveLength(4));
     expect(await titles()).not.toContain('SQE1 Contract Law Essentials');
-    expect(screen.getByText('All Health exams')).toBeTruthy();
-    expect(screen.getAllByText('StudiPod team').length).toBeGreaterThan(0);
-    expect(screen.getByText('Amara Nwosu')).toBeTruthy();
+    const list = await grid();
+    expect(within(list).getByText('All Health exams')).toBeTruthy();
+    expect(within(list).getAllByText('StudiPod team').length).toBeGreaterThan(0);
+    expect(within(list).getByText('Amara Nwosu')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'My exams' }));
     await waitFor(async () => expect(await titles()).toContain('SQE1 Contract Law Essentials'));
@@ -216,16 +237,17 @@ describe('Resource library', () => {
   it('downloads through the signed link and shows the new count', async () => {
     renderLibrary();
     await waitFor(async () => expect(await titles()).toHaveLength(4));
-    expect(screen.getByText(/42 downloads/)).toBeTruthy();
+    const list = await grid();
+    expect(within(list).getByText(/42 downloads/)).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Download PLAB 1 High Yield Revision Checklist' }),
+      within(list).getByRole('button', { name: 'Download PLAB 1 High Yield Revision Checklist' }),
     );
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(
         'https://files.example.invalid/r-plab-checklist?download=1',
       ),
     );
-    expect(await screen.findByText(/43 downloads/)).toBeTruthy();
+    expect(await within(list).findByText(/43 downloads/)).toBeTruthy();
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Download started' }),
     );
@@ -233,8 +255,204 @@ describe('Resource library', () => {
 
   it('opens resource pages from the cards', async () => {
     renderLibrary();
-    const link = await screen.findByRole('link', { name: 'Cardiology Flash Notes' });
+    const link = await within(await grid()).findByRole('link', { name: 'Cardiology Flash Notes' });
     expect(link.getAttribute('href')).toBe('/resources/r-cardio-notes');
+  });
+
+  it('recommends the most downloaded resources for the candidate’s exams, naming them', async () => {
+    api = createMockResourcesApi();
+    const list = vi.spyOn(api, 'list');
+    renderLibrary();
+    const section = await screen.findByRole('region', { name: 'Recommended for you' });
+    expect(within(section).getByText('Based on your exams: PLAB 1.')).toBeTruthy();
+    const picks = await screen.findByRole('list', { name: 'Recommended for you' });
+    expect(
+      within(picks)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'PLAB 1 High Yield Revision Checklist',
+      'Twelve Week Study Planning Toolkit',
+      'Cardiology Flash Notes',
+    ]);
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ myExams: true, sort: 'downloads', page: 1, pageSize: 3 }),
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'All resources' })).toBeTruthy();
+    // The library below leaves the picks out.
+    await waitFor(async () => expect(await titles()).toEqual(['ECG Patterns I Keep Forgetting']));
+  });
+
+  it('drops the All resources heading when every resource on the page is a pick', async () => {
+    api = createMockResourcesApi();
+    const state = mockResourcesState();
+    state.resources = state.resources.filter((item) => item.id !== 'r-my-ecg');
+    renderLibrary();
+    const picks = await screen.findByRole('list', { name: 'Recommended for you' });
+    expect(within(picks).getAllByRole('article')).toHaveLength(3);
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Resources' })).toBeNull());
+    expect(screen.queryByRole('heading', { name: 'All resources' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Nothing matches' })).toBeNull();
+  });
+
+  it('names every exam in the reason line', async () => {
+    const mock = createMockResourcesApi();
+    api = {
+      ...mock,
+      options: async () => ({
+        ...(await mock.options()),
+        myExamIds: ['gb-plab-1', 'gb-final-frca', 'gb-sqe1'],
+      }),
+    };
+    renderLibrary();
+    expect(
+      await screen.findByText('Based on your exams: PLAB 1, Final FRCA and SQE1.'),
+    ).toBeTruthy();
+  });
+
+  it('hides the recommendations once the candidate searches, filters, sorts or changes page', async () => {
+    api = createMockResourcesApi();
+    renderLibrary();
+    const region = () => screen.queryByRole('region', { name: 'Recommended for you' });
+    await screen.findByRole('region', { name: 'Recommended for you' });
+
+    fireEvent.change(screen.getByLabelText('Search resources'), { target: { value: 'ecg' } });
+    expect(region()).toBeNull();
+    fireEvent.change(screen.getByLabelText('Search resources'), { target: { value: '' } });
+    await screen.findByRole('region', { name: 'Recommended for you' });
+
+    for (const [label, value] of [
+      ['Type', 'pdf'],
+      ['From', 'community'],
+      ['Sort by', 'downloads'],
+      ['Exam', 'gb-plab-1'],
+      ['Category', 'health'],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      expect(region()).toBeNull();
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: label === 'Sort by' ? 'newest' : '' },
+      });
+      await screen.findByRole('region', { name: 'Recommended for you' });
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'My exams' }));
+    expect(region()).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'All resources' })).toBeNull();
+  });
+
+  it('hides the recommendations on page 2 and on My uploads', async () => {
+    api = createMockResourcesApi();
+    const state = mockResourcesState();
+    const base = state.resources[0]!;
+    state.resources = [
+      ...state.resources,
+      ...Array.from({ length: 20 }, (_, index) => ({
+        ...base,
+        id: `extra-${index}`,
+        title: `Extra checklist ${index + 1}`,
+        createdAt: new Date(Date.parse(base.createdAt) - (index + 1) * 86_400_000).toISOString(),
+      })),
+    ];
+    renderLibrary();
+    await screen.findByRole('region', { name: 'Recommended for you' });
+    // Page 1 leaves the 3 picks out of the grid but still counts them.
+    await waitFor(async () => expect(await titles()).toHaveLength(17));
+    expect(screen.getByText('Page 1 of 2 · 24 resources')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(screen.getByText('Page 2 of 2 · 24 resources')).toBeTruthy());
+    expect(screen.queryByRole('region', { name: 'Recommended for you' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'My uploads' }));
+    await screen.findByRole('list', { name: 'My uploads' });
+    expect(screen.queryByRole('region', { name: 'Recommended for you' })).toBeNull();
+  });
+
+  it('hides the recommendations when nothing matches the candidate’s exams', async () => {
+    const mock = createMockResourcesApi();
+    api = {
+      ...mock,
+      list: (query) =>
+        query.pageSize === 3
+          ? Promise.resolve({ items: [], page: 1, pageSize: 3, total: 0, totalPages: 1 })
+          : mock.list(query),
+    };
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    expect(screen.queryByRole('region', { name: 'Recommended for you' })).toBeNull();
+  });
+
+  it('shows the file type as an icon only, with a name for screen readers', async () => {
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    const list = await grid();
+    expect(within(list).getAllByRole('img', { name: 'PDF document' }).length).toBe(2);
+    expect(within(list).getByRole('img', { name: 'Word document' })).toBeTruthy();
+    expect(within(list).getByRole('img', { name: 'PowerPoint presentation' })).toBeTruthy();
+    expect(within(list).queryByText('PDF')).toBeNull();
+    expect(within(list).queryByText('Word')).toBeNull();
+    expect(within(list).queryByText('PowerPoint')).toBeNull();
+    // Who added it sits on the kind line, with the exam as a chip.
+    const card = within(list)
+      .getByRole('link', { name: 'Cardiology Flash Notes' })
+      .closest('article')!;
+    expect(within(card as HTMLElement).getByText('Shared by a candidate')).toBeTruthy();
+    const team = within(list)
+      .getByRole('link', { name: 'PLAB 1 High Yield Revision Checklist' })
+      .closest('article') as HTMLElement;
+    expect(within(team).getByText('StudiPod guide')).toBeTruthy();
+    expect(within(team).getByText('StudiPod team')).toBeTruthy();
+    expect(within(card as HTMLElement).getByText('Amara Nwosu')).toBeTruthy();
+    expect(
+      within(card as HTMLElement).getByRole('list', { name: 'Exam and subject' }).textContent,
+    ).toBe('PLAB 1');
+  });
+
+  it('shows Exam and Category as Label: Value buttons, and Category narrows the exams', async () => {
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    const exam = screen.getByLabelText('Exam') as HTMLSelectElement;
+    const category = screen.getByLabelText('Category') as HTMLSelectElement;
+    const examButton = exam.parentElement!;
+    expect(shownOn(exam)).toBe('Exam: All');
+    expect(shownOn(category)).toBe('Category: All');
+    expect(examButton.className).toContain('w-full');
+    expect(examButton.className).toContain('md:w-auto');
+
+    fireEvent.click(screen.getByRole('button', { name: 'My exams' }));
+    fireEvent.change(exam, { target: { value: 'gb-sqe1' } });
+    expect(shownOn(exam)).toBe('Exam: SQE1');
+    await waitFor(async () => expect(await titles()).toEqual(['SQE1 Contract Law Essentials']));
+
+    fireEvent.change(category, { target: { value: 'health' } });
+    expect(shownOn(category)).toBe('Category: Health');
+    expect(exam.value).toBe('');
+    expect(shownOn(exam)).toBe('Exam: All');
+    expect(Array.from(exam.options).map((option) => option.textContent)).toEqual([
+      'Any exam',
+      'PLAB 1',
+      'Final FRCA',
+    ]);
+  });
+
+  it('keeps My exams, Type, From and Sort by together in the row under the search', async () => {
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    const row = screen.getByRole('button', { name: 'My exams' }).parentElement!;
+    for (const label of ['Type', 'From', 'Sort by']) {
+      expect(row.contains(screen.getByLabelText(label))).toBe(true);
+    }
+    expect(row.contains(screen.getByLabelText('Exam'))).toBe(false);
+    expect(row.className).toContain('grid-cols-2');
+    expect(row.className).toContain('md:grid-cols-[auto_repeat(3,minmax(0,200px))]');
+  });
+
+  it('lays the cards out one, two then three across', async () => {
+    renderLibrary();
+    const list = await grid();
+    expect(list.className).toContain('grid-cols-1');
+    expect(list.className).toContain('md:grid-cols-2');
+    expect(list.className).toContain('xl:grid-cols-3');
   });
 
   it('has a phone header: Resources is a tab page and its resources go back to it', () => {
@@ -406,6 +624,7 @@ describe('Resource page', () => {
       (await screen.findAllByText('PLAB 1 High Yield Revision Checklist')).length,
     ).toBeGreaterThan(0);
     expect(screen.getByText('PDF (.pdf)')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'PDF document' }).textContent).toBe('');
     expect(screen.getByText('47 KB')).toBeTruthy();
     expect(screen.getAllByText('StudiPod team').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();

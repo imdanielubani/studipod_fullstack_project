@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
@@ -38,14 +38,69 @@ export const DEFAULT_FILTERS: LibraryFilters = {
   sort: 'newest',
 };
 
+/** Nothing changed from how the library opens: My exams on, no search or filters, newest. */
+export const isDefaultView = (filters: LibraryFilters) =>
+  !filters.search.trim() &&
+  filters.myExams === DEFAULT_FILTERS.myExams &&
+  !filters.examId &&
+  !filters.categoryId &&
+  !filters.type &&
+  !filters.source &&
+  filters.sort === DEFAULT_FILTERS.sort;
+
 export const hasNarrowing = (filters: LibraryFilters) =>
   Boolean(
     filters.search.trim() || filters.examId || filters.categoryId || filters.type || filters.source,
   );
 
 /**
- * Search, the My exams shortcut, exam, category, type, who added it, and the order. Phones
- * stack them; tablets and desktops lay them out in a row.
+ * A "Label: Value" button over a native select, so phones get their own picker and
+ * keyboards and screen readers get a plain labelled select.
+ */
+function FilterMenu({
+  label,
+  valueLabel,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  valueLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  const t = useTranslations('Resources.filters');
+  return (
+    <div
+      className={cn(
+        'relative flex h-11 w-full min-w-0 items-center gap-2 rounded-md border border-line-strong bg-surface px-3 md:h-10 md:w-auto md:max-w-[240px] md:shrink-0',
+        'transition-[border-color,box-shadow,background-color] duration-150 ease-out hover:bg-subtle',
+        'focus-within:border-focus focus-within:shadow-focus',
+      )}
+    >
+      <span aria-hidden className="shrink-0 text-body-sm text-fg-secondary">
+        {t('menuLabel', { label })}
+      </span>
+      <span aria-hidden className="min-w-0 flex-1 truncate text-body-sm font-medium text-fg">
+        {valueLabel}
+      </span>
+      <ShellIcon name="chev" size={16} className="text-icon" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="absolute inset-0 size-full cursor-pointer appearance-none rounded-md opacity-0 focus-visible:outline-none"
+      >
+        {children}
+      </select>
+    </div>
+  );
+}
+
+/**
+ * A full-width search with Exam and Category beside it (under it on phones), then the My
+ * exams shortcut, Type, who added it and the order in the row below.
  */
 export function ResourceFilters({
   filters,
@@ -59,19 +114,22 @@ export function ResourceFilters({
   const t = useTranslations('Resources.filters');
   const kinds = useTranslations('Resources.kinds');
   const searchId = useId();
+  const categories = options?.categories ?? [];
   const exams = (options?.exams ?? []).filter(
     (exam) => !filters.categoryId || exam.categoryId === filters.categoryId,
   );
+  const examName = exams.find((exam) => exam.id === filters.examId)?.name;
+  const categoryName = categories.find((category) => category.id === filters.categoryId)?.name;
   return (
-    <div role="group" aria-label={t('label')} className="flex flex-col gap-3">
+    <div role="group" aria-label={t('label')} className="flex flex-col gap-3 md:gap-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="relative w-full md:max-w-[360px] md:flex-1">
+        <div className="relative w-full min-w-0 md:flex-1">
           <label htmlFor={searchId} className="sr-only">
             {t('searchLabel')}
           </label>
           <ShellIcon
             name="search"
-            size={16}
+            size={18}
             className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-icon-strong"
           />
           <input
@@ -83,17 +141,45 @@ export function ResourceFilters({
             autoComplete="off"
             enterKeyHint="search"
             className={cn(
-              'h-11 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-body-sm text-fg outline-none placeholder:text-fg-tertiary md:h-9',
+              'h-11 w-full rounded-md border border-line-strong bg-surface pr-3 pl-10 text-body-md text-fg outline-none placeholder:text-fg-tertiary md:h-10',
               'transition-[border-color,box-shadow] duration-150 ease-out focus:border-focus focus:shadow-focus',
             )}
           />
         </div>
+        <FilterMenu
+          label={t('exam')}
+          valueLabel={examName ?? t('all')}
+          value={filters.examId}
+          onChange={(value) => onChange({ examId: value })}
+        >
+          <option value="">{t('anyExam')}</option>
+          {exams.map((exam) => (
+            <option key={exam.id} value={exam.id}>
+              {exam.name}
+            </option>
+          ))}
+        </FilterMenu>
+        <FilterMenu
+          label={t('category')}
+          valueLabel={categoryName ?? t('all')}
+          value={filters.categoryId}
+          onChange={(value) => onChange({ categoryId: value, examId: '' })}
+        >
+          <option value="">{t('anyCategory')}</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </FilterMenu>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-[auto_repeat(3,minmax(0,200px))] md:items-end">
         <button
           type="button"
           aria-pressed={filters.myExams}
           onClick={() => onChange({ myExams: !filters.myExams })}
           className={cn(
-            'inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 self-start rounded-full border px-4 text-body-md font-medium whitespace-nowrap md:h-9 md:self-auto md:rounded-md md:px-3',
+            'col-span-2 inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 justify-self-start rounded-full border px-4 text-body-md font-medium whitespace-nowrap md:col-span-1 md:h-9 md:rounded-md md:px-3',
             'transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97]',
             'focus-visible:shadow-focus focus-visible:outline-none',
             filters.myExams
@@ -106,32 +192,6 @@ export function ResourceFilters({
           ) : null}
           {t('myExams')}
         </button>
-      </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <SelectBox
-          label={t('category')}
-          value={filters.categoryId}
-          onChange={(value) => onChange({ categoryId: value, examId: '' })}
-        >
-          <option value="">{t('anyCategory')}</option>
-          {(options?.categories ?? []).map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </SelectBox>
-        <SelectBox
-          label={t('exam')}
-          value={filters.examId}
-          onChange={(value) => onChange({ examId: value })}
-        >
-          <option value="">{t('anyExam')}</option>
-          {exams.map((exam) => (
-            <option key={exam.id} value={exam.id}>
-              {exam.name}
-            </option>
-          ))}
-        </SelectBox>
         <SelectBox
           label={t('type')}
           value={filters.type}
@@ -160,6 +220,7 @@ export function ResourceFilters({
           label={t('sort')}
           value={filters.sort}
           onChange={(value) => onChange({ sort: value as ResourceSort })}
+          className="col-span-2 md:col-span-1"
         >
           {RESOURCE_SORTS.map((sort) => (
             <option key={sort} value={sort}>

@@ -18,6 +18,22 @@
       "word": "Word",
       "powerpoint": "PowerPoint"
     },
+    "kindNames": {
+      "pdf": "PDF document",
+      "word": "Word document",
+      "powerpoint": "PowerPoint presentation"
+    },
+    "kindLine": {
+      "studipod": "StudiPod guide",
+      "community": "Shared by a candidate"
+    },
+    "tagsLabel": "Exam and subject",
+    "recommended": {
+      "title": "Recommended for you",
+      "reason": "Based on your exams: {exams}.",
+      "listLabel": "Recommended for you"
+    },
+    "allResources": "All resources",
     "meta": {
       "added": "Added {date}",
       "edited": "Edited",
@@ -34,6 +50,8 @@
     "open": "Open",
     "filters": {
       "label": "Filter resources",
+      "menuLabel": "{label}:",
+      "all": "All",
       "searchLabel": "Search resources",
       "searchPlaceholder": "Search titles and descriptions",
       "myExams": "My exams",
