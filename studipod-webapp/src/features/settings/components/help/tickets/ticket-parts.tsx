@@ -10,6 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 import type { SupportTicketStatus } from '../../../api';
 import { photoProblem } from '../../sections/profile-photo';
 import { Pill } from '../../settings-ui';
+import { formatClockAt } from '@/lib/utilities/clock';
 import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
 const STATUS_TONES = {
@@ -25,15 +26,15 @@ export function TicketStatus({ status }: { status: SupportTicketStatus }) {
   return <Pill tone={STATUS_TONES[status]}>{t(status)}</Pill>;
 }
 
-/** "19 Dec 2026, 10:42" (or "19/12/2026, 10:42") in the candidate's time zone. */
+/** "19 Dec 2026, 10:42 AM" (or "19/12/2026, 10:42") in the candidate's time zone and clock style. */
 export function useTicketTime(): (iso: string) => string {
   const format = useFormatter();
   const timeZone = useTimeZone();
   return (iso) => {
     const at = new Date(iso);
-    const day = numericDay(dayPartsAt(at, timeZone));
-    if (day) return `${day}, ${format.dateTime(at, { timeStyle: 'short' })}`;
-    return format.dateTime(at, { dateStyle: 'medium', timeStyle: 'short' });
+    const day =
+      numericDay(dayPartsAt(at, timeZone)) ?? format.dateTime(at, { dateStyle: 'medium' });
+    return `${day}, ${formatClockAt(at, timeZone)}`;
   };
 }
 
