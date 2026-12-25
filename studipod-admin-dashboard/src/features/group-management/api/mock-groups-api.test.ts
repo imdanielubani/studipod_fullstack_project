@@ -7,6 +7,7 @@ import {
   GROUPS_ERROR_CODES,
   groupDetailSchema,
   groupPageSchema,
+  groupsSummarySchema,
   type GroupListQuery,
 } from './contract';
 import { createMockGroupsApi } from './mock-groups-api';
@@ -213,7 +214,10 @@ describe('mock groups API: group reports', () => {
     const groups = api();
     const group = await groupNamed(groups, 'Final NMC CBT, March 2027');
     const open = group.groupReports[0]!;
+    const before = groupsSummarySchema.parse(await groups.getSummary()).openReports;
+    expect(before).toBeGreaterThan(0);
     await groups.resolveReport(group.id, open.id, '  Description changed by the owner. ');
+    expect(await groups.getSummary()).toEqual({ openReports: before - 1 });
     const after = await groups.getGroup(group.id);
     expect(after.openReportCount).toBe(0);
     expect(after.groupReports[0]).toMatchObject({

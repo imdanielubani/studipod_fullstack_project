@@ -140,6 +140,15 @@ export function createMockGroupsApi({
   };
 
   return {
+    async getSummary() {
+      await wait();
+      const openReports = groups.reduce(
+        (total, group) => total + group.groupReports.filter((r) => r.status === 'open').length,
+        0,
+      );
+      return { openReports };
+    },
+
     async listGroups(query: GroupListQuery) {
       await wait();
       if (query.search.trim().length > GROUPS_LIMITS.search) {

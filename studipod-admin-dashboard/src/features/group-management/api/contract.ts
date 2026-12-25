@@ -91,6 +91,7 @@ function listQuery({ status, search, examId, visibility, page }: GroupListQuery)
 
 export const GROUPS_ENDPOINTS = {
   list: (query: GroupListQuery) => `admin/groups${listQuery(query)}`,
+  summary: 'admin/groups/summary',
   group: (id: string) => `admin/groups/${enc(id)}`,
   suspend: (id: string) => `admin/groups/${enc(id)}/suspend`,
   restore: (id: string) => `admin/groups/${enc(id)}/restore`,
@@ -129,6 +130,10 @@ export const groupRowSchema = z.object({
   createdAt: iso,
 });
 export type GroupRow = z.infer<typeof groupRowSchema>;
+
+/** The Study groups sidebar badge: candidates' reports about groups still open. */
+export const groupsSummarySchema = z.object({ openReports: count });
+export type GroupsSummary = z.infer<typeof groupsSummarySchema>;
 
 export const groupPageSchema = z.object({
   items: z.array(groupRowSchema),
@@ -206,6 +211,8 @@ export const groupDetailSchema = groupRowSchema.extend({
 export type GroupDetail = z.infer<typeof groupDetailSchema>;
 
 export interface GroupsApi {
+  /** The open reports for the sidebar badge (also sent live as groups:summary). */
+  getSummary(): Promise<GroupsSummary>;
   listGroups(query: GroupListQuery): Promise<GroupPage>;
   getGroup(id: string): Promise<GroupDetail>;
   suspend(id: string, reason: string): Promise<GroupDetail>;

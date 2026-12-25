@@ -8,6 +8,7 @@ import type { NavCounts } from '@/components/navigation/nav-list';
 import { hasPermission } from '@/config/navigation';
 import { useRequestCounts } from '@/features/examination-management/api/queries';
 import { useFeedWaitingCount } from '@/features/feed-moderation/api/queries';
+import { useLiveGroupReports } from '@/features/group-management/api/use-live-group-reports';
 import { useLiveOpenReports } from '@/features/moderation-management/api/use-live-open-reports';
 import { useSupportSummary } from '@/features/support-management/api/queries';
 import { useAdminRealtimeConnection } from '@/services/realtime/use-admin-realtime';
@@ -52,6 +53,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   // Reported feed items waiting for an admin.
   const canSeeFeed = administrator ? hasPermission(administrator.permissions, 'feed.view') : false;
   const feedWaiting = useFeedWaitingCount(canSeeFeed && !hasEnded);
+  // Open reports about study groups: live from the socket, refreshed every minute.
+  const canSeeGroups = administrator
+    ? hasPermission(administrator.permissions, 'groups.view')
+    : false;
+  const groupReports = useLiveGroupReports(canSeeGroups && !hasEnded);
   const navCounts = useMemo<NavCounts>(
     () => ({
       'catalogue-requests': waiting,
@@ -59,8 +65,9 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       tickets: pendingTickets,
       moderation: openReports,
       feed: feedWaiting,
+      groups: groupReports,
     }),
-    [waiting, pendingTickets, openReports, feedWaiting],
+    [waiting, pendingTickets, openReports, feedWaiting, groupReports],
   );
 
   const handleSignOut = useCallback(() => {

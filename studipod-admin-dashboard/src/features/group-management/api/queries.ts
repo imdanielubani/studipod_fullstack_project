@@ -8,10 +8,22 @@ import { loadGroupsApi } from './index';
 /** Query keys for the study group screens. */
 export const groupsKeys = {
   all: ['groups'] as const,
+  summary: () => [...groupsKeys.all, 'summary'] as const,
   lists: () => [...groupsKeys.all, 'list'] as const,
   list: (query: GroupListQuery) => [...groupsKeys.lists(), query] as const,
   group: (id: string) => [...groupsKeys.all, 'group', id] as const,
 };
+
+/** The sidebar badge refreshes every minute; the /admin socket updates it sooner. */
+const SUMMARY_REFRESH_MS = 60_000;
+
+export const useGroupsSummary = ({ enabled = true }: { enabled?: boolean } = {}) =>
+  useQuery({
+    queryKey: groupsKeys.summary(),
+    queryFn: async () => (await loadGroupsApi()).getSummary(),
+    enabled,
+    refetchInterval: SUMMARY_REFRESH_MS,
+  });
 
 /** One page of groups. The previous page stays on screen while the next one loads. */
 export const useGroupList = (query: GroupListQuery, enabled = true) =>
@@ -80,6 +92,7 @@ export function useResolveGroupReport() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: groupsKeys.group(groupId) }),
         queryClient.invalidateQueries({ queryKey: groupsKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: groupsKeys.summary() }),
       ]),
   });
 }

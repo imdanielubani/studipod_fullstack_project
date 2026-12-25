@@ -7,6 +7,7 @@ import {
   GROUPS_ENDPOINTS,
   groupDetailSchema,
   groupPageSchema,
+  groupsSummarySchema,
 } from './contract';
 import { createHttpGroupsApi } from './http-groups-api';
 
@@ -52,6 +53,15 @@ describe('createHttpGroupsApi', () => {
     expect(request).toHaveBeenNthCalledWith(2, 'admin/groups/g1', {
       authenticated: true,
       schema: groupDetailSchema,
+    });
+  });
+
+  it('reads the summary for the sidebar badge with the access token', async () => {
+    const { http, request } = client();
+    await createHttpGroupsApi(http).getSummary();
+    expect(request).toHaveBeenCalledWith('admin/groups/summary', {
+      authenticated: true,
+      schema: groupsSummarySchema,
     });
   });
 

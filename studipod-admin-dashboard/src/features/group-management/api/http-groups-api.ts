@@ -4,6 +4,7 @@ import {
   GROUPS_ENDPOINTS as E,
   groupDetailSchema,
   groupPageSchema,
+  groupsSummarySchema,
   type GroupsApi,
 } from './contract';
 
@@ -13,6 +14,7 @@ export function createHttpGroupsApi(http: HttpClient): GroupsApi {
     http.request(path, { method: 'POST', authenticated: true, body, schema: groupDetailSchema });
 
   return {
+    getSummary: () => http.request(E.summary, { authenticated: true, schema: groupsSummarySchema }),
     listGroups: (query) =>
       http.request(E.list(query), { authenticated: true, schema: groupPageSchema }),
     getGroup: (id) => http.request(E.group(id), { authenticated: true, schema: groupDetailSchema }),
