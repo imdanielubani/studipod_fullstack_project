@@ -29,6 +29,13 @@ export class AdminGroupPersonDoc {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Chiamaka Eze' }) fullName!: string;
   @ApiProperty({ example: 'CE' }) initials!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'Public link to their profile photo; null when they have none.',
+  })
+  photoUrl!: string | null;
   @ApiProperty({ example: 'usr_2f81c0aa' }) reference!: string;
 }
 

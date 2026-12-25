@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
+import { ObjectStorage } from '../../../integrations/cloudflare-r2/object-storage';
 import {
   DeactivationRequestStatus,
   Prisma,
@@ -38,6 +39,7 @@ export interface UserRowView {
   readonly reference: string;
   readonly name: string;
   readonly initials: string;
+  readonly photoUrl: string | null;
   readonly maskedEmail: string;
   readonly profession: string | null;
   readonly educationLevel: string | null;
@@ -85,6 +87,7 @@ export interface DeactivationRowView {
   readonly name: string;
   readonly firstName: string;
   readonly initials: string;
+  readonly photoUrl: string | null;
   readonly maskedEmail: string;
   readonly reason: string;
   readonly details: string | null;
@@ -130,6 +133,7 @@ export class AdminUsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalogue: CatalogueStore,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async list(query: ListUsersQueryDto, now: Date = new Date()): Promise<UserListView> {
@@ -167,6 +171,7 @@ export class AdminUsersService {
         reference: userReference(user.id),
         name: fullName(user.firstName, user.lastName),
         initials: initialsOf(user.firstName, user.lastName),
+        photoUrl: this.storage.publicUrlOrNull(user.photoKey),
         maskedEmail: maskEmail(user.email),
         ...professionOf(answers, catalogue),
         country: countryOf(answers),
@@ -208,6 +213,7 @@ export class AdminUsersService {
             firstName: true,
             lastName: true,
             email: true,
+            photoKey: true,
             plan: true,
             supportTickets: {
               where: { status: { in: [...UNRESOLVED_STATUSES] } },
@@ -226,6 +232,7 @@ export class AdminUsersService {
         name: fullName(user.firstName, user.lastName),
         firstName: user.firstName,
         initials: initialsOf(user.firstName, user.lastName),
+        photoUrl: this.storage.publicUrlOrNull(user.photoKey),
         maskedEmail: maskEmail(user.email),
         reason: isDeactivationReason(request.reason)
           ? DEACTIVATION_REASON_LABELS[request.reason]

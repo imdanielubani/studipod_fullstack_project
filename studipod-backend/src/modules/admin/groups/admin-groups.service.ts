@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
+import { ObjectStorage } from '../../../integrations/cloudflare-r2/object-storage';
 import {
   AuditOutcome,
   GroupInvitationStatus,
@@ -55,7 +56,7 @@ const OPEN_CASES: ModerationCaseStatus[] = [
   ModerationCaseStatus.ESCALATED,
   ModerationCaseStatus.DECIDED,
 ];
-const PERSON = { select: { id: true, firstName: true, lastName: true } } as const;
+const PERSON = { select: { id: true, firstName: true, lastName: true, photoKey: true } } as const;
 const ADMINISTRATOR = {
   select: { id: true, firstName: true, lastName: true, displayName: true },
 } as const;
@@ -87,7 +88,11 @@ export class AdminGroupsService {
     private readonly audit: AuditLogService,
     private readonly events: NotificationEvents,
     private readonly notices: EventNotifications,
+    private readonly storage: ObjectStorage,
   ) {}
+
+  private readonly photoUrl = (key: string | null): string | null =>
+    this.storage.publicUrlOrNull(key);
 
   /** The Study groups badge: the same count the /admin groups:summary event sends. */
   async summary(): Promise<AdminGroupsSummary> {
@@ -135,7 +140,7 @@ export class AdminGroupsService {
     const count = (status: StudyGroupStatus): number =>
       byStatus.find((row) => row.status === status)?._count._all ?? 0;
     return {
-      items: rows.map((row) => groupRow(row, catalogue, reports.get(row.id) ?? 0)),
+      items: rows.map((row) => groupRow(row, catalogue, reports.get(row.id) ?? 0, this.photoUrl)),
       total,
       page,
       pageSize,
@@ -224,18 +229,18 @@ export class AdminGroupsService {
     const openReportCount =
       cases.filter((c) => OPEN_CASES.includes(c.status)).length + openGroupReports;
     return {
-      ...groupRow({ ...group, members: owner }, catalogue, openReportCount),
+      ...groupRow({ ...group, members: owner }, catalogue, openReportCount, this.photoUrl),
       description: group.description,
-      members: adminMembers(group.members),
+      members: adminMembers(group.members, this.photoUrl),
       pendingInvitationsCount: group._count.invitations,
       updatedAt: group.updatedAt.toISOString(),
       suspension: group.suspendedAt
         ? { at: group.suspendedAt.toISOString(), reason: group.suspensionReason }
         : null,
       deletedAt: group.deletedAt?.toISOString() ?? null,
-      history: group.events.map(adminEvent),
+      history: group.events.map((event) => adminEvent(event, this.photoUrl)),
       reports: cases.map(adminReport),
-      groupReports: groupReports.map(adminGroupReport),
+      groupReports: groupReports.map((report) => adminGroupReport(report, this.photoUrl)),
     };
   }
 

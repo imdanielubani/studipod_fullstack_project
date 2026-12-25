@@ -73,6 +73,13 @@ class DeliveryUserDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'usr_1a2c3d4e' }) shortId!: string;
   @ApiProperty({ example: 'Chiamaka Eze' }) name!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'Public link to their profile photo; null when they have none.',
+  })
+  photoUrl!: string | null;
 }
 
 export class DeliveryDoc {

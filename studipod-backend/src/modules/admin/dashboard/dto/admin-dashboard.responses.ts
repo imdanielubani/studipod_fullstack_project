@@ -167,6 +167,14 @@ export class ActivityAdministratorDoc {
 
   @ApiProperty({ example: 'Kemi Adeyemi' })
   name!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'Public link to their profile photo; null when they have none.',
+  })
+  photoUrl!: string | null;
 }
 
 export class ActivityItemDoc {

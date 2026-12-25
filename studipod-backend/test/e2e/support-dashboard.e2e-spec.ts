@@ -7,6 +7,7 @@ import {
   DASHBOARD_ORIGIN,
   resetState,
   seedAdministrator,
+  TEST_MEDIA_URL,
   type TestApp,
 } from './support/test-app';
 
@@ -210,13 +211,17 @@ describe('Admin dashboard', () => {
   });
 
   it('counts candidates and tickets, lists pending tickets and activity', async () => {
-    await seedAdministrator(t, {
+    const graceId = await seedAdministrator(t, {
       email: ADMIN,
       password: PASSWORD,
       firstName: 'Grace',
       lastName: 'Hopper',
     });
     const admin = await signIn(ADMIN);
+    await t.prisma.administrator.update({
+      where: { id: graceId },
+      data: { photoKey: `admins/${graceId}/photo.webp` },
+    });
 
     const liam = await candidate('liam@example.com');
     await candidate('omar@example.com', { firstName: 'Omar', lastName: 'Haddad' });
@@ -250,7 +255,12 @@ describe('Admin dashboard', () => {
       kpis: Record<string, unknown>;
       pendingTickets: { total: number; items: Array<Record<string, unknown>> };
       recentPayments: unknown;
-      activity: { items: Array<{ administrator: { name: string }; description: string }> };
+      activity: {
+        items: Array<{
+          administrator: { name: string; photoUrl: string | null };
+          description: string;
+        }>;
+      };
     }>(response);
 
     expect(view.now).toEqual({
@@ -280,7 +290,10 @@ describe('Admin dashboard', () => {
     });
     expect(view.recentPayments).toEqual({ tracked: false });
     expect(view.activity.items[0]).toMatchObject({
-      administrator: { name: 'Grace Hopper' },
+      administrator: {
+        name: 'Grace Hopper',
+        photoUrl: `${TEST_MEDIA_URL}/admins/${graceId}/photo.webp`,
+      },
       description: 'Signed in',
     });
     expect(old.id).toBeTruthy();

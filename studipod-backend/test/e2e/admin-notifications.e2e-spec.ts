@@ -8,6 +8,7 @@ import {
   DASHBOARD_ORIGIN,
   resetState,
   seedAdministrator,
+  TEST_MEDIA_URL,
   type TestApp,
 } from './support/test-app';
 
@@ -99,7 +100,7 @@ interface Delivery {
   key: string;
   name: string;
   channel: string;
-  user: { id: string; shortId: string; name: string } | null;
+  user: { id: string; shortId: string; name: string; photoUrl: string | null } | null;
   status: string;
   reason: string | null;
   attempts: number;
@@ -374,6 +375,10 @@ describe('Admin delivery log', () => {
         attempts: 1,
       },
     });
+    await t.prisma.user.update({
+      where: { id: chiamaka },
+      data: { photoKey: `users/${chiamaka}/photo.webp` },
+    });
 
     const all = data<DeliveryPage>(await call('GET', `${BASE}/deliveries`, token));
     expect(all.total).toBe(3);
@@ -393,6 +398,7 @@ describe('Admin delivery log', () => {
         id: chiamaka,
         name: 'Chiamaka Eze',
         shortId: `usr_${chiamaka.replace(/-/g, '').slice(-8)}`,
+        photoUrl: `${TEST_MEDIA_URL}/users/${chiamaka}/photo.webp`,
       },
       reason: 'provider-error',
       attempts: 5,
@@ -400,6 +406,7 @@ describe('Admin delivery log', () => {
       canSendAgain: true,
     });
     expect(onlyFailed.items.find((item) => item.id === invalid.id)?.canSendAgain).toBe(false);
+    expect(onlyFailed.items.find((item) => item.id === invalid.id)?.user?.photoUrl).toBeNull();
 
     const byShortId = data<DeliveryPage>(
       await call('GET', `${BASE}/deliveries?search=${row?.shortId}`, token),

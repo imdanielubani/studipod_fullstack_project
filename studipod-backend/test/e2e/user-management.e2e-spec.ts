@@ -6,6 +6,7 @@ import {
   DASHBOARD_ORIGIN,
   resetState,
   seedAdministrator,
+  TEST_MEDIA_URL,
   WEBAPP_ORIGIN,
   type TestApp,
 } from './support/test-app';
@@ -292,6 +293,38 @@ describe('Admin users', () => {
     ).toBe(404);
   });
 
+  it('shows the candidate’s current profile photo in the list and the profile', async () => {
+    const admin = await signIn(ADMIN);
+    const { id } = await candidate('chiamaka.eze@gmail.com');
+    type Row = { id: string; initials: string; photoUrl: string | null };
+    const rowPhoto = async () =>
+      data<{ items: Row[] }>(await call('GET', '/admin/users', admin)).items.find(
+        (item) => item.id === id,
+      );
+    const profilePhoto = async () =>
+      data<{ initials: string; photoUrl: string | null }>(
+        await call('GET', `/admin/users/${id}`, admin),
+      );
+
+    expect(await rowPhoto()).toMatchObject({ initials: 'CE', photoUrl: null });
+    expect(await profilePhoto()).toMatchObject({ initials: 'CE', photoUrl: null });
+
+    const first = `users/${id}/photo-first.webp`;
+    await t.prisma.user.update({ where: { id }, data: { photoKey: first } });
+    expect((await rowPhoto())?.photoUrl).toBe(`${TEST_MEDIA_URL}/${first}`);
+    expect((await profilePhoto()).photoUrl).toBe(`${TEST_MEDIA_URL}/${first}`);
+
+    // A new photo from the webapp shows on the next read, not a cached one.
+    const second = `users/${id}/photo-second.webp`;
+    await t.prisma.user.update({ where: { id }, data: { photoKey: second } });
+    expect((await rowPhoto())?.photoUrl).toBe(`${TEST_MEDIA_URL}/${second}`);
+    expect((await profilePhoto()).photoUrl).toBe(`${TEST_MEDIA_URL}/${second}`);
+
+    await t.prisma.user.update({ where: { id }, data: { photoKey: null } });
+    expect((await rowPhoto())?.photoUrl).toBeNull();
+    expect((await profilePhoto()).photoUrl).toBeNull();
+  });
+
   it('shows the candidate’s location, profession, About you and study preferences', async () => {
     const admin = await signIn(ADMIN);
     const { id } = await candidate('chiamaka.eze@gmail.com');
@@ -513,11 +546,19 @@ describe('Admin users', () => {
         message: 'It spins.',
       },
     });
+    await t.prisma.user.update({
+      where: { id: leaving.id },
+      data: { photoKey: `users/${leaving.id}/photo.webp` },
+    });
 
-    const queue = data<Array<{ name: string; daysLeft: number; openTickets: string[] }>>(
-      await call('GET', '/admin/users/deactivation-requests', admin),
-    );
+    const queue = data<
+      Array<{ name: string; daysLeft: number; openTickets: string[]; photoUrl: string | null }>
+    >(await call('GET', '/admin/users/deactivation-requests', admin));
     expect(queue).toHaveLength(2);
+    expect(queue.find((row) => row.name === 'Sofia Rossi')?.photoUrl).toBe(
+      `${TEST_MEDIA_URL}/users/${leaving.id}/photo.webp`,
+    );
+    expect(queue.filter((row) => row.photoUrl === null)).toHaveLength(1);
     expect(queue.find((row) => row.name === 'Sofia Rossi')?.openTickets).toEqual([
       `TCK-${ticket.number}`,
     ]);

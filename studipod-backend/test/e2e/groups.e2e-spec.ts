@@ -8,6 +8,7 @@ import {
   DASHBOARD_ORIGIN,
   resetState,
   seedAdministrator,
+  TEST_MEDIA_URL,
   WEBAPP_ORIGIN,
   type TestApp,
 } from './support/test-app';
@@ -1231,11 +1232,13 @@ describe('Admin groups', () => {
       alsoBlock: false,
       messageIds: [spam.id],
     });
+    const ownerPhoto = `users/${owner.id}/photo.webp`;
+    await t.prisma.user.update({ where: { id: owner.id }, data: { photoKey: ownerPhoto } });
 
     const all = data<{
       items: {
         id: string;
-        owner: { fullName: string; reference: string };
+        owner: { fullName: string; reference: string; photoUrl: string | null };
         openReportCount: number;
         memberCount: number;
       }[];
@@ -1248,7 +1251,7 @@ describe('Admin groups', () => {
     expect(row).toMatchObject({
       memberCount: 2,
       openReportCount: 1,
-      owner: { fullName: 'Chiamaka Eze' },
+      owner: { fullName: 'Chiamaka Eze', photoUrl: `${TEST_MEDIA_URL}/${ownerPhoto}` },
     });
 
     const filtered = data<{ total: number }>(
@@ -1264,12 +1267,15 @@ describe('Admin groups', () => {
     expect(detail.statusCode).toBe(200);
     expect(detail.body).not.toContain('Secret text never shown');
     const shown = data<{
-      members: { role: string }[];
+      members: { role: string; photoUrl: string | null }[];
       reports: { number: string; status: string; reason: string }[];
       history: { kind: string }[];
     }>(detail);
     expect(shown).toMatchObject({
-      members: [{ role: 'owner' }, { role: 'member' }],
+      members: [
+        { role: 'owner', photoUrl: `${TEST_MEDIA_URL}/${ownerPhoto}` },
+        { role: 'member', photoUrl: null },
+      ],
       history: [{ kind: 'created' }],
       pendingInvitationsCount: 0,
     });

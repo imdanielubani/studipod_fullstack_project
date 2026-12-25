@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { RequestContext } from '../../../common/utils/request-context';
 import { PrismaService } from '../../../database/prisma.service';
+import { ObjectStorage } from '../../../integrations/cloudflare-r2/object-storage';
 import type { Prisma } from '../../../database/prisma/generated/client';
 import { NotificationsProducer } from '../../../queues/producers/notifications.producer';
 import { isUuid } from '../../authentication/admin/account/uuid';
@@ -26,7 +27,13 @@ export interface DeliveryItem {
   readonly key: string;
   readonly name: string;
   readonly channel: string;
-  readonly user: { readonly id: string; readonly shortId: string; readonly name: string } | null;
+  readonly user: {
+    readonly id: string;
+    readonly shortId: string;
+    readonly name: string;
+    /** Their profile photo; null when they have none. */
+    readonly photoUrl: string | null;
+  } | null;
   readonly status: string;
   readonly reason: string | null;
   readonly attempts: number;
@@ -66,7 +73,7 @@ const ROW_SELECT = {
   lastTriedAt: true,
   createdAt: true,
   ref: true,
-  user: { select: { id: true, firstName: true, lastName: true } },
+  user: { select: { id: true, firstName: true, lastName: true, photoKey: true } },
 } as const;
 
 type DeliveryRow = Prisma.NotificationDeliveryGetPayload<{ select: typeof ROW_SELECT }>;
@@ -112,7 +119,11 @@ export class AdminNotificationDeliveriesService {
     private readonly prisma: PrismaService,
     private readonly producer: NotificationsProducer,
     private readonly audit: AuditLogService,
+    private readonly storage: ObjectStorage,
   ) {}
+
+  private readonly item = (row: DeliveryRow): DeliveryItem =>
+    itemOf(row, (key) => this.storage.publicUrlOrNull(key));
 
   async list(query: DeliveriesQuery, now = new Date()): Promise<DeliveryPage> {
     const page = query.page ?? 1;
@@ -134,7 +145,7 @@ export class AdminNotificationDeliveriesService {
       }),
     ]);
     return {
-      items: rows.map(itemOf),
+      items: rows.map(this.item),
       total,
       page,
       pageSize,
@@ -144,7 +155,7 @@ export class AdminNotificationDeliveriesService {
 
   async detail(id: string): Promise<DeliveryDetail> {
     const row = await this.find(id);
-    return { ...itemOf(row), why: await this.why(row) };
+    return { ...this.item(row), why: await this.why(row) };
   }
 
   /** Queues the message again on the same row; the worker writes the outcome. */
@@ -189,7 +200,7 @@ export class AdminNotificationDeliveriesService {
       context,
       metadata: { deliveryId: row.id, shortId: deliveryShortId(row.id), key: row.key },
     });
-    return itemOf(await this.find(row.id));
+    return this.item(await this.find(row.id));
   }
 
   private async find(id: string): Promise<DeliveryRow> {
@@ -293,7 +304,7 @@ function refOf(value: Prisma.JsonValue): Record<string, string> {
   );
 }
 
-function itemOf(row: DeliveryRow): DeliveryItem {
+function itemOf(row: DeliveryRow, photoUrl: (key: string | null) => string | null): DeliveryItem {
   const user = row.user;
   return {
     id: row.id,
@@ -306,6 +317,7 @@ function itemOf(row: DeliveryRow): DeliveryItem {
           id: user.id,
           shortId: userReference(user.id),
           name: `${user.firstName} ${user.lastName}`.trim(),
+          photoUrl: photoUrl(user.photoKey),
         }
       : null,
     status: row.status,

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
+import { ObjectStorage } from '../../../integrations/cloudflare-r2/object-storage';
 import {
   AuditOutcome,
   SupportTicketPriority,
@@ -63,7 +64,12 @@ export interface PendingTicketView {
 
 export interface ActivityView {
   readonly id: string;
-  readonly administrator: { readonly id: string | null; readonly name: string };
+  readonly administrator: {
+    readonly id: string | null;
+    readonly name: string;
+    /** Their profile photo; null when they have none or were removed. */
+    readonly photoUrl: string | null;
+  };
   readonly description: string;
   readonly createdAt: string;
 }
@@ -105,7 +111,10 @@ const startOfMonthUtc = (now: Date): Date =>
 /** Admin dashboard › Overview: real counts and short lists, by permission. */
 @Injectable()
 export class AdminDashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: ObjectStorage,
+  ) {}
 
   async overview(admin: AuthenticatedAdministrator, now = new Date()): Promise<DashboardView> {
     const can = (permission: string) => admin.permissions.includes(permission);
@@ -265,7 +274,9 @@ export class AdminDashboardService {
       },
       orderBy: { createdAt: 'desc' },
       take: DASHBOARD_RULES.activityScan,
-      include: { administrator: { select: { id: true, firstName: true, lastName: true } } },
+      include: {
+        administrator: { select: { id: true, firstName: true, lastName: true, photoKey: true } },
+      },
     });
     const items: ActivityView[] = [];
     for (const event of events) {
@@ -282,6 +293,7 @@ export class AdminDashboardService {
           name: event.administrator
             ? `${event.administrator.firstName} ${event.administrator.lastName}`.trim()
             : 'A removed administrator',
+          photoUrl: this.storage.publicUrlOrNull(event.administrator?.photoKey ?? null),
         },
         description,
         createdAt: event.createdAt.toISOString(),

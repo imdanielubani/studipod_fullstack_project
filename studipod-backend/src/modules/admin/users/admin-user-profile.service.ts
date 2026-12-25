@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
+import { ObjectStorage } from '../../../integrations/cloudflare-r2/object-storage';
 import { maskPhone } from '../../../common/utils/client-device';
 import {
   DataExportStatus,
@@ -107,6 +108,8 @@ export interface UserProfileView {
   readonly firstName: string;
   readonly name: string;
   readonly initials: string;
+  /** Their profile photo; null when they have none. */
+  readonly photoUrl: string | null;
   readonly status: UserListStatus;
   readonly joinedAt: string;
   readonly lastActiveAt: string | null;
@@ -207,6 +210,7 @@ export class AdminUserProfileService {
     private readonly prisma: PrismaService,
     private readonly catalogue: CatalogueStore,
     private readonly twoStep: TwoStepStore,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async profile(
@@ -355,6 +359,7 @@ export class AdminUserProfileService {
       firstName: user.firstName,
       name: fullName(user.firstName, user.lastName),
       initials: initialsOf(user.firstName, user.lastName),
+      photoUrl: this.storage.publicUrlOrNull(user.photoKey),
       status: listStatus({
         status: user.status,
         emailVerifiedAt: user.emailVerifiedAt,

@@ -3,6 +3,13 @@ import { PLANS, USER_ACTIONS, USER_LIST_STATUSES } from '../admin-users.constant
 
 // Swagger shapes of the admin users responses.
 
+const PHOTO = {
+  type: String,
+  nullable: true,
+  example: null,
+  description: 'Public link to their profile photo; null when they have none.',
+} as const;
+
 class CountryDoc {
   @ApiProperty({ example: 'NG' }) code!: string;
   @ApiProperty({ example: 'Nigeria' }) name!: string;
@@ -20,6 +27,7 @@ export class AdminUserRowDoc {
   @ApiProperty({ example: 'usr_2f81c0aa' }) reference!: string;
   @ApiProperty({ example: 'Chiamaka Eze' }) name!: string;
   @ApiProperty({ example: 'CE' }) initials!: string;
+  @ApiProperty(PHOTO) photoUrl!: string | null;
   @ApiProperty({ example: 'c•••@g•••.com' }) maskedEmail!: string;
   @ApiProperty({ example: 'Nurse or midwife', nullable: true, type: String })
   profession!: string | null;
@@ -86,6 +94,7 @@ export class AdminDeactivationRequestDoc {
   @ApiProperty({ example: 'Sofia Rossi' }) name!: string;
   @ApiProperty({ example: 'Sofia' }) firstName!: string;
   @ApiProperty({ example: 'SR' }) initials!: string;
+  @ApiProperty(PHOTO) photoUrl!: string | null;
   @ApiProperty({ example: 's•••@g•••.com' }) maskedEmail!: string;
   @ApiProperty({ example: 'I passed my exam' }) reason!: string;
   @ApiProperty({ example: null, nullable: true, type: String }) details!: string | null;
@@ -297,6 +306,7 @@ export class AdminUserProfileDoc {
   @ApiProperty({ example: 'Chiamaka' }) firstName!: string;
   @ApiProperty({ example: 'Chiamaka Eze' }) name!: string;
   @ApiProperty({ example: 'CE' }) initials!: string;
+  @ApiProperty(PHOTO) photoUrl!: string | null;
   @ApiProperty(STATUS) status!: string;
   @ApiProperty({ format: 'date-time' }) joinedAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) lastActiveAt!: string | null;

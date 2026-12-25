@@ -32,6 +32,8 @@ export interface AdminGroupPerson {
   readonly id: string;
   readonly fullName: string;
   readonly initials: string;
+  /** Their profile photo; null when they have none. */
+  readonly photoUrl: string | null;
   /** "usr_2f81c0aa". */
   readonly reference: string;
 }
@@ -131,13 +133,18 @@ export interface PersonRow {
   readonly id: string;
   readonly firstName: string;
   readonly lastName: string;
+  readonly photoKey: string | null;
 }
 
-export function adminPerson(person: PersonRow): AdminGroupPerson {
+/** Turns a stored photo key into its public link (null when there is none). */
+export type PhotoUrlOf = (key: string | null) => string | null;
+
+export function adminPerson(person: PersonRow, photoUrl: PhotoUrlOf): AdminGroupPerson {
   return {
     id: person.id,
     fullName: `${person.firstName.trim()} ${person.lastName.trim()}`.trim(),
     initials: initialsOf(person.firstName, person.lastName),
+    photoUrl: photoUrl(person.photoKey),
     reference: userReference(person.id),
   };
 }
@@ -158,6 +165,7 @@ export function groupRow(
   row: GroupRowSource,
   catalogue: CatalogueSnapshot,
   openReportCount: number,
+  photoUrl: PhotoUrlOf,
 ): AdminGroupRow {
   const exam = row.examId ? catalogue.exam(row.examId) : null;
   const owner = row.members[0]?.user;
@@ -168,7 +176,7 @@ export function groupRow(
     exam: exam ? { id: exam.id, name: exam.name } : null,
     visibility: VISIBILITY_TO_API[row.visibility],
     status: STATUS_TO_API[row.status],
-    owner: owner ? adminPerson(owner) : null,
+    owner: owner ? adminPerson(owner, photoUrl) : null,
     memberCount: row._count.members,
     memberLimit: row.memberLimit,
     openReportCount,
@@ -180,10 +188,11 @@ const ROLE_ORDER: Record<GroupRole, number> = { owner: 0, moderator: 1, member: 
 
 export function adminMembers(
   rows: readonly { role: GroupMemberRole; joinedAt: Date; user: PersonRow }[],
+  photoUrl: PhotoUrlOf,
 ): AdminGroupMember[] {
   return rows
     .map((row) => ({
-      ...adminPerson(row.user),
+      ...adminPerson(row.user, photoUrl),
       role: ROLE_TO_API[row.role],
       joinedAt: row.joinedAt.toISOString(),
     }))
@@ -206,21 +215,24 @@ function adminRef(admin: NamedAdministrator): AdminRef {
   };
 }
 
-export function adminEvent(row: {
-  id: string;
-  kind: StudyGroupEventKind;
-  reason: string | null;
-  createdAt: Date;
-  actor: PersonRow | null;
-  subject: PersonRow | null;
-  administrator: NamedAdministrator | null;
-}): AdminGroupEvent {
+export function adminEvent(
+  row: {
+    id: string;
+    kind: StudyGroupEventKind;
+    reason: string | null;
+    createdAt: Date;
+    actor: PersonRow | null;
+    subject: PersonRow | null;
+    administrator: NamedAdministrator | null;
+  },
+  photoUrl: PhotoUrlOf,
+): AdminGroupEvent {
   return {
     id: row.id,
     kind: EVENT_TO_API[row.kind],
-    actor: row.actor ? adminPerson(row.actor) : null,
+    actor: row.actor ? adminPerson(row.actor, photoUrl) : null,
     administrator: row.administrator ? adminRef(row.administrator) : null,
-    subject: row.subject ? adminPerson(row.subject) : null,
+    subject: row.subject ? adminPerson(row.subject, photoUrl) : null,
     reason: row.reason,
     at: row.createdAt.toISOString(),
   };
@@ -252,24 +264,27 @@ export function adminReport(row: {
   };
 }
 
-export function adminGroupReport(row: {
-  id: string;
-  reason: UserReportReason;
-  details: string | null;
-  status: DbGroupReportStatus;
-  createdAt: Date;
-  reporter: PersonRow;
-  resolvedAt: Date | null;
-  resolvedBy: NamedAdministrator | null;
-  resolutionNote: string | null;
-}): AdminGroupReportItem {
+export function adminGroupReport(
+  row: {
+    id: string;
+    reason: UserReportReason;
+    details: string | null;
+    status: DbGroupReportStatus;
+    createdAt: Date;
+    reporter: PersonRow;
+    resolvedAt: Date | null;
+    resolvedBy: NamedAdministrator | null;
+    resolutionNote: string | null;
+  },
+  photoUrl: PhotoUrlOf,
+): AdminGroupReportItem {
   return {
     id: row.id,
     reason: REASON_FROM_DB[row.reason],
     details: row.details,
     status: row.status === 'RESOLVED' ? 'resolved' : 'open',
     createdAt: row.createdAt.toISOString(),
-    reporter: adminPerson(row.reporter),
+    reporter: adminPerson(row.reporter, photoUrl),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
     resolvedBy: row.resolvedBy ? adminRef(row.resolvedBy) : null,
     resolutionNote: row.resolutionNote,
