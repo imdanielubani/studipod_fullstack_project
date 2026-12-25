@@ -113,6 +113,26 @@ function emailLine(action: string, metadata: Metadata): string | null {
   return image ? `${image}${forWhom}` : null;
 }
 
+/** "Published the Terms of service (version 3)". Codes sent and wrong codes are left out. */
+function legalLine(action: string, metadata: Metadata): string | null {
+  const title = text(metadata, 'title');
+  const name = title ? `the ${title}` : 'a legal document';
+  const version = metadata?.['version'];
+  const numbered = typeof version === 'number' ? ` (version ${version})` : '';
+  switch (action) {
+    case 'admin.legal.draft_saved':
+      return `Edited the draft of ${name}`;
+    case 'admin.legal.published':
+      return `Published ${name}${numbered}`;
+    case 'admin.legal.restored':
+      return typeof version === 'number'
+        ? `Restored version ${version} of ${name} into the draft`
+        : `Restored an earlier version of ${name} into the draft`;
+    default:
+      return null;
+  }
+}
+
 /** "Blocked usr_2f81c0aa": candidates are named by reference, never by contact details. */
 function userLine(action: string, metadata: Metadata): string | null {
   const doing = USER_LINES[action];
@@ -194,6 +214,7 @@ export function describeActivity(
   if (action.startsWith('catalogue.')) return catalogueLine(action, metadata);
   if (action.startsWith('admin.users.')) return userLine(action, metadata);
   if (action.startsWith('admin.emails.')) return emailLine(action, metadata);
+  if (action.startsWith('admin.legal.')) return legalLine(action, metadata);
   if (action === 'admin.matching.settings_updated') return 'Changed the matching rules';
   const booking = BOOKING_LINES[action];
   if (booking) return booking;
@@ -214,6 +235,9 @@ export const ACTIVITY_ACTIONS = [
   'admin.emails.template_reset',
   'admin.emails.branding_updated',
   ...Object.keys(EMAIL_IMAGE_LINES),
+  'admin.legal.draft_saved',
+  'admin.legal.published',
+  'admin.legal.restored',
   'admin.matching.settings_updated',
   ...Object.keys(BOOKING_LINES),
   ...Object.keys(MODERATION_LINES),

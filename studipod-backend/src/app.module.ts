@@ -27,6 +27,7 @@ import { AdminTeamModule } from './modules/admin/team/admin-team.module';
 import { AdminSupportModule } from './modules/admin/support/admin-support.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
+import { LegalModule } from './modules/legal/legal.module';
 import { UsersModule } from './modules/users/users.module';
 import { CalendarQueueModule } from './queues/producers/calendar.producer';
 import { FeedMediaQueueModule } from './queues/producers/feed-media.producer';
@@ -78,6 +79,7 @@ const MS_PER_SECOND = 1000;
     AuthenticationModule,
     GatewayModule,
     HealthModule,
+    LegalModule,
     UsersModule,
   ],
   providers: [

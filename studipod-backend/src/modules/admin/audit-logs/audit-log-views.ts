@@ -21,6 +21,7 @@ export const AUDIT_AREAS = [
   { key: 'feed', label: 'Feed', prefixes: ['admin.feed.'] },
   { key: 'notifications', label: 'Notifications', prefixes: ['admin.notifications.'] },
   { key: 'emails', label: 'Emails', prefixes: ['admin.emails.'] },
+  { key: 'legal', label: 'Legal documents', prefixes: ['admin.legal.'] },
   { key: 'support', label: 'Support', prefixes: ['admin.support.', 'support.'] },
   { key: 'audit', label: 'Audit log', prefixes: ['admin.audit.'] },
   { key: 'other', label: 'Other', prefixes: [] },
@@ -86,6 +87,12 @@ export const AUDIT_TARGETS = [
     href: (id: string) => `/bookings/${id}`,
   },
   {
+    key: 'legal_document',
+    label: 'Legal document',
+    metadataKeys: ['documentKey'],
+    href: (id: string) => `/legal/${id}`,
+  },
+  {
     key: 'announcement',
     label: 'Announcement',
     metadataKeys: ['announcementId'],
@@ -127,6 +134,8 @@ function targetLabel(type: AuditTargetType, id: string, metadata: Metadata): str
       return text(metadata, 'ticketNumber') ?? text(metadata, 'reference') ?? 'Support ticket';
     case 'announcement':
       return text(metadata, 'title') ?? 'Announcement';
+    case 'legal_document':
+      return text(metadata, 'title') ?? 'Legal document';
     default:
       return 'Study session';
   }

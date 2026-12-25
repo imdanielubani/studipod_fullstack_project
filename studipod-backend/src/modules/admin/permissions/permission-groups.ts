@@ -34,7 +34,11 @@ const MODULES: readonly { key: string; label: string; areas: readonly string[] }
   { key: 'billing', label: 'Billing', areas: ['billing', 'plans'] },
   { key: 'video', label: 'Video', areas: ['video'] },
   { key: 'notifications', label: 'Notifications', areas: ['notifications'] },
-  { key: 'admin-security', label: 'Admin & Security', areas: ['admins', 'security', 'audit'] },
+  {
+    key: 'admin-security',
+    label: 'Admin & Security',
+    areas: ['admins', 'security', 'audit', 'legal'],
+  },
   { key: 'settings', label: 'Settings', areas: ['emails', 'settings'] },
 ];
 

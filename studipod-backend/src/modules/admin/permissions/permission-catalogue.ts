@@ -97,6 +97,12 @@ export const PERMISSION_CATALOGUE = [
   },
   { key: 'security.view', description: 'See security settings and sign-in activity' },
   { key: 'audit.view', description: 'See the audit log' },
+  { key: 'legal.view', description: 'See the legal documents, their drafts and version history' },
+  {
+    key: 'legal.manage',
+    description:
+      'Edit legal document drafts, restore old versions and publish them for every candidate, with an emailed code',
+  },
   { key: 'emails.view', description: 'See email templates and email branding' },
   {
     key: 'emails.manage',
@@ -133,6 +139,7 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'admins.manage',
   'security.view',
   'audit.view',
+  'legal.manage',
   'emails.manage',
   'matching.manage',
   'bookings.manage',

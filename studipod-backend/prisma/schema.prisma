@@ -114,6 +114,9 @@ model Administrator {
   feedPausesEnded          FeedPostingPause[]         @relation("FeedPauseEnder")
   feedActivity             FeedActivity[]             @relation("FeedActivityAdmin")
   feedChallenges           FeedChallenge[]            @relation("FeedChallengeOwner")
+  legalDraftEdits          LegalDocument[]            @relation("LegalDraftEditor")
+  legalVersionsPublished   LegalDocumentVersion[]     @relation("LegalVersionPublisher")
+  legalChallenges          LegalChallenge[]           @relation("LegalChallengeOwner")
   groupEvents              StudyGroupEvent[]
   groupRemovals            GroupRemoval[]
   groupReportsResolved     GroupReport[]
@@ -3382,4 +3385,83 @@ model FeedStoryView {
   @@index([viewerId])
   @@index([storyId, createdAt])
   @@map("feed_story_views")
+}
+
+// -----------------------------------------------------------------------------
+// Legal documents: Terms of service, Privacy policy and the other policies
+// candidates read in Settings › Terms & privacy. Edited in the admin dashboard
+// (Admin & Security › Legal documents).
+// -----------------------------------------------------------------------------
+
+/// One legal document and its working draft. Candidates read the newest
+/// LegalDocumentVersion; the draft is only seen in the admin dashboard.
+model LegalDocument {
+  /// terms | privacy | cookies | community | acceptable-use
+  key               String   @id @db.VarChar(40)
+  draftTitle        String   @map("draft_title") @db.VarChar(120)
+  /// Markdown: headings, paragraphs, lists, links, bold and italic.
+  draftBody         String   @map("draft_body") @db.Text
+  /// Goes up on every draft change, so a publish confirms the draft that was reviewed.
+  draftRevision     Int      @default(1) @map("draft_revision")
+  draftUpdatedAt    DateTime @default(now()) @map("draft_updated_at") @db.Timestamptz(3)
+  draftUpdatedById  String?  @map("draft_updated_by_id") @db.Uuid
+  /// The version last restored into the draft, until it is published.
+  draftRestoredFrom Int?     @map("draft_restored_from")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  draftUpdatedBy Administrator?         @relation("LegalDraftEditor", fields: [draftUpdatedById], references: [id], onDelete: SetNull)
+  versions       LegalDocumentVersion[]
+
+  @@index([draftUpdatedById])
+  @@map("legal_documents")
+}
+
+/// A published version of a legal document. Never changed once written (a database
+/// trigger refuses edits to its text); publishing again adds the next version.
+model LegalDocumentVersion {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  documentKey   String   @map("document_key") @db.VarChar(40)
+  version       Int
+  title         String   @db.VarChar(120)
+  body          String   @db.Text
+  /// What changed, in the administrator's words (optional).
+  note          String?  @db.VarChar(500)
+  /// The version the draft was restored from before this was published, if any.
+  restoredFrom  Int?     @map("restored_from")
+  /// An announcement told candidates about this version.
+  usersNotified Boolean  @default(false) @map("users_notified")
+  publishedAt   DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+  /// Null for the first versions StudiPod started with, and for removed administrators.
+  publishedById String?  @map("published_by_id") @db.Uuid
+
+  document    LegalDocument  @relation(fields: [documentKey], references: [key], onDelete: Cascade)
+  publishedBy Administrator? @relation("LegalVersionPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@unique([documentKey, version])
+  @@index([publishedById])
+  @@map("legal_document_versions")
+}
+
+/// A legal document publish waiting for the code emailed to the administrator.
+/// Only the newest challenge per administrator works.
+model LegalChallenge {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  administratorId   String    @map("administrator_id") @db.Uuid
+  /// What to publish once the code is right (document key, draft revision, note, notify).
+  payload           Json
+  codeDigest        String    @map("code_digest") @db.VarChar(128)
+  codeExpiresAt     DateTime  @map("code_expires_at") @db.Timestamptz(3)
+  resendAvailableAt DateTime  @map("resend_available_at") @db.Timestamptz(3)
+  resendCount       Int       @default(0) @map("resend_count") @db.SmallInt
+  attemptsRemaining Int       @map("attempts_remaining") @db.SmallInt
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  administrator Administrator @relation("LegalChallengeOwner", fields: [administratorId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId, consumedAt])
+  @@map("legal_challenges")
 }

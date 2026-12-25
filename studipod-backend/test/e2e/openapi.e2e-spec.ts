@@ -603,3 +603,42 @@ describe('OpenAPI document', () => {
     expect(reportType).toContain('collection');
   });
 });
+
+describe('legal documents', () => {
+  type Op = Operation & { tags?: string[]; security?: unknown[] };
+  const op = (path: string, method: 'get' | 'put' | 'post'): Op => {
+    const found = (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method];
+    if (!found) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
+    return found;
+  };
+
+  it('documents the public reads without a token, with 304 for an unchanged copy', () => {
+    for (const path of ['legal', 'legal/{key}']) {
+      const read = op(path, 'get');
+      expect(read.tags).toEqual(['Legal documents']);
+      expect(read.security).toBeUndefined();
+      expect(Object.keys(read.responses)).toEqual(expect.arrayContaining(['200', '304', '429']));
+    }
+    expect(Object.keys(op('legal/{key}', 'get').responses)).toContain('404');
+  });
+
+  it('documents the admin routes behind the admin token', () => {
+    const routes: ReadonlyArray<readonly [string, 'get' | 'put' | 'post', readonly string[]]> = [
+      ['admin/legal', 'get', ['200', '401', '403']],
+      ['admin/legal/{key}', 'get', ['200', '404']],
+      ['admin/legal/{key}/draft', 'put', ['200', '400', '409', '413']],
+      ['admin/legal/{key}/publish', 'post', ['200', '409']],
+      ['admin/legal/challenges/{challengeId}/confirm', 'post', ['200', '400', '410', '423']],
+      ['admin/legal/challenges/{challengeId}/resend', 'post', ['200', '429']],
+      ['admin/legal/{key}/versions', 'get', ['200']],
+      ['admin/legal/{key}/versions/{version}', 'get', ['200', '404']],
+      ['admin/legal/{key}/versions/{version}/restore', 'post', ['200', '409']],
+    ];
+    for (const [path, method, statuses] of routes) {
+      const documented = op(path, method);
+      expect(documented.tags).toEqual(['Admin legal documents']);
+      expect(Object.keys(documented.responses)).toEqual(expect.arrayContaining([...statuses]));
+      expect(documented.security).toEqual([{ accessToken: [] }]);
+    }
+  });
+});
