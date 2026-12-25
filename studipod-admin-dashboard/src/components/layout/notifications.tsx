@@ -5,6 +5,7 @@ import {
   Bell,
   CircleCheck,
   CreditCard,
+  FileText,
   Flag,
   Inbox,
   ShieldAlert,
@@ -21,7 +22,8 @@ import { useDismiss } from '@/hooks/use-dismiss';
 import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 
-export type NotificationKind = 'report' | 'payment' | 'access' | 'video' | 'users' | 'resolved';
+export type NotificationKind =
+  'report' | 'payment' | 'access' | 'video' | 'users' | 'resolved' | 'resource';
 export type NotificationSeverity = 'danger' | 'warning' | 'info' | 'success';
 
 export type AdminNotification = {
@@ -45,6 +47,7 @@ const KIND_ICONS: Record<NotificationKind, LucideIcon> = {
   video: Video,
   users: Users,
   resolved: CircleCheck,
+  resource: FileText,
 };
 
 const SEVERITY_STYLES: Record<NotificationSeverity, string> = {
@@ -92,6 +95,8 @@ export function groupNotificationsByDay(
 
 type NotificationCenterProps = {
   notifications: ReadonlyArray<AdminNotification>;
+  /** Server total of unread notices, which can be more than the loaded list holds. */
+  unreadCount?: number;
   onMarkAllRead: () => void;
   onOpen: (id: string) => void;
   /** Where "View all notifications" leads. */
@@ -106,6 +111,7 @@ type NotificationCenterProps = {
  */
 export function NotificationCenter({
   notifications,
+  unreadCount,
   onMarkAllRead,
   onOpen,
   viewAllHref,
@@ -115,7 +121,7 @@ export function NotificationCenter({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const unread = notifications.filter((item) => !item.isRead).length;
+  const unread = unreadCount ?? notifications.filter((item) => !item.isRead).length;
 
   const close = useCallback(() => {
     setIsOpen(false);
@@ -158,6 +164,7 @@ export function NotificationCenter({
         >
           <NotificationPanel
             notifications={notifications}
+            unreadCount={unreadCount}
             onMarkAllRead={onMarkAllRead}
             onOpen={(id) => {
               onOpen(id);
@@ -174,6 +181,7 @@ export function NotificationCenter({
 
 type NotificationPanelProps = {
   notifications: ReadonlyArray<AdminNotification>;
+  unreadCount?: number;
   onMarkAllRead: () => void;
   onOpen: (id: string) => void;
   viewAllHref: string;
@@ -182,13 +190,14 @@ type NotificationPanelProps = {
 
 export function NotificationPanel({
   notifications,
+  unreadCount,
   onMarkAllRead,
   onOpen,
   viewAllHref,
   onNavigate,
 }: NotificationPanelProps) {
   const [tab, setTab] = useState<Tab>('all');
-  const unread = notifications.filter((item) => !item.isRead).length;
+  const unread = unreadCount ?? notifications.filter((item) => !item.isRead).length;
   const needsAction = notifications.filter((item) => (item.actions?.length ?? 0) > 0);
   const updates = notifications.filter((item) => (item.actions?.length ?? 0) === 0);
   const visible = tab === 'all' ? notifications : tab === 'action' ? needsAction : updates;

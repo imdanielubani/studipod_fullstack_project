@@ -13,7 +13,7 @@ import { MEDIA, useMediaQuery } from '@/hooks/use-media-query';
 
 import { AccountMenu, type AccountSummary } from './account-menu';
 import { KeyboardShortcutsDialog, useGlobalShortcuts } from './keyboard-shortcuts';
-import { NotificationCenter } from './notifications';
+import { NotificationCenter, type AdminNotification } from './notifications';
 import { buildSearchDestinations, SearchDialog, SearchTrigger } from './search-command';
 import { ShellProvider, type BackLink } from './shell-context';
 import { isSidebarCollapsed, useShellStore } from './shell-store';
@@ -36,7 +36,17 @@ type AppShellProps = {
   isSessionEnded?: boolean;
   /** Items needing action per navigation group or page key (coral counts in the sidebar). */
   navCounts?: NavCounts;
+  /** The administrator's bell, loaded and kept live by the console. Empty when left out. */
+  notifications?: ShellNotifications;
   children: ReactNode;
+};
+
+export type ShellNotifications = {
+  items: ReadonlyArray<AdminNotification>;
+  /** Server total of unread notices; falls back to counting the loaded items. */
+  unreadCount?: number;
+  markRead: (id: string) => void;
+  markAllRead: () => void;
 };
 
 /**
@@ -50,6 +60,7 @@ export function AppShell({
   onSignOut,
   isSessionEnded = false,
   navCounts,
+  notifications: liveNotifications,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -57,7 +68,8 @@ export function AppShell({
   const isWideScreen = useMediaQuery(MEDIA.wide);
   const isTabletUp = useMediaQuery(MEDIA.tablet);
   const { sidebarMode, openGroupKey, isMobileNavOpen, ...shell } = useShellStore();
-  const notifications = useAdminNotifications();
+  const emptyNotifications = useAdminNotifications();
+  const notifications: ShellNotifications = liveNotifications ?? emptyNotifications;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [backLink, setBackLink] = useState<BackLink | null>(null);
@@ -118,6 +130,7 @@ export function AppShell({
   const notificationCenter = (
     <NotificationCenter
       notifications={notifications.items}
+      unreadCount={notifications.unreadCount}
       onMarkAllRead={notifications.markAllRead}
       onOpen={notifications.markRead}
       viewAllHref="/notifications"

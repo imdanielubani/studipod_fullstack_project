@@ -5,12 +5,8 @@ import { useCallback, useState } from 'react';
 import type { AdminNotification } from './notifications';
 
 /**
- * Notifications for the header bell.
- *
- * The backend has no administrator notifications endpoint yet, so the list
- * starts empty and the panel shows its "all caught up" state. When the endpoint
- * exists, load the list here (TanStack Query, live updates over the WebSocket
- * gateway) and send read state to the backend; the panel needs no changes.
+ * A local bell for an AppShell rendered on its own (tests, stories). The signed-in console
+ * passes the live bell from `useLiveAdminNotifications` (features/admin-bell) instead.
  */
 export function useAdminNotifications() {
   const [items, setItems] = useState<ReadonlyArray<AdminNotification>>([]);

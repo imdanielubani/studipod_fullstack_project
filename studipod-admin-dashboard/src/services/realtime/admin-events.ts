@@ -9,6 +9,13 @@ export const ADMIN_EVENT_SCHEMAS = {
   'moderation:summary': z.object({ open: z.number().int().nonnegative() }),
   'notifications:failed': z.object({ deliveryId: z.string() }),
   'groups:summary': z.object({ openReports: z.number().int().nonnegative() }),
+  /** A notice arrived in this administrator's bell. */
+  'admin-notifications:new': z.object({
+    id: z.string(),
+    unreadCount: z.number().int().nonnegative(),
+  }),
+  /** Notices were read in another tab. */
+  'admin-notifications:read': z.object({ unreadCount: z.number().int().nonnegative() }),
 } as const;
 
 export type AdminEventName = keyof typeof ADMIN_EVENT_SCHEMAS;

@@ -41,8 +41,11 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(13);
+    expect(addresses).toHaveLength(11);
     expect(addresses).not.toContain('/dashboard');
+    // The Resource library and Reported resources have their own screens.
+    expect(addresses).not.toContain('/resources');
+    expect(addresses).not.toContain('/resources/review');
     // The catalogue screens, Import & export included, have their own pages.
     expect(addresses).not.toContain('/examinations');
     expect(addresses).not.toContain('/examinations/professions');

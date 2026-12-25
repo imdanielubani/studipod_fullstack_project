@@ -20,6 +20,7 @@ export const AUDIT_AREAS = [
   'groups',
   'moderation',
   'feed',
+  'resources',
   'notifications',
   'emails',
   'legal',
@@ -43,6 +44,8 @@ export const AUDIT_TARGET_TYPES = [
   'ticket',
   'announcement',
   'legal_document',
+  'help_article',
+  'resource',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

@@ -6,10 +6,12 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { AppShell, type ShellAdministrator } from '@/components/layout/app-shell';
 import type { NavCounts } from '@/components/navigation/nav-list';
 import { hasPermission } from '@/config/navigation';
+import { useLiveAdminNotifications } from '@/features/admin-bell/api/use-live-admin-notifications';
 import { useRequestCounts } from '@/features/examination-management/api/queries';
 import { useFeedWaitingCount } from '@/features/feed-moderation/api/queries';
 import { useLiveGroupReports } from '@/features/group-management/api/use-live-group-reports';
 import { useLiveOpenReports } from '@/features/moderation-management/api/use-live-open-reports';
+import { useLiveResourceReports } from '@/features/resource-management/api/use-live-resource-reports';
 import { useSupportSummary } from '@/features/support-management/api/queries';
 import { useAdminRealtimeConnection } from '@/services/realtime/use-admin-realtime';
 
@@ -58,6 +60,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     ? hasPermission(administrator.permissions, 'groups.view')
     : false;
   const groupReports = useLiveGroupReports(canSeeGroups && !hasEnded);
+  // Resources with open reports, for Content › Reported resources.
+  const canSeeResources = administrator
+    ? hasPermission(administrator.permissions, 'resources.view')
+    : false;
+  const resourceReports = useLiveResourceReports(canSeeResources && !hasEnded);
+  // The administrator's own bell: no permission needed to read it.
+  const notifications = useLiveAdminNotifications(Boolean(administrator) && !hasEnded);
   const navCounts = useMemo<NavCounts>(
     () => ({
       'catalogue-requests': waiting,
@@ -66,8 +75,10 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       moderation: openReports,
       feed: feedWaiting,
       groups: groupReports,
+      content: resourceReports,
+      'reported-resources': resourceReports,
     }),
-    [waiting, pendingTickets, openReports, feedWaiting, groupReports],
+    [waiting, pendingTickets, openReports, feedWaiting, groupReports, resourceReports],
   );
 
   const handleSignOut = useCallback(() => {
@@ -84,6 +95,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       onSignOut={handleSignOut}
       isSessionEnded={hasEnded}
       navCounts={navCounts}
+      notifications={notifications}
     >
       {children}
     </AppShell>

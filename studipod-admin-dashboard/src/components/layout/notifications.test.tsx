@@ -137,4 +137,18 @@ describe('NotificationCenter', () => {
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
     expect(bell).toHaveFocus();
   });
+
+  it('shows the server unread total when more notices are unread than are loaded', () => {
+    render(
+      <NotificationCenter
+        notifications={SAMPLE}
+        unreadCount={27}
+        onMarkAllRead={vi.fn()}
+        onOpen={vi.fn()}
+        viewAllHref="/notifications"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'View notifications, 27 unread' }));
+    expect(screen.getByText('27 new')).toBeInTheDocument();
+  });
 });

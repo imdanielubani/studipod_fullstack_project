@@ -98,7 +98,8 @@ const GROUPS: ReadonlyArray<{
     entries: [
       ['tickets.view', 'See support tickets'],
       ['tickets.assign', 'Assign support tickets'],
-      ['helpcentre.manage', 'Edit help centre articles'],
+      ['help.view', 'See help centre topics, articles and their drafts'],
+      ['help.manage', 'Add, edit, publish and delete help centre articles'],
     ],
   },
   {

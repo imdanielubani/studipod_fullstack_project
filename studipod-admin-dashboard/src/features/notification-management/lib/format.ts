@@ -38,6 +38,7 @@ const GROUP_LABELS: Record<NotificationGroup, string> = {
   account: 'Account',
   updates: 'Updates',
   feed: 'Feed activity',
+  resources: 'Resources',
 };
 
 /** A group's label; groups the backend adds later show as written, capitalised. */

@@ -54,6 +54,7 @@ export const AREA_LABELS: Record<string, string> = {
   groups: 'Study groups',
   moderation: 'Moderation',
   feed: 'Feed',
+  resources: 'Resource library',
   notifications: 'Notifications',
   emails: 'Emails',
   legal: 'Legal documents',
@@ -72,6 +73,8 @@ export const TARGET_LABELS: Record<string, string> = {
   ticket: 'Support ticket',
   announcement: 'Announcement',
   legal_document: 'Legal document',
+  help_article: 'Help article',
+  resource: 'Resource',
 };
 
 type Template = {

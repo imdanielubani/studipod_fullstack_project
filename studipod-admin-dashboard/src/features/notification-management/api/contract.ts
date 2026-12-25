@@ -33,6 +33,8 @@ export const GROUPS = [
   'updates',
   /** Feed activity: likes, comments and replies on a candidate's posts, reels and comments. */
   'feed',
+  /** Resource library: new resources for a candidate's exam. */
+  'resources',
 ] as const;
 export type NotificationGroup = (typeof GROUPS)[number];
 
