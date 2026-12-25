@@ -155,6 +155,13 @@ export class AdminMatchingSettingsService {
     const next = checked(body);
     const before = (await this.settings.saved()).settings;
     await this.settings.save(next, admin.id);
+    if (before.weeklyRequestLimit !== next.weeklyRequestLimit) {
+      // The weekly request limit is also the Free plan's (Billing › Plans & pricing).
+      await this.prisma.billingPlan.updateMany({
+        where: { isDefault: true },
+        data: { partnerRequestsPerWeek: next.weeklyRequestLimit, updatedById: admin.id },
+      });
+    }
     await this.audit.record({
       action: ADMIN_MATCHING_AUDIT.settingsUpdated,
       outcome: AuditOutcome.SUCCESS,

@@ -27,6 +27,8 @@ const MAX_MESSAGE_BYTES = 16_384;
 const MODERATION_PERMISSIONS = ['moderation.manage', 'moderation.messages'];
 const NOTIFICATION_PERMISSION = 'notifications.view';
 const GROUPS_PERMISSION = 'groups.view';
+const SUPPORT_PERMISSION = 'tickets.view';
+const FEED_PERMISSION = 'feed.view';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** How long a socket remembers who hears its typing in a conversation. */
 const TYPING_RECIPIENT_TTL_MS = 60_000;
@@ -173,6 +175,8 @@ export class RealtimeGatewayServer implements OnApplicationShutdown {
         rooms.push(ROOMS.adminNotifications);
       }
       if (identity.permissions.includes(GROUPS_PERMISSION)) rooms.push(ROOMS.adminGroups);
+      if (identity.permissions.includes(SUPPORT_PERMISSION)) rooms.push(ROOMS.adminSupport);
+      if (identity.permissions.includes(FEED_PERMISSION)) rooms.push(ROOMS.adminFeed);
       void socket.join(rooms);
       watchExpiry(socket, identity.expiresAt);
     });

@@ -16,10 +16,7 @@ export const NOTIFICATION_GROUPS = [
   'feed',
   /** New StudiPod team resources in the Resource library for your exams. Email off by default. */
   'resources',
-  /**
-   * Plan and payments: video minutes running low, renewals, plan changes, receipts and failed
-   * payments. Nothing is sent in it until billing exists; a choice saved now applies then.
-   */
+  /** Plan and payments: receipts, failed payments and a paid plan that ended. */
   'billing',
 ] as const;
 export type NotificationGroup = (typeof NOTIFICATION_GROUPS)[number];

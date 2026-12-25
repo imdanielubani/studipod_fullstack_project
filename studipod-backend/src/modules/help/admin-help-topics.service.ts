@@ -6,6 +6,7 @@ import { AuditLogService, AuditOutcome } from '../admin/audit-logs/audit-log.ser
 import type { AuthenticatedAdministrator } from '../authentication/admin/admin-session.service';
 import { isUuid } from '../authentication/admin/account/uuid';
 import { HELP_AUDIT as AUDIT, HELP_ICONS, HELP_RULES as RULES } from './help.constants';
+import { HelpFeedbackService, NO_FEEDBACK } from './help-feedback.service';
 import { keyTaken, orderMismatch, tooMany, topicNotEmpty, topicNotFound } from './help.errors';
 import {
   articleSummary,
@@ -73,6 +74,7 @@ export class AdminHelpTopicsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
+    private readonly feedback: HelpFeedbackService,
   ) {}
 
   /** Every topic in order with its articles in order (the page pages them itself). */
@@ -81,10 +83,16 @@ export class AdminHelpTopicsService {
       orderBy: ORDER,
       include: { articles: { orderBy: ORDER, include: ARTICLE_INCLUDE } },
     });
+    const feedback = await this.feedback.statsFor(
+      topics.flatMap((topic) => topic.articles.map((article) => article.id)),
+    );
     return {
       topics: topics.map((topic) => ({
         ...topicView(topic, topic.articles),
-        articles: topic.articles.map((article) => articleSummary(article)),
+        articles: topic.articles.map((article) => ({
+          ...articleSummary(article),
+          feedback: feedback.get(article.id) ?? NO_FEEDBACK,
+        })),
       })),
       icons: HELP_ICONS,
     };

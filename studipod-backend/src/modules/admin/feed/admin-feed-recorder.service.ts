@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../bell/admin-alerts.service';
 import type { RequestContext } from '../../../common/utils/request-context';
 import type { FeedActivityArea, Prisma } from '../../../database/prisma/generated/client';
 import type { AuthenticatedAdministrator } from '../../authentication/admin/admin-session.service';
@@ -58,6 +59,7 @@ export class AdminFeedRecorder {
   constructor(
     private readonly audit: AuditLogService,
     private readonly events: EventNotifications,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   /** One Activity entry, in the same transaction as the change. Returns its id. */
@@ -125,6 +127,8 @@ export class AdminFeedRecorder {
       if (notice.userIds.length === 0) continue;
       await this.events.feedNotice(notice.key, notice.userIds, notice.ref);
     }
+    // A decision may close reports or take an item down: the Feed badge.
+    await this.alerts.feedChanged();
   }
 
   /**

@@ -6,6 +6,7 @@ import type { MatchingSettings } from '../../modules/matching/matching.constants
 import { allowanceWindow } from '../../modules/matching/matching-settings';
 import { MatchingSettingsService } from '../../modules/matching/matching-settings.service';
 import type { CandidateAnswers } from '../../modules/matching/matching-pool.service';
+import { BillingEntitlements } from '../../modules/subscriptions/billing-entitlements.service';
 import { ChatPresence } from '../../websocket/presence';
 import type { AllowanceView } from './partners.errors';
 import {
@@ -33,6 +34,7 @@ export class PartnersContextService {
     private readonly settings: MatchingSettingsService,
     private readonly storage: ObjectStorage,
     private readonly chat: ChatPresence,
+    private readonly entitlements: BillingEntitlements,
   ) {}
 
   /**
@@ -83,12 +85,16 @@ export class PartnersContextService {
     return { user, answers: (user.onboarding?.answers ?? {}) as CandidateAnswers };
   }
 
+  /** This week's requests against the limit of the candidate's plan (null: unlimited). */
   async allowance(userId: string, settings: MatchingSettings, now: Date): Promise<AllowanceView> {
     const { start, resetsAt } = allowanceWindow(settings.limitResetDay, now);
-    const used = await this.prisma.connectionRequest.count({
-      where: { senderId: userId, createdAt: { gte: start } },
-    });
-    return { limit: settings.weeklyRequestLimit, used, resetsAt: resetsAt.toISOString() };
+    const [used, limits] = await Promise.all([
+      this.prisma.connectionRequest.count({
+        where: { senderId: userId, createdAt: { gte: start } },
+      }),
+      this.entitlements.limits(userId, now),
+    ]);
+    return { limit: limits.partnerRequestsPerWeek, used, resetsAt: resetsAt.toISOString() };
   }
 
   /** Marks the candidate’s unanswered requests past their expiry as expired. */

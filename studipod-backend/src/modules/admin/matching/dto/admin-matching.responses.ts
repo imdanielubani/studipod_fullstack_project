@@ -232,7 +232,8 @@ class UserVisibilityDoc {
 }
 class UserAllowanceDoc {
   @ApiProperty({ example: 2 }) used!: number;
-  @ApiProperty({ example: 5 }) limit!: number;
+  @ApiProperty({ example: 5, nullable: true, description: 'From their plan; null: unlimited.' })
+  limit!: number | null;
   @ApiProperty({ format: 'date-time' }) resetsAt!: string;
 }
 class UserPartnerDoc {

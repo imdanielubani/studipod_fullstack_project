@@ -12,6 +12,7 @@ import { FEED_NOTIFICATIONS, feedHrefFor } from './feed-notification-catalogue';
 import { SUPPORT_NOTIFICATIONS, supportHrefFor } from './support-notification-catalogue';
 import { CALENDAR_NOTIFICATIONS, calendarHrefFor } from './calendar-notification-catalogue';
 import { RESOURCE_NOTIFICATIONS, resourceHrefFor } from './resource-notification-catalogue';
+import { BILLING_NOTIFICATIONS, billingHrefFor } from './billing-notification-catalogue';
 
 // Every notification StudiPod sends, with the default push and in-app words. Keys are used
 // everywhere: the Notification rows, the delivery log, the admin Templates list and the
@@ -79,6 +80,9 @@ export const NOTIFICATION_KEYS = [
   'support.reply',
   'calendar.sync-stopped',
   'resource.added',
+  'billing.payment-failed',
+  'billing.receipt',
+  'billing.subscription-ended',
 ] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
@@ -129,6 +133,9 @@ export const NOTIFICATION_FIELDS = [
     label: 'Resource title',
     example: 'PLAB 1 High Yield Revision Checklist',
   },
+  { key: 'planName', label: 'Plan name', example: 'Plus' },
+  { key: 'amount', label: 'Amount', example: '$9.99' },
+  { key: 'billingDate', label: 'Billing date', example: 'Fri 1 Jan 2027' },
 ] as const;
 export type NotificationFieldKey = (typeof NOTIFICATION_FIELDS)[number]['key'];
 export type NotificationData = Partial<Record<NotificationFieldKey, string>>;
@@ -452,6 +459,7 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
   ...SUPPORT_NOTIFICATIONS,
   ...CALENDAR_NOTIFICATIONS,
   ...RESOURCE_NOTIFICATIONS,
+  ...BILLING_NOTIFICATIONS,
 ];
 
 const BY_KEY = new Map<string, CatalogueEntry>(NOTIFICATION_CATALOGUE.map((e) => [e.key, e]));
@@ -576,6 +584,8 @@ export function hrefFor(key: string, data: Readonly<Record<string, unknown>>): s
   if (calendarHref) return calendarHref;
   const resourceHref = resourceHrefFor(key, data);
   if (resourceHref) return resourceHref;
+  const billingHref = billingHrefFor(key, data);
+  if (billingHref) return billingHref;
   if (key.startsWith('group.') && typeof data.groupId === 'string') {
     return `/groups/${data.groupId}`;
   }

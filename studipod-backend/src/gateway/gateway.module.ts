@@ -14,7 +14,12 @@ import { ModerationModule } from '../modules/moderation/moderation.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
 import { AdminBellModule } from '../modules/admin/bell/admin-bell.module';
 import { ResourcesModule } from '../modules/resources/resources.module';
+import { HelpModule } from '../modules/help/help.module';
+import { HelpFeedbackController } from './help/help-feedback.controller';
 import { ResourcesController } from './resources/resources.controller';
+import { PaymentsModule } from '../modules/payments/payments.module';
+import { BillingController, BillingPublicController } from './billing/billing.controller';
+import { BillingService } from './billing/billing.service';
 import { ResourcesService } from './resources/resources.service';
 import { UsersModule } from '../modules/users/users.module';
 import { AccountController } from './account/account.controller';
@@ -100,7 +105,10 @@ import { SessionRoomService } from './sessions/session-room.service';
 import { SessionsService } from './sessions/sessions.service';
 import { SupportScreenshotsService } from './support/support-screenshots.service';
 import { SupportTicketsService } from './support/support-tickets.service';
-import { SupportContactController } from './support/support-contact.controller';
+import {
+  PublicSupportContactController,
+  SupportContactController,
+} from './support/support-contact.controller';
 import { SupportController } from './support/support.controller';
 import { TwoStepSignInService } from './two-step/two-step-sign-in.service';
 import { TwoStepController } from './two-step/two-step.controller';
@@ -131,10 +139,15 @@ import { TwoStepService } from './two-step/two-step.service';
     NotificationsModule,
     CalendarModule,
     ResourcesModule,
+    PaymentsModule,
     AdminBellModule,
+    HelpModule,
   ],
   controllers: [
+    HelpFeedbackController,
     ResourcesController,
+    BillingPublicController,
+    BillingController,
     CandidateAuthController,
     CalendarController,
     OnboardingController,
@@ -143,6 +156,7 @@ import { TwoStepService } from './two-step/two-step.service';
     MyExamsController,
     SupportController,
     SupportContactController,
+    PublicSupportContactController,
     AccountDeactivationController,
     AccountController,
     AccountPreferencesController,
@@ -166,6 +180,7 @@ import { TwoStepService } from './two-step/two-step.service';
   ],
   providers: [
     ResourcesService,
+    BillingService,
     TwoStepService,
     TwoStepSignInService,
     CandidateSessionService,

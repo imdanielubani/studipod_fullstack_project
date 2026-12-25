@@ -202,7 +202,7 @@ export class AdminUsersController {
   @Patch(':id/plan')
   @change(
     'Change the plan',
-    'Free or Plus (billing doesn’t exist yet, so StudiPod sets it here). Plus lets the candidate create study groups. No emailed code; the reason is audited. Setting the plan they already have changes nothing.',
+    'Kept for older consoles; use Billing › complimentary plans instead. Plus gives a complimentary Plus with no end date; Free ends their complimentary plans (a paid subscription isn’t touched, so `plan` may still be plus). No emailed code; the reason is audited. Setting the plan they already have changes nothing.',
     E.validation,
     E.notFound,
   )

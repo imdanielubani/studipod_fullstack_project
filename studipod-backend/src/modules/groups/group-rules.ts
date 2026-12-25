@@ -106,16 +106,17 @@ export function canChangeRole(actor: GroupRole | null, target: GroupRole): boole
 
 /**
  * Why this candidate can't create a group now, or null when they can: a confirmed email
- * first, then the Plus plan, then the number of groups they already own.
+ * first, then a plan that allows groups (`groupsMax` from their plan, 0 on Free), then the
+ * number of groups they already own.
  */
 export function cantCreateReason(check: {
   readonly emailVerified: boolean;
-  readonly isPlus: boolean;
+  readonly groupsMax: number;
   readonly ownedGroups: number;
 }): CantCreateReason | null {
   if (!check.emailVerified) return 'emailNotVerified';
-  if (!check.isPlus) return 'planRequired';
-  if (check.ownedGroups >= GROUP_RULES.maxOwnedGroups) return 'groupLimit';
+  if (check.groupsMax <= 0) return 'planRequired';
+  if (check.ownedGroups >= check.groupsMax) return 'groupLimit';
   return null;
 }
 

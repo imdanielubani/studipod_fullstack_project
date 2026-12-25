@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { MessagePolicy } from '../../database/prisma/generated/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
@@ -153,6 +154,7 @@ export class MessagesService {
     private readonly presence: MessagePresenceService,
     private readonly realtime: RealtimePublisher,
     private readonly conversationViews: ConversationViewsService,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   async settings(userId: string): Promise<MessagingSettingsView> {
@@ -367,6 +369,7 @@ export class MessagesService {
     await this.events.readWithoutReceipt(userId, row.id);
     if (alsoBlock) await this.events.blockChanged(userId, requesterId);
     if (alert) await this.events.moderationChanged();
+    if (alert) await this.alerts.moderationReported(alert.caseId, 'block');
   }
 
   async one(userId: string, conversationId: string): Promise<ConversationView> {
@@ -711,8 +714,8 @@ export class MessagesService {
         throw invalidField('messageIds', 'not-theirs', 'You can only report their messages here.');
       }
     }
-    await this.prisma.$transaction(async (tx) => {
-      const caseId = await this.cases.fileCandidateReport(tx, {
+    const caseId = await this.prisma.$transaction(async (tx) => {
+      const filed = await this.cases.fileCandidateReport(tx, {
         reporterId: userId,
         reportedId: partnerId,
         reason: body.reason,
@@ -726,11 +729,13 @@ export class MessagesService {
           context: isDirect(row) ? 'conversation' : 'groupChat',
           conversationId: row.id,
           groupId: row.groupId,
-          reportCaseId: caseId,
+          reportCaseId: filed,
         });
       }
+      return filed;
     });
     await this.events.moderationChanged();
+    await this.alerts.moderationReported(caseId);
     if (body.alsoBlock) await this.events.blockChanged(userId, partnerId);
   }
 

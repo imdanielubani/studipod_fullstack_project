@@ -4,6 +4,7 @@ import { appConfig } from '../../config/app.config';
 import { PrismaService } from '../../database/prisma.service';
 import { formatClockAt } from '../email/content/format';
 import { GROUPED_NOTICE_KEYS } from './event-notification-catalogue';
+import { billingFields } from './billing-notification-catalogue';
 import { feedFields, loadFeedLookups, type FeedLookups } from './feed-notice-fields';
 import { hrefFor, messagePreview, type NotificationData } from './notification-catalogue';
 import { NOTIFICATION_RULES } from './notifications.constants';
@@ -257,6 +258,7 @@ export class NotificationContentService {
     Object.assign(data, scheduledFields(item.key, item.data, lookups.scheduled));
     Object.assign(data, feedFields(item.key, item.data, lookups.feed, timeZone));
     Object.assign(data, resourceFields(item, lookups.resources));
+    Object.assign(data, billingFields(item.key, item.data));
     return { data, actor };
   }
 

@@ -161,7 +161,7 @@ describe('Email templates', () => {
     const list = data<{ key: string; audience: string; customised: boolean }[]>(
       await call('GET', '/admin/email-templates', token),
     );
-    expect(list).toHaveLength(70);
+    expect(list).toHaveLength(73);
     expect(list[0]).toMatchObject({
       key: 'candidate.verify-email',
       audience: 'candidate',
@@ -351,6 +351,16 @@ describe('Email branding', () => {
       phoneLabel: 'Contact Center',
       phone: '0201 330 3366',
     });
+    // Visitors who aren't signed in get the support email only.
+    const visitor = await call(
+      'GET',
+      '/support/contact/public',
+      undefined,
+      undefined,
+      WEBAPP_ORIGIN,
+    );
+    expect(visitor.statusCode).toBe(200);
+    expect(data(visitor)).toEqual({ supportEmail: 'help@studipod.com' });
 
     const preview = data<{ html: string }>(
       await call('POST', '/admin/email-templates/candidate.account-reopened/preview', token, {}),
@@ -506,6 +516,7 @@ describe('Email settings in the OpenAPI document', () => {
       '/api/v1/admin/email-branding/{audience}/logo': ['put', 'delete'],
       '/api/v1/admin/email-branding/{audience}/banner': ['put', 'delete'],
       '/api/v1/support/contact': ['get'],
+      '/api/v1/support/contact/public': ['get'],
     };
     for (const [path, methods] of Object.entries(expected)) {
       const item = document.paths[path] as

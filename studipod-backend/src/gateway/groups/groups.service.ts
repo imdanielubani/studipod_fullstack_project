@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { BillingEntitlements } from '../../modules/subscriptions/billing-entitlements.service';
 import { PrismaService } from '../../database/prisma.service';
 import {
   GroupInvitationStatus,
@@ -92,6 +93,7 @@ export class GroupsService {
     private readonly storage: ObjectStorage,
     private readonly events: NotificationEvents,
     private readonly notices: EventNotifications,
+    private readonly entitlements: BillingEntitlements,
   ) {}
 
   /** The groups they are in, newest activity first, and whether they can create one. */
@@ -102,7 +104,7 @@ export class GroupsService {
         select: { role: true, group: { select: GROUP_SELECT } },
         orderBy: { joinedAt: 'desc' },
       }),
-      standingOf(this.prisma, userId),
+      standingOf(this.prisma, userId, this.entitlements),
       this.prisma.groupInvitation.count({
         where: {
           inviteeId: userId,
@@ -118,7 +120,7 @@ export class GroupsService {
       canCreate: reason === null,
       cantCreateReason: reason,
       ownedCount: standing.ownedGroups,
-      ownedLimit: GROUP_RULES.maxOwnedGroups,
+      ownedLimit: standing.groupsMax,
       invitationsCount,
     };
   }
@@ -214,13 +216,16 @@ export class GroupsService {
     };
   }
 
-  /** Plus plan and a confirmed email; at most 10 owned groups. They become its owner. */
+  /**
+   * A plan that allows groups and a confirmed email; at most the plan's number of owned groups.
+   * They become its owner.
+   */
   async create(userId: string, body: CreateGroupDto): Promise<GroupDetailView> {
-    const standing = await standingOf(this.prisma, userId);
+    const standing = await standingOf(this.prisma, userId, this.entitlements);
     const reason = cantCreateReason(standing);
     if (reason === 'emailNotVerified') throw emailNotVerified();
     if (reason === 'planRequired') throw planRequired();
-    if (reason === 'groupLimit') throw limitReached();
+    if (reason === 'groupLimit') throw limitReached(standing.groupsMax);
     const catalogue = await this.catalogue.snapshot();
     const examId = body.examId ?? null;
     this.checkExam(catalogue, examId, body.visibility === 'open');
@@ -235,7 +240,7 @@ export class GroupsService {
           group: { status: { not: StudyGroupStatus.DELETED } },
         },
       });
-      if (owned >= GROUP_RULES.maxOwnedGroups) throw limitReached();
+      if (owned >= standing.groupsMax) throw limitReached(standing.groupsMax);
       if ((await membershipsIn(tx, userId)) >= GROUP_RULES.maxMemberships) {
         throw membershipLimit();
       }

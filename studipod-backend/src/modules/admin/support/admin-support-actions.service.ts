@@ -22,6 +22,7 @@ import {
   ticketReference,
 } from '../../support/support-tickets';
 import { AuditLogService } from '../audit-logs/audit-log.service';
+import { AdminAlerts } from '../bell/admin-alerts.service';
 import { fullName } from '../users/admin-users-present';
 import { ADMIN_SUPPORT_AUDIT as AUDIT } from './admin-support.constants';
 import { invalidAssignee, nothingToChange, ticketNotFound } from './admin-support.errors';
@@ -88,6 +89,7 @@ export class AdminSupportActions {
     private readonly tickets: AdminSupportTicketsService,
     private readonly audit: AuditLogService,
     private readonly notices: SupportNotices,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   /** The candidate is told. The ticket waits on them, or is resolved ("Reply and resolve"). */
@@ -181,6 +183,7 @@ export class AdminSupportActions {
       from: previous?.id ?? null,
       to: agent?.id ?? null,
     });
+    if (agent) await this.alerts.ticketAssigned(ticketId, agent.id, admin.id);
     return this.tickets.detail(ticketId);
   }
 
@@ -294,5 +297,7 @@ export class AdminSupportActions {
       context,
       metadata: { ticketId: ticket.id, reference: ticketReference(ticket.number), ...extra },
     });
+    // Every recorded change can move the Support badge (first reply, status, assignee).
+    await this.alerts.supportChanged();
   }
 }

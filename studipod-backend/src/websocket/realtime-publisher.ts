@@ -102,6 +102,16 @@ export class RealtimePublisher {
     this.send(NAMESPACES.admin, [ROOMS.adminGroups], 'groups:summary', { openReports });
   }
 
+  /** Tickets waiting for a first reply changed: the Support badge of admins with tickets.view. */
+  supportSummary(waitingFirstReply: number): void {
+    this.send(NAMESPACES.admin, [ROOMS.adminSupport], 'support:summary', { waitingFirstReply });
+  }
+
+  /** Reported feed items waiting changed: the Feed badge of admins with feed.view. */
+  feedSummary(waiting: number): void {
+    this.send(NAMESPACES.admin, [ROOMS.adminFeed], 'feed:summary', { waiting });
+  }
+
   /** A new notice in the administrator's header bell. */
   adminNotificationCreated(adminId: string, id: string, unreadCount: number): void {
     this.send(NAMESPACES.admin, [ROOMS.admin(adminId)], 'admin-notifications:new', {

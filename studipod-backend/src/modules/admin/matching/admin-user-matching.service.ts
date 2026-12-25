@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { BillingEntitlements } from '../../subscriptions/billing-entitlements.service';
 import { PrismaService } from '../../../database/prisma.service';
 import { isUuid } from '../../authentication/admin/account/uuid';
 import { CatalogueStore } from '../../catalogue/catalogue-store.service';
@@ -19,7 +20,12 @@ export interface UserMatchingView {
     readonly showExamDate: boolean;
   } | null;
   readonly exams: readonly { id: string; name: string }[];
-  readonly allowance: { readonly used: number; readonly limit: number; readonly resetsAt: string };
+  readonly allowance: {
+    readonly used: number;
+    /** From their plan; null: unlimited. */
+    readonly limit: number | null;
+    readonly resetsAt: string;
+  };
   readonly partners: readonly { id: string; name: string; since: string }[];
   readonly requests: readonly {
     id: string;
@@ -42,6 +48,7 @@ export class AdminUserMatchingService {
     private readonly prisma: PrismaService,
     private readonly settings: MatchingSettingsService,
     private readonly store: CatalogueStore,
+    private readonly entitlements: BillingEntitlements,
   ) {}
 
   async matching(userId: string, now = new Date()): Promise<UserMatchingView> {
@@ -91,7 +98,7 @@ export class AdminUserMatchingService {
       exams: examIdsOf(answers).map((id) => ({ id, name: catalogue.exam(id)?.name ?? id })),
       allowance: {
         used,
-        limit: settings.weeklyRequestLimit,
+        limit: (await this.entitlements.limits(userId, now)).partnerRequestsPerWeek,
         resetsAt: window.resetsAt.toISOString(),
       },
       partners: partnerships.map((row) => {

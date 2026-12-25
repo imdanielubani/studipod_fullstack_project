@@ -111,7 +111,7 @@ export class PartnerRequestsService {
     if (found.relation.relation !== 'none') throw alreadyRequested();
     await this.checkCooldown(userId, body.recipientId, settings.reaskCooldownDays, now);
     const allowance = await this.context.allowance(userId, settings, now);
-    if (allowance.used >= allowance.limit) {
+    if (allowance.limit !== null && allowance.used >= allowance.limit) {
       await this.prisma.matchingEvent.create({ data: { userId, kind: 'LIMIT_REACHED' } });
       throw limitReached(allowance);
     }

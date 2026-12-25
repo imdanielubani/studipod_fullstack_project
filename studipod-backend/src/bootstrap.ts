@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import fastifyCookie from '@fastify/cookie';
 import fastifyHelmet from '@fastify/helmet';
 import fastifyMultipart from '@fastify/multipart';
@@ -9,6 +10,7 @@ import { resolveRequestId } from './common/utils/request-context';
 import { appConfig } from './config/app.config';
 import { jwtConfig } from './config/jwt.config';
 import { IMPORT_LIMITS } from './modules/admin/catalogue/imports/catalogue-import-rules';
+import { STRIPE_WEBHOOK_PATH } from './modules/subscriptions/billing.constants';
 
 /** Every route's JSON body limit, except the few in LARGE_BODY_ROUTES. */
 export const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -32,6 +34,40 @@ export function routeBodyLimit(
   return LARGE_BODY_ROUTES.find(
     (route) => methods.includes(route.method) && path === `/${apiPrefix}/${route.path}`,
   )?.bodyLimit;
+}
+/** Routes whose exact request bytes are kept as `request.rawBody` (signed webhooks). */
+export const RAW_BODY_ROUTES: readonly { method: string; path: string }[] = [
+  { method: 'POST', path: `v1/${STRIPE_WEBHOOK_PATH}` },
+];
+
+export function keepsRawBody(
+  method: string | readonly string[],
+  url: string,
+  apiPrefix: string,
+): boolean {
+  const methods = typeof method === 'string' ? [method] : method;
+  const path = url.replace(/\/+$/, '');
+  return RAW_BODY_ROUTES.some(
+    (route) => methods.includes(route.method) && path === `/${apiPrefix}/${route.path}`,
+  );
+}
+
+/**
+ * Reads the body before Fastify parses it, keeps the bytes on the request (Stripe checks its
+ * signature against them) and hands Fastify the same bytes to parse as usual.
+ */
+async function captureRawBody(
+  request: { rawBody?: Buffer },
+  _reply: unknown,
+  payload: NodeJS.ReadableStream,
+): Promise<NodeJS.ReadableStream> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of payload) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+  }
+  const body = Buffer.concat(chunks);
+  request.rawBody = body;
+  return Readable.from([body]);
 }
 const CORS_MAX_AGE_SECONDS = 600;
 /** The largest file any route takes (a Feed video); routes set tighter limits. */
@@ -65,6 +101,13 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
   fastify.addHook('onRoute', (route) => {
     const bodyLimit = routeBodyLimit(route.method, route.url, settings.apiPrefix);
     if (bodyLimit !== undefined) route.bodyLimit = bodyLimit;
+    if (keepsRawBody(route.method, route.url, settings.apiPrefix)) {
+      const existing = route.preParsing;
+      route.preParsing = [
+        ...(Array.isArray(existing) ? existing : existing ? [existing] : []),
+        captureRawBody as never,
+      ];
+    }
   });
   fastify.addHook('onSend', async (request, reply) => {
     void reply.header('X-Request-Id', request.id);

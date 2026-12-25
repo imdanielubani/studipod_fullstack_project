@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { PrismaService } from '../../database/prisma.service';
 import type { Prisma } from '../../database/prisma/generated/client';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
@@ -118,6 +119,7 @@ export class FeedStoriesService {
     private readonly storage: ObjectStorage,
     private readonly context: FeedContextService,
     private readonly posting: FeedPostingService,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   // ─── Reading ───────────────────────────────────────────────────────────────────────────
@@ -351,6 +353,10 @@ export class FeedStoriesService {
   ): Promise<void> {
     const { ownerId } = await this.visibleStory(userId, storyId);
     if (ownerId === userId) throw feedNotAllowed('You can’t report your own story.');
+    const existed = await this.prisma.feedReport.findUnique({
+      where: { reporterId_storyId: { reporterId: userId, storyId } },
+      select: { id: true },
+    });
     await this.prisma.feedReport.upsert({
       where: { reporterId_storyId: { reporterId: userId, storyId } },
       create: {
@@ -362,6 +368,9 @@ export class FeedStoriesService {
       },
       update: {},
     });
+    if (!existed) {
+      await this.alerts.feedReported({ type: 'story', id: storyId }, FEED_REPORT_REASONS[reason]);
+    }
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import { CatalogueModule } from '../../catalogue/catalogue.module';
 import { EmailModule } from '../../email/email.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { AdminModule } from '../admin.module';
+import { AdminBellModule } from '../bell/admin-bell.module';
 import { AdminFeedAccessService } from './admin-feed-access.service';
 import { AdminFeedActionsService } from './admin-feed-actions.service';
 import { AdminFeedChallengesService } from './admin-feed-challenges.service';
@@ -26,6 +27,7 @@ import { AdminFeedRecorder } from './admin-feed-recorder.service';
   imports: [
     AuthenticationModule,
     AdminModule,
+    AdminBellModule,
     CatalogueModule,
     EmailModule,
     CloudflareR2Module,

@@ -22,6 +22,8 @@ import {
   ACTIVITY_ACTIONS,
   describeActivity,
 } from './activity-descriptions';
+import { AdminBillingService } from '../billing/admin-billing.service';
+import type { TransactionRowView } from '../billing/admin-billing.views';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -40,7 +42,7 @@ export const DASHBOARD_RULES = {
   activityScan: 40,
 } as const;
 
-/** A figure the platform doesn’t record yet (payments, subscriptions, video). */
+/** A figure the platform doesn’t record yet (video). */
 export interface UntrackedView {
   readonly tracked: false;
 }
@@ -86,8 +88,14 @@ export interface DashboardView {
     readonly totalUsers?: CountView & { readonly newLast30Days: number };
     readonly activeUsers?: CountView & { readonly percentOfUsers: number };
     readonly newRegistrations?: CountView & { readonly previous30Days: number };
-    readonly activeSubscriptions?: UntrackedView;
-    readonly monthlyRecurringRevenue?: UntrackedView;
+    /** Paid subscriptions active, trialing or past due now. */
+    readonly activeSubscriptions?: CountView;
+    /** Monthly recurring revenue in US cents (yearly prices count a twelfth). */
+    readonly monthlyRecurringRevenue?: {
+      readonly tracked: true;
+      readonly valueCents: number;
+      readonly currency: 'usd';
+    };
     /** Sessions held in the last 30 days. */
     readonly studySessions?: CountView;
     readonly videoMinutes?: UntrackedView;
@@ -100,7 +108,7 @@ export interface DashboardView {
     readonly total: number;
     readonly items: PendingTicketView[];
   };
-  readonly recentPayments?: UntrackedView;
+  readonly recentPayments?: { readonly tracked: true; readonly items: TransactionRowView[] };
   readonly failedVideoSessions?: UntrackedView;
   readonly activity?: { readonly tracked: true; readonly items: ActivityView[] };
 }
@@ -114,18 +122,20 @@ export class AdminDashboardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: ObjectStorage,
+    private readonly billingFigures: AdminBillingService,
   ) {}
 
   async overview(admin: AuthenticatedAdministrator, now = new Date()): Promise<DashboardView> {
     const can = (permission: string) => admin.permissions.includes(permission);
-    const [users, tickets, activity, bookings, groups] = await Promise.all([
+    const [users, tickets, activity, bookings, groups, recurring, payments] = await Promise.all([
       can('users.view') ? this.users(now) : null,
       can('tickets.view') ? this.tickets(now) : null,
       can('audit.view') ? this.activity() : null,
       can('bookings.view') ? this.sessions(now) : null,
       can('groups.view') ? this.groups() : null,
+      can('billing.view') ? this.billingFigures.recurring() : null,
+      can('billing.view') ? this.billingFigures.recentPayments() : null,
     ]);
-    const billing = can('billing.view');
     const video = can('video.view');
 
     return {
@@ -152,7 +162,16 @@ export class AdminDashboardService {
               },
             }
           : {}),
-        ...(billing ? { activeSubscriptions: UNTRACKED, monthlyRecurringRevenue: UNTRACKED } : {}),
+        ...(recurring
+          ? {
+              activeSubscriptions: { tracked: true, value: recurring.active },
+              monthlyRecurringRevenue: {
+                tracked: true,
+                valueCents: recurring.mrrCents,
+                currency: 'usd',
+              },
+            }
+          : {}),
         ...(bookings ? { studySessions: { tracked: true, value: bookings.heldLast30 } } : {}),
         ...(video ? { videoMinutes: UNTRACKED } : {}),
         ...(tickets
@@ -171,7 +190,7 @@ export class AdminDashboardService {
       ...(tickets
         ? { pendingTickets: { tracked: true, total: tickets.pending, items: tickets.items } }
         : {}),
-      ...(billing ? { recentPayments: UNTRACKED } : {}),
+      ...(payments ? { recentPayments: { tracked: true, items: payments } } : {}),
       ...(video ? { failedVideoSessions: UNTRACKED } : {}),
       ...(activity ? { activity: { tracked: true, items: activity } } : {}),
     };

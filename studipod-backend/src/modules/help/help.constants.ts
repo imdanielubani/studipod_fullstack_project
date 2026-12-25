@@ -50,6 +50,9 @@ export const HELP_RULES = {
   /** Public reads: browsers and proxies may keep a copy this long. */
   cacheSeconds: 60,
   staleSeconds: 300,
+  /** "Was this helpful?": a comment kept with a "no". */
+  feedbackCommentMax: 500,
+  feedbackPageSize: 10,
 } as const;
 
 /** Lowercase words joined by single hyphens: "getting-started", "cancel-reschedule". */

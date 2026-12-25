@@ -39,9 +39,11 @@ import {
 } from '../authentication/admin/guards/admin-auth.guard';
 import { AdminHelpArticlesService } from './admin-help-articles.service';
 import { AdminHelpTopicsService } from './admin-help-topics.service';
+import { HelpFeedbackService, type AdminHelpFeedbackView } from './help-feedback.service';
 import {
   CreateHelpArticleDto,
   CreateHelpTopicDto,
+  HelpFeedbackQueryDto,
   HelpRevisionDto,
   HelpVersionsQueryDto,
   ReorderDto,
@@ -51,6 +53,7 @@ import {
 } from './dto/help.dto';
 import {
   AdminHelpArticleDetailDoc,
+  AdminHelpFeedbackDoc,
   AdminHelpArticleSummaryDoc,
   AdminHelpOverviewDoc,
   AdminHelpTopicDoc,
@@ -98,6 +101,7 @@ export class AdminHelpController {
   constructor(
     private readonly topics: AdminHelpTopicsService,
     private readonly articles: AdminHelpArticlesService,
+    private readonly answers: HelpFeedbackService,
   ) {}
 
   @Get()
@@ -329,6 +333,22 @@ export class AdminHelpController {
     @Req() request: FastifyRequest,
   ): Promise<AdminArticleDetailView> {
     return this.articles.unpublish(admin, id, requestContext(request));
+  }
+
+  @Get('articles/:id/feedback')
+  @ID
+  @view(
+    'What candidates answered',
+    'Counts of "Was this helpful?" answers and the comments left with a "No", newest first.',
+    E.validation,
+    E.articleNotFound,
+  )
+  @ApiDataResponse(HttpStatus.OK, AdminHelpFeedbackDoc, 'The answers.')
+  feedback(
+    @Param('id') id: string,
+    @Query() query: HelpFeedbackQueryDto,
+  ): Promise<AdminHelpFeedbackView> {
+    return this.answers.forAdmin(id, query.page ?? 1, query.pageSize ?? RULES.feedbackPageSize);
   }
 
   @Get('articles/:id/versions')

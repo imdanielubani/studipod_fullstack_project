@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { countWaitingFirstReply } from './support-waiting';
 import { PrismaService } from '../../../database/prisma.service';
 import {
   AdministratorStatus,
@@ -143,7 +144,7 @@ export class AdminSupportAgentsService {
         ticket.count({ where: { status: SupportTicketStatus.AWAITING_CANDIDATE } }),
         ticket.count({ where: { ...UNRESOLVED, assignedToId: null } }),
         ticket.count({ where: { ...UNRESOLVED, assignedToId: admin.id } }),
-        ticket.count({ where: { ...AWAITING_FIRST_REPLY, assignedToId: null } }),
+        countWaitingFirstReply(this.prisma),
         ticket.count({ where: overdueWhere(now) }),
       ]);
     return { open, awaitingCandidate, unassigned, mine, waitingFirstReply, overdue };

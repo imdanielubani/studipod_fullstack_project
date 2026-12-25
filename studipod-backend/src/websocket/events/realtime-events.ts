@@ -19,7 +19,21 @@ export const ROOMS = {
   adminNotifications: 'admin:notifications',
   /** Admins holding groups.view. */
   adminGroups: 'admin:groups',
+  /** Admins holding tickets.view. */
+  adminSupport: 'admin:support',
+  /** Admins holding feed.view. */
+  adminFeed: 'admin:feed',
 } as const;
+
+/** `support:summary` on /admin: tickets waiting for a first reply (the Support badge). */
+export interface SupportSummaryPayload {
+  readonly waitingFirstReply: number;
+}
+
+/** `feed:summary` on /admin: reported feed items waiting for an admin (the Feed badge). */
+export interface FeedSummaryPayload {
+  readonly waiting: number;
+}
 
 export interface MessageEventPayload {
   readonly conversationId: string;
@@ -110,6 +124,8 @@ export interface AdminEvents {
   'moderation:summary': ModerationSummaryPayload;
   'notifications:failed': NotificationFailedPayload;
   'groups:summary': GroupsSummaryPayload;
+  'support:summary': SupportSummaryPayload;
+  'feed:summary': FeedSummaryPayload;
   /** To the administrator's own room (admin:<id>). */
   'admin-notifications:new': AdminNotificationCreatedPayload;
   'admin-notifications:read': AdminNotificationReadPayload;

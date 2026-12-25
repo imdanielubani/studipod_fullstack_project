@@ -98,6 +98,7 @@ model Administrator {
   decisionsReversed        ModerationDecision[]       @relation("DecisionReverser")
   appealsAnswered          ModerationAppeal[]
   moderationChallenges     ModerationChallenge[]
+  billingChallenges        BillingChallenge[]
   messageAccessGrants      MessageAccessGrant[]
   notificationTemplates    NotificationTemplate[]     @relation("NotificationTemplateEditor")
   notificationSwitches     NotificationSwitch[]       @relation("NotificationSwitchEditor")
@@ -433,9 +434,11 @@ model User {
   whoCanMessage         MessagePolicy @default(EVERYONE) @map("who_can_message")
   /// Messages: when their last app connection opened or closed (the "Last seen" time).
   lastSeenAt            DateTime?     @map("last_seen_at") @db.Timestamptz(3)
-  /// Free or Plus. Billing doesn't exist yet: administrators change it in Users.
+  /// Free, or PLUS while any other plan is in force (a paid subscription or a complimentary
+  /// plan). Kept in step by billing (BillingEntitlements.refresh); the plan itself, and its
+  /// limits, come from billing_plans.
   plan                  Plan          @default(FREE)
-  /// When an administrator last changed the plan; null while it was never changed.
+  /// When the plan last changed; null while it was never changed.
   planUpdatedAt         DateTime?     @map("plan_updated_at") @db.Timestamptz(3)
   /// When the status last changed to SUSPENDED or BLOCKED; null while ACTIVE.
   restrictedAt          DateTime?     @map("restricted_at") @db.Timestamptz(3)
@@ -535,6 +538,13 @@ model User {
   resourceDownloads   ResourceDownload[]
   resourceDownloaders ResourceDownloader[]
   resourceReports     ResourceReport[]
+  helpFeedback        HelpArticleFeedback[]
+  billingCustomer     BillingCustomer?
+  billingSubs         BillingSubscription[]
+  billingInvoices     BillingInvoice[]
+  billingPayments     BillingPayment[]
+  billingOverrides    BillingOverride[]
+  billingWaitlist     BillingWaitlistEntry[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -3541,10 +3551,11 @@ model HelpArticle {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  topic          HelpTopic            @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  draftUpdatedBy Administrator?       @relation("HelpArticleDraftEditor", fields: [draftUpdatedById], references: [id], onDelete: SetNull)
-  publishedBy    Administrator?       @relation("HelpArticlePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  topic          HelpTopic             @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  draftUpdatedBy Administrator?        @relation("HelpArticleDraftEditor", fields: [draftUpdatedById], references: [id], onDelete: SetNull)
+  publishedBy    Administrator?        @relation("HelpArticlePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
   versions       HelpArticleVersion[]
+  feedback       HelpArticleFeedback[]
 
   @@index([topicId, position])
   @@index([draftUpdatedById])
@@ -3570,6 +3581,28 @@ model HelpArticleVersion {
   @@unique([articleId, version])
   @@index([publishedById])
   @@map("help_article_versions")
+}
+
+/// "Was this helpful?" under a Help article: one answer per candidate per article, which
+/// they may change. A comment is only kept with a "no".
+model HelpArticleFeedback {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  articleId String   @map("article_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  helpful   Boolean
+  /// Up to 500 characters, only when the answer is "no".
+  comment   String?  @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  article HelpArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, userId])
+  @@index([articleId, helpful])
+  @@index([articleId, updatedAt])
+  @@index([userId])
+  @@map("help_article_feedback")
 }
 
 // -----------------------------------------------------------------------------
@@ -3755,4 +3788,352 @@ model AdminNotification {
   @@index([administratorId, createdAt])
   @@index([administratorId, readAt])
   @@map("admin_notifications")
+}
+
+// Billing ------------------------------------------------------------------------------------
+// Plans and their prices are edited in admin Billing › Plans & pricing; Stripe holds the
+// cards and charges them (Checkout and the Customer Portal), and its webhooks keep the rows
+// below in step. Every amount is in US cents: everyone pays in US dollars.
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+enum BillingSubscriptionStatus {
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  UNPAID
+  CANCELED
+  PAUSED
+}
+
+enum BillingInvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  UNCOLLECTIBLE
+}
+
+enum BillingPaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum BillingRefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+/// A plan candidates can be on. `key` never changes ("free", "plus", "premium"); the one
+/// with isDefault is what everyone has without paying.
+model BillingPlan {
+  id                     String   @id @default(uuid(7)) @db.Uuid
+  key                    String   @unique @db.VarChar(40)
+  name                   String   @db.VarChar(60)
+  description            String   @default("") @db.VarChar(200)
+  /// Shown on the card, for example "Most popular".
+  badge                  String?  @db.VarChar(40)
+  /// Shown instead of a price while it can't be bought yet, for example "Coming in 2027".
+  comingSoonLabel        String?  @map("coming_soon_label") @db.VarChar(60)
+  position               Int      @default(0)
+  /// Listed on Compare plans and the Pricing page.
+  isVisible              Boolean  @default(true) @map("is_visible")
+  /// The plan everyone has without paying (Free). Exactly one.
+  isDefault              Boolean  @default(false) @map("is_default")
+  /// Partner requests a week; null for unlimited.
+  partnerRequestsPerWeek Int?     @map("partner_requests_per_week")
+  /// Study groups they can be the admin of; 0 means they can't create one.
+  studyGroupsMax         Int      @default(0) @map("study_groups_max")
+  /// Video minutes a month; null for unlimited (fair use).
+  videoMinutesPerMonth   Int?     @map("video_minutes_per_month")
+  /// Fair use for unlimited video, in hours a month.
+  videoFairUseHours      Int?     @map("video_fair_use_hours")
+  prioritySupport        Boolean  @default(false) @map("priority_support")
+  /// Group video mocks for up to this many people; null when not included.
+  groupMockSize          Int?     @map("group_mock_size")
+  examinerPractice       Boolean  @default(false) @map("examiner_practice")
+  stripeProductId        String?  @unique @map("stripe_product_id") @db.VarChar(80)
+  updatedById            String?  @map("updated_by_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  features      BillingPlanFeature[]
+  prices        BillingPlanPrice[]
+  subscriptions BillingSubscription[]
+  overrides     BillingOverride[]
+  waitlist      BillingWaitlistEntry[]
+
+  @@index([position])
+  @@map("billing_plans")
+}
+
+/// One bullet on the plan's card ("Unlimited partner requests"), in order.
+model BillingPlanFeature {
+  id       String @id @default(uuid(7)) @db.Uuid
+  planId   String @map("plan_id") @db.Uuid
+  position Int
+  text     String @db.VarChar(120)
+
+  plan BillingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId, position])
+  @@map("billing_plan_features")
+}
+
+/// A price of a plan. Prices never change: a new price replaces the old one, which is
+/// archived; people already paying it keep it.
+model BillingPlanPrice {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  planId        String          @map("plan_id") @db.Uuid
+  interval      BillingInterval
+  amountCents   Int             @map("amount_cents")
+  currency      String          @default("usd") @db.VarChar(3)
+  /// Created in Stripe when keys are set (at once, or at the first checkout).
+  stripePriceId String?         @unique @map("stripe_price_id") @db.VarChar(80)
+  archivedAt    DateTime?       @map("archived_at") @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan          BillingPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  subscriptions BillingSubscription[]
+
+  @@index([planId, interval, archivedAt])
+  @@map("billing_plan_prices")
+}
+
+/// The candidate's Stripe customer.
+model BillingCustomer {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  userId           String   @unique @map("user_id") @db.Uuid
+  stripeCustomerId String   @unique @map("stripe_customer_id") @db.VarChar(80)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("billing_customers")
+}
+
+/// A Stripe subscription, as its webhooks last described it.
+model BillingSubscription {
+  id                   String                    @id @default(uuid(7)) @db.Uuid
+  userId               String                    @map("user_id") @db.Uuid
+  planId               String                    @map("plan_id") @db.Uuid
+  priceId              String?                   @map("price_id") @db.Uuid
+  stripeSubscriptionId String                    @unique @map("stripe_subscription_id") @db.VarChar(80)
+  status               BillingSubscriptionStatus
+  interval             BillingInterval
+  amountCents          Int                       @map("amount_cents")
+  currency             String                    @default("usd") @db.VarChar(3)
+  currentPeriodStart   DateTime?                 @map("current_period_start") @db.Timestamptz(3)
+  currentPeriodEnd     DateTime?                 @map("current_period_end") @db.Timestamptz(3)
+  cancelAtPeriodEnd    Boolean                   @default(false) @map("cancel_at_period_end")
+  canceledAt           DateTime?                 @map("canceled_at") @db.Timestamptz(3)
+  endedAt              DateTime?                 @map("ended_at") @db.Timestamptz(3)
+  trialEnd             DateTime?                 @map("trial_end") @db.Timestamptz(3)
+  /// When it first became past due; the plan stops after the grace period.
+  pastDueSince         DateTime?                 @map("past_due_since") @db.Timestamptz(3)
+  startedAt            DateTime                  @default(now()) @map("started_at") @db.Timestamptz(3)
+  /// The Stripe `created` time of the newest event applied, so older ones are ignored.
+  lastEventAt          DateTime?                 @map("last_event_at") @db.Timestamptz(3)
+  createdAt            DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan     BillingPlan                @relation(fields: [planId], references: [id])
+  price    BillingPlanPrice?          @relation(fields: [priceId], references: [id], onDelete: SetNull)
+  invoices BillingInvoice[]
+  events   BillingSubscriptionEvent[]
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("billing_subscriptions")
+}
+
+/// The subscription's timeline: started, renewed, payment failed, cancelled, resumed, ended.
+model BillingSubscriptionEvent {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  subscriptionId  String   @map("subscription_id") @db.Uuid
+  kind            String   @db.VarChar(40)
+  /// Who did it from the console, if anyone.
+  administratorId String?  @map("administrator_id") @db.Uuid
+  note            String?  @db.VarChar(500)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  subscription BillingSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId, createdAt])
+  @@map("billing_subscription_events")
+}
+
+model BillingInvoice {
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  /// Null once the account is erased; the record is kept for the accounts.
+  userId               String?              @map("user_id") @db.Uuid
+  subscriptionId       String?              @map("subscription_id") @db.Uuid
+  stripeInvoiceId      String               @unique @map("stripe_invoice_id") @db.VarChar(80)
+  /// The Stripe subscription it bills, so it is linked when the subscription arrives later.
+  stripeSubscriptionId String?              @map("stripe_subscription_id") @db.VarChar(80)
+  number               String?              @db.VarChar(60)
+  status               BillingInvoiceStatus
+  amountDueCents       Int                  @map("amount_due_cents")
+  amountPaidCents      Int                  @default(0) @map("amount_paid_cents")
+  currency             String               @default("usd") @db.VarChar(3)
+  hostedInvoiceUrl     String?              @map("hosted_invoice_url") @db.VarChar(1000)
+  invoicePdfUrl        String?              @map("invoice_pdf_url") @db.VarChar(1000)
+  periodStart          DateTime?            @map("period_start") @db.Timestamptz(3)
+  periodEnd            DateTime?            @map("period_end") @db.Timestamptz(3)
+  issuedAt             DateTime             @map("issued_at") @db.Timestamptz(3)
+  paidAt               DateTime?            @map("paid_at") @db.Timestamptz(3)
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subscription BillingSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  payment      BillingPayment?
+
+  @@index([userId, issuedAt])
+  @@index([status, issuedAt])
+  @@map("billing_invoices")
+}
+
+/// What was charged for an invoice (one per invoice: Stripe retries the same payment).
+model BillingPayment {
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  userId                String?              @map("user_id") @db.Uuid
+  invoiceId             String?              @unique @map("invoice_id") @db.Uuid
+  stripePaymentIntentId String?              @unique @map("stripe_payment_intent_id") @db.VarChar(80)
+  amountCents           Int                  @map("amount_cents")
+  amountRefundedCents   Int                  @default(0) @map("amount_refunded_cents")
+  currency              String               @default("usd") @db.VarChar(3)
+  status                BillingPaymentStatus
+  failureMessage        String?              @map("failure_message") @db.VarChar(300)
+  cardBrand             String?              @map("card_brand") @db.VarChar(20)
+  cardLast4             String?              @map("card_last4") @db.VarChar(4)
+  occurredAt            DateTime             @map("occurred_at") @db.Timestamptz(3)
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user    User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invoice BillingInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  refunds BillingRefund[]
+
+  @@index([status, occurredAt])
+  @@index([userId, occurredAt])
+  @@map("billing_payments")
+}
+
+model BillingRefund {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  paymentId       String              @map("payment_id") @db.Uuid
+  stripeRefundId  String              @unique @map("stripe_refund_id") @db.VarChar(80)
+  amountCents     Int                 @map("amount_cents")
+  status          BillingRefundStatus
+  reason          String?             @db.VarChar(500)
+  /// The administrator who gave it, when it came from the console.
+  administratorId String?             @map("administrator_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payment BillingPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId])
+  @@index([createdAt])
+  @@map("billing_refunds")
+}
+
+/// Every Stripe event received, by its id: an event already processed is never applied twice.
+model BillingWebhookEvent {
+  id          String    @id @db.VarChar(80)
+  type        String    @db.VarChar(80)
+  /// Stripe's `created` time.
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(3)
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  error       String?   @db.VarChar(500)
+
+  @@index([receivedAt])
+  @@map("billing_webhook_events")
+}
+
+/// Billing settings (one row). The currency is always US dollars.
+model BillingSettings {
+  id                  Int      @id @default(1) @db.SmallInt
+  trialDays           Int      @default(0) @map("trial_days")
+  gracePeriodDays     Int      @default(7) @map("grace_period_days")
+  statementDescriptor String   @default("STUDIPOD") @map("statement_descriptor") @db.VarChar(22)
+  showYearly          Boolean  @default(true) @map("show_yearly")
+  supportEmail        String   @default("") @map("support_email") @db.VarChar(254)
+  updatedById         String?  @map("updated_by_id") @db.Uuid
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("billing_settings")
+}
+
+/// A plan given by the StudiPod team (complimentary), for a time or until ended.
+model BillingOverride {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  planId        String    @map("plan_id") @db.Uuid
+  reason        String    @db.VarChar(500)
+  startsAt      DateTime  @default(now()) @map("starts_at") @db.Timestamptz(3)
+  /// Null: until an administrator ends it.
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(3)
+  endedAt       DateTime? @map("ended_at") @db.Timestamptz(3)
+  endedById     String?   @map("ended_by_id") @db.Uuid
+  grantedById   String?   @map("granted_by_id") @db.Uuid
+  grantedByName String?   @map("granted_by_name") @db.VarChar(201)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan BillingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([userId, endedAt])
+  @@index([expiresAt])
+  @@map("billing_overrides")
+}
+
+/// "Join the waitlist" on a plan that can't be bought yet.
+model BillingWaitlistEntry {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  planId    String   @map("plan_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan BillingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId])
+  @@map("billing_waitlist")
+}
+
+/// Emailed 6-digit codes for refunds in admin Billing.
+model BillingChallenge {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  administratorId   String    @map("administrator_id") @db.Uuid
+  purpose           String    @db.VarChar(40)
+  /// What to carry out once the code is right.
+  payload           Json
+  codeDigest        String    @map("code_digest") @db.VarChar(128)
+  codeExpiresAt     DateTime  @map("code_expires_at") @db.Timestamptz(3)
+  resendAvailableAt DateTime  @map("resend_available_at") @db.Timestamptz(3)
+  resendCount       Int       @default(0) @map("resend_count") @db.SmallInt
+  attemptsRemaining Int       @map("attempts_remaining") @db.SmallInt
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  administrator Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId, consumedAt])
+  @@map("billing_challenges")
 }

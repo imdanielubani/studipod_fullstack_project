@@ -52,16 +52,20 @@ describe('study group rules', () => {
   });
 
   it('checks email, then plan, then the owned group limit before creating', () => {
-    expect(cantCreateReason({ emailVerified: false, isPlus: false, ownedGroups: 10 })).toBe(
+    expect(cantCreateReason({ emailVerified: false, groupsMax: 0, ownedGroups: 10 })).toBe(
       'emailNotVerified',
     );
-    expect(cantCreateReason({ emailVerified: true, isPlus: false, ownedGroups: 0 })).toBe(
+    expect(cantCreateReason({ emailVerified: true, groupsMax: 0, ownedGroups: 0 })).toBe(
       'planRequired',
     );
-    expect(cantCreateReason({ emailVerified: true, isPlus: true, ownedGroups: 10 })).toBe(
+    expect(cantCreateReason({ emailVerified: true, groupsMax: 10, ownedGroups: 10 })).toBe(
       'groupLimit',
     );
-    expect(cantCreateReason({ emailVerified: true, isPlus: true, ownedGroups: 9 })).toBeNull();
+    expect(cantCreateReason({ emailVerified: true, groupsMax: 10, ownedGroups: 9 })).toBeNull();
+    // The limit comes from the plan, not a fixed number.
+    expect(cantCreateReason({ emailVerified: true, groupsMax: 3, ownedGroups: 3 })).toBe(
+      'groupLimit',
+    );
   });
 
   it('counts members and pending invitations against the limit, never below zero', () => {

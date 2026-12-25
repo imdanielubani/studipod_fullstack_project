@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { countFeedWaiting } from './feed-waiting';
 import { PrismaService } from '../../../database/prisma.service';
 import type { Prisma } from '../../../database/prisma/generated/client';
 import { AdminFeedMediaService } from './admin-feed-media.service';
@@ -81,7 +82,6 @@ export interface FeedFilters {
 }
 
 const NEWEST = [{ createdAt: 'desc' }, { id: 'desc' }] as const;
-const OPEN_REPORT = { resolvedAt: null } as const;
 
 /** Lists of admin Feed: what each tab, search and filter shows, with counts and page stats. */
 const ONLY_PHOTOS = { kind: 'PHOTO' } as const satisfies Prisma.FeedPhotoWhereInput;
@@ -95,25 +95,8 @@ export class AdminFeedListsService {
   ) {}
 
   /** Feed in the sidebar: everything with reports waiting, collections and stories included. */
-  async waiting(): Promise<number> {
-    const [content, comments, photos, collections, stories] = await Promise.all([
-      this.prisma.feedPost.count({
-        where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
-      }),
-      this.prisma.feedComment.count({
-        where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
-      }),
-      this.prisma.feedPhoto.count({
-        where: { kind: 'PHOTO', status: 'LIVE', reports: { some: OPEN_REPORT } },
-      }),
-      this.prisma.feedCollection.count({
-        where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
-      }),
-      this.prisma.feedStory.count({
-        where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
-      }),
-    ]);
-    return content + comments + photos + collections + stories;
+  waiting(): Promise<number> {
+    return countFeedWaiting(this.prisma);
   }
 
   async filters(): Promise<FeedFilters> {

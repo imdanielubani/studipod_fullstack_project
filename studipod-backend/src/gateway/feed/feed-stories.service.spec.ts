@@ -1,3 +1,4 @@
+import type { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { ApiException } from '../../common/exceptions/api.exception';
 import type { PrismaService } from '../../database/prisma.service';
 import type { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
@@ -36,7 +37,10 @@ function setup() {
     },
     feedUpload: { findFirst: jest.fn((): Promise<unknown> => Promise.resolve(null)) },
     feedStoryView: { upsert: jest.fn(() => Promise.resolve({})) },
-    feedReport: { upsert: jest.fn(() => Promise.resolve({})) },
+    feedReport: {
+      findUnique: jest.fn((): Promise<unknown> => Promise.resolve(null)),
+      upsert: jest.fn(() => Promise.resolve({})),
+    },
   };
   const storage = { deletePrivateObjectSafely: jest.fn(() => Promise.resolve()) };
   const context = {
@@ -45,13 +49,15 @@ function setup() {
     fileUrl: jest.fn(() => Promise.resolve('https://files.example/signed')),
   };
   const posting = { requireCanPost: jest.fn(() => Promise.resolve(viewer)) };
+  const alerts = { feedReported: jest.fn(() => Promise.resolve()) };
   const service = new FeedStoriesService(
     prisma as unknown as PrismaService,
     storage as unknown as ObjectStorage,
     context as unknown as FeedContextService,
     posting as unknown as FeedPostingService,
+    alerts as unknown as AdminAlerts,
   );
-  return { service, prisma, storage, posting };
+  return { service, prisma, storage, posting, alerts };
 }
 
 async function codeOf(promise: Promise<unknown>): Promise<string> {
@@ -109,9 +115,13 @@ describe('FeedStoriesService', () => {
   });
 
   it('records a partner’s report once, as a story report', async () => {
-    const { service, prisma } = setup();
+    const { service, prisma, alerts } = setup();
     prisma.feedStory.findFirst.mockResolvedValue({ ownerId: PARTNER });
     await service.report(ME, STORY, 'spam', '  selling notes ');
+    expect(alerts.feedReported).toHaveBeenCalledWith(
+      { type: 'story', id: STORY },
+      'Spam or advertising',
+    );
     expect(prisma.feedReport.upsert).toHaveBeenCalledWith({
       where: { reporterId_storyId: { reporterId: ME, storyId: STORY } },
       create: expect.objectContaining({

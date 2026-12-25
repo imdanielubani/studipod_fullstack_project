@@ -1,4 +1,5 @@
 import { ACCOUNT_SETTINGS_TEMPLATES } from './account-settings-templates';
+import { BILLING_EMAIL_TEMPLATES } from './billing-email-templates';
 import { CALENDAR_EMAIL_TEMPLATES } from './calendar-email-templates';
 import { CANDIDATE_TEMPLATES } from './candidate-templates';
 import { EVENT_EMAIL_TEMPLATES } from './event-email-templates';
@@ -26,6 +27,7 @@ export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...SUPPORT_EMAIL_TEMPLATES,
   ...CALENDAR_EMAIL_TEMPLATES,
   ...RESOURCE_EMAIL_TEMPLATES,
+  ...BILLING_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
 
@@ -93,6 +95,9 @@ export type EmailTemplateKey =
   | 'candidate.support-reply'
   | 'candidate.calendar-sync-stopped'
   | 'candidate.new-resource'
+  | 'candidate.payment-failed'
+  | 'candidate.payment-receipt'
+  | 'candidate.subscription-ended'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'

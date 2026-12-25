@@ -1,13 +1,13 @@
 import type { PrismaService } from '../../database/prisma.service';
 import {
   GroupMemberRole,
-  Plan,
   StudyGroupStatus,
   UserStatus,
   type Prisma,
   type StudyGroupEventKind,
   type StudyGroupVisibility,
 } from '../../database/prisma/generated/client';
+import type { BillingEntitlements } from '../../modules/subscriptions/billing-entitlements.service';
 import { ROLE_TO_API } from '../../modules/groups/group-rules';
 import type { GroupRole } from '../../modules/groups/groups.constants';
 import { emailNotVerified, groupNotFound, groupSuspended, notAllowed } from './groups.errors';
@@ -81,20 +81,23 @@ export function requireAbility(isAllowed: boolean, message?: string): void {
 
 export interface CandidateStanding {
   readonly emailVerified: boolean;
-  readonly isPlus: boolean;
+  /** Groups their plan lets them be the admin of (0: the plan doesn't allow groups). */
+  readonly groupsMax: number;
   readonly ownedGroups: number;
 }
 
-/** What creating a group depends on: email, plan and how many groups they own now. */
+/** What creating a group depends on: email, the plan's group limit and groups owned now. */
 export async function standingOf(
   prisma: PrismaService,
   userId: string,
+  entitlements: Pick<BillingEntitlements, 'limits'>,
 ): Promise<CandidateStanding> {
-  const [user, ownedGroups] = await Promise.all([
+  const [user, limits, ownedGroups] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { emailVerifiedAt: true, plan: true },
+      select: { emailVerifiedAt: true },
     }),
+    entitlements.limits(userId),
     prisma.groupMember.count({
       where: {
         userId,
@@ -105,7 +108,7 @@ export async function standingOf(
   ]);
   return {
     emailVerified: Boolean(user?.emailVerifiedAt),
-    isPlus: user?.plan === Plan.PLUS,
+    groupsMax: limits.studyGroupsMax,
     ownedGroups,
   };
 }

@@ -6,6 +6,8 @@ import {
   type SupportTopic,
 } from '../../../support/support-tickets';
 
+import { TransactionRowDoc } from '../../billing/dto/admin-billing.responses';
+
 // Swagger shapes of GET /admin/dashboard.
 
 export class UntrackedDoc {
@@ -13,7 +15,7 @@ export class UntrackedDoc {
     enum: [false],
     example: false,
     description:
-      'Not recorded by the platform yet (payments, subscriptions and video arrive later). Show it as “Not tracked yet”, never as 0.',
+      'Not recorded by the platform yet (video arrives later). Show it as “Not tracked yet”, never as 0.',
   })
   tracked!: false;
 }
@@ -24,6 +26,18 @@ export class CountDoc {
 
   @ApiProperty({ example: 312 })
   value!: number;
+}
+
+export class RevenueDoc {
+  @ApiProperty({ enum: [true], example: true }) tracked!: true;
+  @ApiProperty({ example: 19980, description: 'US cents; yearly prices count a twelfth.' })
+  valueCents!: number;
+  @ApiProperty({ example: 'usd' }) currency!: 'usd';
+}
+
+export class RecentPaymentsDoc {
+  @ApiProperty({ enum: [true], example: true }) tracked!: true;
+  @ApiProperty({ type: [TransactionRowDoc] }) items!: TransactionRowDoc[];
 }
 
 export class TotalUsersDoc extends CountDoc {
@@ -95,11 +109,14 @@ export class DashboardKpisDoc {
   })
   newRegistrations?: NewRegistrationsDoc;
 
-  @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs billing.view.' })
-  activeSubscriptions?: UntrackedDoc;
+  @ApiPropertyOptional({
+    type: CountDoc,
+    description: 'Paid subscriptions active, trialing or past due. Needs billing.view.',
+  })
+  activeSubscriptions?: CountDoc;
 
-  @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs billing.view.' })
-  monthlyRecurringRevenue?: UntrackedDoc;
+  @ApiPropertyOptional({ type: () => RevenueDoc, description: 'Needs billing.view.' })
+  monthlyRecurringRevenue?: RevenueDoc;
 
   @ApiPropertyOptional({
     type: CountDoc,
@@ -219,8 +236,11 @@ export class DashboardDoc {
   @ApiPropertyOptional({ type: PendingTicketsDoc, description: 'Needs tickets.view.' })
   pendingTickets?: PendingTicketsDoc;
 
-  @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs billing.view.' })
-  recentPayments?: UntrackedDoc;
+  @ApiPropertyOptional({
+    type: () => RecentPaymentsDoc,
+    description: 'The 5 newest payments. Needs billing.view.',
+  })
+  recentPayments?: RecentPaymentsDoc;
 
   @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs video.view.' })
   failedVideoSessions?: UntrackedDoc;

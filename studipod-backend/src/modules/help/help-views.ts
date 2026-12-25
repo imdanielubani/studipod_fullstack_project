@@ -97,8 +97,22 @@ export interface AdminArticleSummaryView {
   readonly draftUpdatedBy: string | null;
 }
 
+/** "Was this helpful?" answers for an article. */
+export interface HelpFeedbackStatsView {
+  readonly helpful: number;
+  readonly notHelpful: number;
+  readonly total: number;
+  /** Whole percent of "yes" answers; null with no answers yet. */
+  readonly helpfulPercent: number | null;
+}
+
+/** An article in the Help centre list, with what candidates answered. */
+export interface AdminArticleListItemView extends AdminArticleSummaryView {
+  readonly feedback: HelpFeedbackStatsView;
+}
+
 export interface AdminTopicWithArticlesView extends AdminTopicView {
-  readonly articles: AdminArticleSummaryView[];
+  readonly articles: AdminArticleListItemView[];
 }
 
 export interface AdminHelpOverviewView {

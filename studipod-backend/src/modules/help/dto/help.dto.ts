@@ -274,3 +274,44 @@ export class HelpVersionsQueryDto {
   @Max(RULES.maxPageSize)
   pageSize?: number;
 }
+
+// ---------------------------------------------------------------------------------------
+// Was this helpful?
+// ---------------------------------------------------------------------------------------
+
+export class HelpFeedbackDto {
+  @ApiProperty({ example: false, description: 'True for "Yes", false for "No".' })
+  @IsBoolean()
+  helpful!: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'It doesn’t say what happens to my booking.',
+    maxLength: RULES.feedbackCommentMax,
+    description: 'Only kept with a "No"; ignored with a "Yes". Blank means no comment.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(RULES.feedbackCommentMax)
+  comment?: string | null;
+}
+
+export class HelpFeedbackQueryDto {
+  @ApiPropertyOptional({ example: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(RULES.maxPage)
+  page?: number;
+
+  @ApiPropertyOptional({ example: RULES.feedbackPageSize, default: RULES.feedbackPageSize })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(RULES.maxPageSize)
+  pageSize?: number;
+}

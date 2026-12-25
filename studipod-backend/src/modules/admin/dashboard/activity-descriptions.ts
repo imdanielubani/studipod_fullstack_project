@@ -3,6 +3,7 @@
 // return null and are left out; they stay in the full audit log.
 
 import { userReference } from '../users/admin-users-present';
+import { BILLING_ACTIVITY_ACTIONS, billingLine } from './billing-activity';
 
 type Metadata = Record<string, unknown> | null;
 
@@ -281,6 +282,7 @@ export function describeActivity(
   if (action.startsWith('admin.moderation.')) return moderationLine(action, metadata);
   if (action.startsWith('admin.groups.')) return groupLine(action, metadata);
   if (action.startsWith('admin.support.')) return supportLine(action, metadata);
+  if (action.startsWith('admin.billing.')) return billingLine(action, metadata);
   return null;
 }
 
@@ -304,4 +306,5 @@ export const ACTIVITY_ACTIONS = [
   ...Object.keys(MODERATION_LINES),
   ...Object.keys(GROUP_LINES),
   ...Object.keys(SUPPORT_LINES),
+  ...BILLING_ACTIVITY_ACTIONS,
 ] as const;

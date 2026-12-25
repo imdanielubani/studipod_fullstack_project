@@ -15,7 +15,24 @@ import { TEMPLATE_LIMITS } from './notifications.constants';
 describe('notification catalogue', () => {
   it('has the 21 contract keys, each once', () => {
     expect(NOTIFICATION_CATALOGUE.map((entry) => entry.key)).toEqual([...NOTIFICATION_KEYS]);
-    expect(new Set(NOTIFICATION_KEYS).size).toBe(61);
+    expect(new Set(NOTIFICATION_KEYS).size).toBe(64);
+  });
+
+  it('opens a receipt on its invoice and other billing notices on Plan & billing', () => {
+    expect(hrefFor('billing.receipt', { invoiceId: 'i1' })).toBe(
+      '/settings/plan-and-billing/invoices/i1',
+    );
+    expect(hrefFor('billing.payment-failed', {})).toBe('/settings/plan-and-billing');
+    expect(hrefFor('billing.subscription-ended', {})).toBe('/settings/plan-and-billing');
+    const entry = getEntry('billing.payment-failed');
+    expect(entry.group).toBe('billing');
+    expect(entry.emailTemplate).toBe('candidate.payment-failed');
+    expect(
+      renderCopy(entry, entry.defaults.inApp ?? { title: '', body: '' }, { planName: 'Plus' }),
+    ).toEqual({
+      title: 'Your payment for Plus didn’t go through',
+      body: 'Update your card to keep Plus.',
+    });
   });
 
   it('opens a new resource on its page in the Resource library, email off by default', () => {

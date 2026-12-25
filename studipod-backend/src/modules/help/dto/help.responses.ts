@@ -117,8 +117,26 @@ export class AdminHelpTopicDoc {
   @ApiProperty({ example: 3 }) publishedCount!: number;
 }
 
+export class HelpFeedbackStatsDoc {
+  @ApiProperty({ example: 41, description: '"Yes" answers.' }) helpful!: number;
+  @ApiProperty({ example: 9, description: '"No" answers.' }) notHelpful!: number;
+  @ApiProperty({ example: 50 }) total!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 82,
+    description: 'Whole percent of "yes" answers; null with no answers yet.',
+  })
+  helpfulPercent!: number | null;
+}
+
+export class AdminHelpArticleListItemDoc extends AdminHelpArticleSummaryDoc {
+  @ApiProperty({ type: HelpFeedbackStatsDoc, description: 'What candidates answered.' })
+  feedback!: HelpFeedbackStatsDoc;
+}
+
 export class AdminHelpTopicWithArticlesDoc extends AdminHelpTopicDoc {
-  @ApiProperty({ type: [AdminHelpArticleSummaryDoc] }) articles!: AdminHelpArticleSummaryDoc[];
+  @ApiProperty({ type: [AdminHelpArticleListItemDoc] }) articles!: AdminHelpArticleListItemDoc[];
 }
 
 export class AdminHelpOverviewDoc {
@@ -182,4 +200,49 @@ export class HelpVersionPageDoc {
   @ApiProperty({ example: 2 }) total!: number;
   @ApiProperty({ example: 1 }) page!: number;
   @ApiProperty({ example: 10 }) pageSize!: number;
+}
+
+// ---------------------------------------------------------------------------------------
+// Was this helpful?
+// ---------------------------------------------------------------------------------------
+
+export class MyHelpFeedbackDoc {
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    example: false,
+    description: 'Null before the candidate answers.',
+  })
+  helpful!: boolean | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'It doesn’t say what happens to my booking.',
+  })
+  comment!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'date-time', example: AT })
+  answeredAt!: string | null;
+}
+
+class HelpFeedbackCommentDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'It doesn’t say what happens to my booking.' }) comment!: string;
+  @ApiProperty({ example: 'Grace Hopper', description: 'The candidate’s full name.' })
+  author!: string;
+  @ApiProperty({ format: 'date-time', example: AT }) answeredAt!: string;
+}
+
+class HelpFeedbackCommentPageDoc {
+  @ApiProperty({ type: [HelpFeedbackCommentDoc] }) items!: HelpFeedbackCommentDoc[];
+  @ApiProperty({ example: 4 }) total!: number;
+  @ApiProperty({ example: 1 }) page!: number;
+  @ApiProperty({ example: 10 }) pageSize!: number;
+}
+
+export class AdminHelpFeedbackDoc extends HelpFeedbackStatsDoc {
+  @ApiProperty({
+    type: HelpFeedbackCommentPageDoc,
+    description: 'Comments left with a "No", newest first.',
+  })
+  comments!: HelpFeedbackCommentPageDoc;
 }

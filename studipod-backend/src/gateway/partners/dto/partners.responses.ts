@@ -67,7 +67,12 @@ class PartnersRulesDoc {
   @ApiProperty({ example: 7 }) requestExpiryDays!: number;
 }
 export class AllowanceDoc {
-  @ApiProperty({ example: 5 }) limit!: number;
+  @ApiProperty({
+    example: 5,
+    nullable: true,
+    description: 'Requests a week on the candidate’s plan; null: unlimited.',
+  })
+  limit!: number | null;
   @ApiProperty({ example: 2, description: 'Requests sent since the last reset.' }) used!: number;
   @ApiProperty({ format: 'date-time', example: '2026-12-14T00:00:00.000Z' }) resetsAt!: string;
 }

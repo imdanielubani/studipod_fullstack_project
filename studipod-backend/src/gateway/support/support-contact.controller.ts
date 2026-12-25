@@ -47,3 +47,36 @@ export class SupportContactController {
     };
   }
 }
+
+export interface PublicSupportContactView {
+  supportEmail: string;
+}
+
+class PublicSupportContactDoc {
+  @ApiProperty({ example: 'support@studipod.com', description: 'Empty when hidden.' })
+  supportEmail!: string;
+}
+
+/**
+ * The support address for people who aren't signed in (Log in, Sign up and How it works
+ * link to it). The same address candidate emails show; the phone number stays for
+ * signed-in candidates.
+ */
+@ApiTags('Support')
+@Controller({ path: 'support/contact/public', version: '1' })
+export class PublicSupportContactController {
+  constructor(private readonly content: EmailContentService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Support email for visitors',
+    description:
+      'The support email shown in candidate emails, for pages anyone can open. No sign-in needed.',
+  })
+  @ApiDataResponse(HttpStatus.OK, PublicSupportContactDoc, 'The support email.')
+  @ApiErrorResponses(E.rateLimited)
+  async contact(): Promise<PublicSupportContactView> {
+    const { contact } = await this.content.settings('candidate');
+    return { supportEmail: contact.supportEmail };
+  }
+}

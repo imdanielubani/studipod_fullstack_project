@@ -1,3 +1,4 @@
+import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
 import { HelpSeedSync } from '../../src/modules/help/help-seed.sync';
 import { HELP_SEED_ARTICLES } from '../../src/modules/help/help-seed';
 import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
@@ -45,7 +46,17 @@ interface Overview {
     key: string;
     title: string;
     visible: boolean;
-    articles: { id: string; slug: string; status: string }[];
+    articles: {
+      id: string;
+      slug: string;
+      status: string;
+      feedback: {
+        helpful: number;
+        notHelpful: number;
+        total: number;
+        helpfulPercent: number | null;
+      };
+    }[];
   }[];
   icons: string[];
 }
@@ -432,5 +443,115 @@ describe('validation and audit', () => {
     expect(log.items.map((item) => item.summary)).toContain(
       'Published the help article Set up your profile (version 2)',
     );
+  });
+});
+
+describe('was this helpful?', () => {
+  const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
+
+  async function candidateToken(firstName: string, lastName: string): Promise<string> {
+    const user = await t.prisma.user.create({
+      data: {
+        email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`,
+        firstName,
+        lastName,
+        emailVerifiedAt: new Date(),
+      },
+    });
+    const sessions = t.app.get(CandidateSessionService);
+    return (await sessions.start(user, CONTEXT, { persistent: true })).view.accessToken;
+  }
+
+  const answer = (token: string | null, slug: string, body?: object) =>
+    t.app.inject({
+      method: body ? 'POST' : 'GET',
+      url: `/api/v1/help/articles/${slug}/feedback`,
+      headers: {
+        origin: WEBAPP_ORIGIN,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body ? { payload: body as Record<string, unknown> } : {}),
+    });
+
+  interface Mine {
+    helpful: boolean | null;
+    comment: string | null;
+    answeredAt: string | null;
+  }
+
+  it('needs a signed-in candidate and a published article', async () => {
+    expect((await answer(null, 'cancel-reschedule', { helpful: true })).statusCode).toBe(401);
+    expect((await answer(null, 'cancel-reschedule')).statusCode).toBe(401);
+    const token = await candidateToken('Grace', 'Hopper');
+    expect((await answer(token, 'nope', { helpful: true })).statusCode).toBe(404);
+    expect((await answer(token, 'cancel-reschedule', { helpful: 'yes' })).statusCode).toBe(400);
+    const long = await answer(token, 'cancel-reschedule', {
+      helpful: false,
+      comment: 'x'.repeat(501),
+    });
+    expect(long.statusCode).toBe(400);
+  });
+
+  it('keeps one answer per candidate, which they can change, and a comment only with a no', async () => {
+    const token = await candidateToken('Grace', 'Hopper');
+    expect(data<Mine>(await answer(token, 'cancel-reschedule'))).toEqual({
+      helpful: null,
+      comment: null,
+      answeredAt: null,
+    });
+    const yes = await answer(token, 'cancel-reschedule', { helpful: true, comment: 'Ignored' });
+    expect(yes.statusCode).toBe(200);
+    expect(data<Mine>(yes)).toMatchObject({ helpful: true, comment: null });
+
+    const no = await answer(token, 'cancel-reschedule', {
+      helpful: false,
+      comment: '  It doesn’t say what happens to my booking.  ',
+    });
+    expect(data<Mine>(no)).toMatchObject({
+      helpful: false,
+      comment: 'It doesn’t say what happens to my booking.',
+    });
+    expect(data<Mine>(await answer(token, 'cancel-reschedule'))).toMatchObject({ helpful: false });
+    expect(await t.prisma.helpArticleFeedback.count()).toBe(1);
+  });
+
+  it('shows counts in the Help centre and comments with full names on the article', async () => {
+    const grace = await candidateToken('Grace', 'Hopper');
+    const alan = await candidateToken('Alan', 'Turing');
+    const edsger = await candidateToken('Edsger', 'Dijkstra');
+    await answer(grace, 'cancel-reschedule', { helpful: true });
+    await answer(alan, 'cancel-reschedule', { helpful: true });
+    await answer(edsger, 'cancel-reschedule', { helpful: false, comment: 'Too short.' });
+
+    const admin = await adminWith(t, SUPER, 'Ada', 'Lovelace');
+    const articles = (await overview(admin.token)).topics.flatMap((topic) => topic.articles);
+    const article = articles.find((a) => a.slug === 'cancel-reschedule')!;
+    expect(article.feedback).toEqual({ helpful: 2, notHelpful: 1, total: 3, helpfulPercent: 67 });
+    expect(articles.find((a) => a.slug !== 'cancel-reschedule')!.feedback).toEqual({
+      helpful: 0,
+      notHelpful: 0,
+      total: 0,
+      helpfulPercent: null,
+    });
+
+    const detail = await call('GET', `/admin/help/articles/${article.id}/feedback`, admin.token);
+    expect(detail.statusCode).toBe(200);
+    expect(data(detail)).toMatchObject({
+      helpful: 2,
+      notHelpful: 1,
+      helpfulPercent: 67,
+      comments: {
+        items: [{ comment: 'Too short.', author: 'Edsger Dijkstra' }],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    });
+    const missing = await call(
+      'GET',
+      '/admin/help/articles/0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e/feedback',
+      admin.token,
+    );
+    expect(missing.statusCode).toBe(404);
   });
 });

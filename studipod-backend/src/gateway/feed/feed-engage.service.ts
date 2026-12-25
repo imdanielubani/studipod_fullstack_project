@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { PrismaService } from '../../database/prisma.service';
 import {
   COMMENT_REPORT_REASONS,
@@ -37,6 +38,7 @@ export class FeedEngageService {
     private readonly prisma: PrismaService,
     private readonly context: FeedContextService,
     private readonly events: EventNotifications,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   async like(userId: string, postId: string, isLiked: boolean): Promise<LikeStateView> {
@@ -221,6 +223,10 @@ export class FeedEngageService {
     if (target.type === 'post') {
       const post = await this.visiblePost(userId, target.id, { live: true });
       if (post.authorOf === userId) throw feedNotAllowed('You can’t report your own post.');
+      const existed = await this.prisma.feedReport.findUnique({
+        where: { reporterId_postId: { reporterId: userId, postId: target.id } },
+        select: { id: true },
+      });
       await this.prisma.feedReport.upsert({
         where: { reporterId_postId: { reporterId: userId, postId: target.id } },
         create: {
@@ -232,6 +238,7 @@ export class FeedEngageService {
         },
         update: {},
       });
+      if (!existed) await this.alerts.feedReported(target, text);
       return;
     }
     if (!(COMMENT_REPORT_REASONS as readonly string[]).includes(reason)) {
@@ -244,6 +251,10 @@ export class FeedEngageService {
     if (!comment) throw commentNotFound();
     if (comment.authorId === userId) throw feedNotAllowed('You can’t report your own comment.');
     await this.visiblePost(userId, comment.postId, { live: true });
+    const existed = await this.prisma.feedReport.findUnique({
+      where: { reporterId_commentId: { reporterId: userId, commentId: target.id } },
+      select: { id: true },
+    });
     await this.prisma.feedReport.upsert({
       where: { reporterId_commentId: { reporterId: userId, commentId: target.id } },
       create: {
@@ -255,6 +266,7 @@ export class FeedEngageService {
       },
       update: {},
     });
+    if (!existed) await this.alerts.feedReported(target, text);
   }
 
   /** The post if the viewer may see it (and, with `live`, it is live). */

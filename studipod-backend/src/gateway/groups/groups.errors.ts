@@ -24,12 +24,12 @@ export const planRequired = (): ApiException =>
     message: 'Creating a study group is part of StudiPod Plus.',
   });
 
-export const limitReached = (): ApiException =>
+export const limitReached = (limit: number = GROUP_RULES.maxOwnedGroups): ApiException =>
   new ApiException({
     status: HttpStatus.CONFLICT,
     code: CODES.limitReached,
-    message: `You can be the admin of up to ${GROUP_RULES.maxOwnedGroups} study groups. Delete one or hand it to someone else first.`,
-    meta: { limit: GROUP_RULES.maxOwnedGroups },
+    message: `You can be the admin of up to ${limit} study groups. Delete one or hand it to someone else first.`,
+    meta: { limit },
   });
 
 export const notAllowed = (message = 'Your role in this group doesn’t allow this.'): ApiException =>

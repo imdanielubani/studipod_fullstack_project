@@ -1,3 +1,4 @@
+import type { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { ApiException } from '../../common/exceptions/api.exception';
 import type { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../database/prisma/generated/client';
@@ -60,7 +61,10 @@ function setup(options: { blockedIds?: string[]; viewerId?: string } = {}) {
       count: jest.fn(() => Promise.resolve(1)),
       findMany: jest.fn((): Promise<unknown[]> => Promise.resolve([])),
     },
-    feedReport: { upsert: jest.fn(() => Promise.resolve({})) },
+    feedReport: {
+      findUnique: jest.fn((): Promise<unknown> => Promise.resolve(null)),
+      upsert: jest.fn(() => Promise.resolve({})),
+    },
   };
   const context = {
     viewer: jest.fn((id: string) =>
@@ -69,12 +73,14 @@ function setup(options: { blockedIds?: string[]; viewerId?: string } = {}) {
     fileUrl: jest.fn(() => Promise.resolve('https://files.example/signed')),
   };
   const presenter = { posts: jest.fn(() => Promise.resolve([])) };
+  const alerts = { feedReported: jest.fn(() => Promise.resolve()) };
   const service = new FeedCollectionsService(
     prisma as unknown as PrismaService,
     context as unknown as FeedContextService,
     presenter as unknown as FeedPresenterService,
+    alerts as unknown as AdminAlerts,
   );
-  return { service, prisma, context, presenter };
+  return { service, prisma, context, presenter, alerts };
 }
 
 async function codeOf(promise: Promise<unknown>): Promise<string> {
@@ -289,9 +295,18 @@ describe('FeedCollectionsService', () => {
 
   describe('report', () => {
     it('keeps one report per person, with the reason’s words and the note', async () => {
-      const { service, prisma } = setup();
+      const { service, prisma, alerts } = setup();
       prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
       await service.report(KWAME, 'c-1', 'harassment', '  Names a classmate. ');
+      // The first report tells Feed administrators; a repeat would not.
+      expect(alerts.feedReported).toHaveBeenCalledWith(
+        { type: 'collection', id: 'c-1' },
+        'Harassment or bullying',
+      );
+      prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
+      prisma.feedReport.findUnique.mockResolvedValueOnce({ id: 'r-1' });
+      await service.report(KWAME, 'c-1', 'harassment', '  Names a classmate. ');
+      expect(alerts.feedReported).toHaveBeenCalledTimes(1);
       expect(prisma.feedReport.upsert).toHaveBeenCalledWith({
         where: { reporterId_collectionId: { reporterId: KWAME, collectionId: 'c-1' } },
         create: {

@@ -3,7 +3,8 @@ import { ApiException, COMMON_ERROR_CODES } from '../../common/exceptions/api.ex
 import { PARTNERS_ERROR_CODES as CODES } from './partners.constants';
 
 export interface AllowanceView {
-  readonly limit: number;
+  /** From the candidate's plan; null: unlimited. */
+  readonly limit: number | null;
   readonly used: number;
   readonly resetsAt: string;
 }

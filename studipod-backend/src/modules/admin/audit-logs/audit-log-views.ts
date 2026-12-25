@@ -20,6 +20,7 @@ export const AUDIT_AREAS = [
   { key: 'moderation', label: 'Moderation', prefixes: ['admin.moderation.'] },
   { key: 'feed', label: 'Feed', prefixes: ['admin.feed.'] },
   { key: 'resources', label: 'Resource library', prefixes: ['admin.resources.'] },
+  { key: 'billing', label: 'Billing', prefixes: ['admin.billing.'] },
   { key: 'notifications', label: 'Notifications', prefixes: ['admin.notifications.'] },
   { key: 'emails', label: 'Emails', prefixes: ['admin.emails.'] },
   { key: 'legal', label: 'Legal documents', prefixes: ['admin.legal.'] },

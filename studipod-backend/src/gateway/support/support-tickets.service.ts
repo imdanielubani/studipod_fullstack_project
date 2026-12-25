@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { ApiException } from '../../common/exceptions/api.exception';
 import { PrismaService } from '../../database/prisma.service';
 import {
@@ -38,7 +39,10 @@ const FINISHED: readonly SupportTicketStatus[] = [
  */
 @Injectable()
 export class SupportTicketsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly alerts: AdminAlerts,
+  ) {}
 
   async create(
     userId: string,
@@ -56,6 +60,7 @@ export class SupportTicketsService {
       },
       select: CANDIDATE_TICKET_SELECT,
     });
+    await this.alerts.ticketCreated(ticket.id);
     return ticketView(ticket, false);
   }
 
@@ -173,6 +178,7 @@ export class SupportTicketsService {
         }),
       ]);
     }
+    await this.alerts.supportChanged();
     return this.detail(userId, ticket.id, now);
   }
 

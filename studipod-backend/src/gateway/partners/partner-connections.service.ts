@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { PrismaService } from '../../database/prisma.service';
 import type { Prisma } from '../../database/prisma/generated/client';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
@@ -83,6 +84,7 @@ export class PartnerConnectionsService {
     private readonly storage: ObjectStorage,
     private readonly cases: ModerationCasesService,
     private readonly events: NotificationEvents,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   async partners(userId: string): Promise<{ items: PartnerView[] }> {
@@ -160,6 +162,7 @@ export class PartnerConnectionsService {
     );
     await this.events.blockChanged(userId, body.userId);
     if (alert) await this.events.moderationChanged();
+    if (alert) await this.alerts.moderationReported(alert.caseId, 'block');
   }
 
   /** Unblocks. What Moderation was told stays, marked as unblocked. */
@@ -177,8 +180,8 @@ export class PartnerConnectionsService {
    */
   async report(userId: string, body: ReportDto): Promise<void> {
     await this.existingOther(userId, body.userId);
-    await this.prisma.$transaction(async (tx) => {
-      const caseId = await this.cases.fileCandidateReport(tx, {
+    const caseId = await this.prisma.$transaction(async (tx) => {
+      const filed = await this.cases.fileCandidateReport(tx, {
         reporterId: userId,
         reportedId: body.userId,
         reason: MODERATION_REASON[body.reason],
@@ -187,10 +190,12 @@ export class PartnerConnectionsService {
         messageIds: [],
       });
       if (body.alsoBlock) {
-        await blockIn(tx, this.cases, userId, body.userId, 'partners', { reportCaseId: caseId });
+        await blockIn(tx, this.cases, userId, body.userId, 'partners', { reportCaseId: filed });
       }
+      return filed;
     });
     await this.events.moderationChanged();
+    await this.alerts.moderationReported(caseId);
     if (body.alsoBlock) await this.events.blockChanged(userId, body.userId);
   }
 

@@ -3,6 +3,8 @@ import type { ConfigType } from '@nestjs/config';
 import type { RequestContext } from '../../../common/utils/request-context';
 import { digestsMatch, generateNumericCode, hmacDigest } from '../../../common/utils/secure-token';
 import { jwtConfig } from '../../../config/jwt.config';
+import { planNotFound } from '../../subscriptions/billing.errors';
+import { AdminBillingEntitlementsService } from '../billing/admin-billing-entitlements.service';
 import { PrismaService } from '../../../database/prisma.service';
 import {
   AdminUserAction,
@@ -139,6 +141,7 @@ export class AdminUserActionsService {
     @Inject(jwtConfig.KEY) private readonly jwtSettings: ConfigType<typeof jwtConfig>,
     private readonly content: EmailContentService,
     private readonly twoStep: TwoStepStore,
+    private readonly billing: AdminBillingEntitlementsService,
   ) {}
 
   async start(
@@ -312,8 +315,10 @@ export class AdminUserActionsService {
   }
 
   /**
-   * Users › a profile › Plan: Free or Plus (billing doesn't exist yet). No emailed code; the
-   * reason goes to the audit log. Setting the same plan again changes nothing and isn't audited.
+   * The earlier Free/Plus switch, kept for older consoles: Plus gives a complimentary Plus with
+   * no end date; Free ends their complimentary plans (a paid Stripe subscription isn't touched,
+   * so they may still be on Plus). The console now uses Billing › complimentary plans. No
+   * emailed code; the reason goes to the audit log. Setting the same plan again changes nothing.
    */
   async changePlan(
     admin: AuthenticatedAdministrator,
@@ -330,10 +335,23 @@ export class AdminUserActionsService {
         planUpdatedAt: user.planUpdatedAt?.toISOString() ?? null,
       };
     }
-    const now = new Date();
-    await this.prisma.user.update({
+    if (change.plan === 'plus') {
+      const plus = await this.prisma.billingPlan.findUnique({
+        where: { key: 'plus' },
+        select: { id: true },
+      });
+      if (!plus) throw planNotFound();
+      await this.billing.grant(
+        admin,
+        { userId: user.id, planId: plus.id, days: null, reason: change.reason },
+        context,
+      );
+    } else {
+      await this.billing.endAllFor(admin, user.id, change.reason, context);
+    }
+    const after = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
-      data: { plan, planUpdatedAt: now },
+      select: { plan: true, planUpdatedAt: true },
     });
     await this.audit.record({
       action: ADMIN_USERS_AUDIT.planChanged,
@@ -344,11 +362,15 @@ export class AdminUserActionsService {
       metadata: {
         userId: user.id,
         from: PLAN_TO_API[user.plan],
-        to: change.plan,
+        to: PLAN_TO_API[after.plan],
         reason: change.reason.trim(),
       },
     });
-    return { userId: user.id, plan: change.plan, planUpdatedAt: now.toISOString() };
+    return {
+      userId: user.id,
+      plan: PLAN_TO_API[after.plan],
+      planUpdatedAt: after.planUpdatedAt?.toISOString() ?? null,
+    };
   }
 
   private async apply(

@@ -162,7 +162,7 @@ describe('GET /admin/audit-logs', () => {
   it('rejects filters that are not offered', async () => {
     const admin = await adminWith(t, SUPER, 'Ada', 'Lovelace');
     for (const query of [
-      'area=billing',
+      'area=payments',
       'outcome=maybe',
       'from=12-01-2026',
       `targetId=${USER_ID}`,

@@ -2,6 +2,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
 import { EventNotifications } from '../../src/modules/notifications/event-notifications.service';
 import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
+import { givePlus } from './support/billing-helpers';
 
 // Notices about things people do, against the database: study group changes, @mentions,
 // reactions, a partner waiting in the room and a partner request about to expire.
@@ -66,9 +67,9 @@ async function candidate(firstName: string, lastName: string, plan = 'FREE'): Pr
       firstName,
       lastName,
       emailVerifiedAt: new Date(),
-      plan: plan as 'FREE',
     },
   });
+  if (plan === 'PLUS') await givePlus(t.prisma, user.id);
   const token = (await candidateSessions.start(user, CONTEXT, { persistent: true })).view
     .accessToken;
   return { id: user.id, token };

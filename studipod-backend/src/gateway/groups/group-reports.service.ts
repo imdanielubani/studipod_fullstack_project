@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { PrismaService } from '../../database/prisma.service';
 import {
   Prisma,
@@ -23,6 +24,7 @@ export class GroupReportsService {
     private readonly prisma: PrismaService,
     private readonly events: NotificationEvents,
     private readonly groups: GroupsService,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   async report(userId: string, groupId: string, body: ReportGroupDto): Promise<void> {
@@ -31,15 +33,17 @@ export class GroupReportsService {
     if (body.reason === 'other' && !body.details) {
       throw invalidField('details', 'required', 'Tell us what happened.');
     }
+    let reportId: string;
     try {
-      await this.prisma.groupReport.create({
+      ({ id: reportId } = await this.prisma.groupReport.create({
         data: {
           groupId,
           reporterId: userId,
           reason: REASON_TO_DB[body.reason],
           details: body.details ?? null,
         },
-      });
+        select: { id: true },
+      }));
     } catch (error: unknown) {
       // The partial unique index keeps one open report per person per group.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -48,6 +52,7 @@ export class GroupReportsService {
       throw error;
     }
     await this.events.groupReportsChanged();
+    await this.alerts.groupReported(reportId);
     if (body.alsoLeave && group.role) await this.groups.leave(userId, groupId);
   }
 

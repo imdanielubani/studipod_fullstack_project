@@ -17,6 +17,7 @@ import { AdminDashboardModule } from './modules/admin/dashboard/admin-dashboard.
 import { AdminEmailsModule } from './modules/admin/emails/admin-emails.module';
 import { AdminBookingsModule } from './modules/admin/bookings/admin-bookings.module';
 import { AdminGroupsModule } from './modules/admin/groups/admin-groups.module';
+import { AdminBillingModule } from './modules/admin/billing/admin-billing.module';
 import { AdminFeedModule } from './modules/admin/feed/admin-feed.module';
 import { AdminModerationModule } from './modules/admin/moderation/admin-moderation.module';
 import { AdminNotificationsModule } from './modules/admin/notifications/admin-notifications.module';
@@ -75,6 +76,7 @@ const MS_PER_SECOND = 1000;
     AdminGroupsModule,
     AdminModerationModule,
     AdminFeedModule,
+    AdminBillingModule,
     AdminNotificationsModule,
     AdminAuditLogsModule,
     AdminTeamModule,

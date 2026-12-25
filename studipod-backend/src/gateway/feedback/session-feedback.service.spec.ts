@@ -1,3 +1,4 @@
+import type { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import type { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../database/prisma/generated/client';
 import type { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
@@ -93,6 +94,7 @@ function setup(options: { session?: unknown; row?: Row | null; createFails?: Err
     cases as unknown as ModerationCasesService,
     events as unknown as NotificationEvents,
     storage as unknown as ObjectStorage,
+    { moderationReported: jest.fn() } as unknown as AdminAlerts,
   );
   return { service, prisma, cases, events };
 }

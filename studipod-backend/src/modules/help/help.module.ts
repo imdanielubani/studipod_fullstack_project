@@ -4,6 +4,7 @@ import { AuthenticationModule } from '../authentication/authentication.module';
 import { AdminHelpArticlesService } from './admin-help-articles.service';
 import { AdminHelpController } from './admin-help.controller';
 import { AdminHelpTopicsService } from './admin-help-topics.service';
+import { HelpFeedbackService } from './help-feedback.service';
 import { HelpSeedSync } from './help-seed.sync';
 import { HelpController } from './help.controller';
 import { HelpService } from './help.service';
@@ -15,7 +16,13 @@ import { HelpService } from './help.service';
 @Module({
   imports: [AuthenticationModule, AdminModule],
   controllers: [HelpController, AdminHelpController],
-  providers: [HelpService, AdminHelpTopicsService, AdminHelpArticlesService, HelpSeedSync],
-  exports: [HelpSeedSync],
+  providers: [
+    HelpService,
+    HelpFeedbackService,
+    AdminHelpTopicsService,
+    AdminHelpArticlesService,
+    HelpSeedSync,
+  ],
+  exports: [HelpSeedSync, HelpFeedbackService],
 })
 export class HelpModule {}

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma, type SessionFeedback } from '../../database/prisma/generated/client';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
@@ -118,6 +119,7 @@ export class SessionFeedbackService {
     private readonly cases: ModerationCasesService,
     private readonly events: NotificationEvents,
     private readonly storage: ObjectStorage,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   async state(userId: string, sessionId: string, now = new Date()): Promise<FeedbackStateView> {
@@ -137,8 +139,9 @@ export class SessionFeedbackService {
     if (status === 'unavailable') throw feedbackUnavailable();
     if (status === 'closed') throw feedbackClosed(feedbackClosesAt(session.endsAt));
     this.checkReport(session, userId, body.report);
+    let caseId: string | null;
     try {
-      await this.prisma.$transaction(async (tx) => {
+      caseId = await this.prisma.$transaction(async (tx) => {
         await tx.sessionFeedback.create({
           data: {
             sessionId,
@@ -148,7 +151,7 @@ export class SessionFeedbackService {
             createdAt: now,
           },
         });
-        if (body.report) await this.fileReport(tx, userId, body.report, now);
+        return body.report ? this.fileReport(tx, userId, body.report, now) : null;
       });
     } catch (error: unknown) {
       if (isUniqueViolation(error)) throw feedbackAlreadyGiven();
@@ -165,6 +168,7 @@ export class SessionFeedbackService {
       data: { readAt: now },
     });
     if (body.report) await this.events.moderationChanged();
+    if (caseId) await this.alerts.moderationReported(caseId);
     return this.state(userId, sessionId, now);
   }
 
@@ -181,15 +185,16 @@ export class SessionFeedbackService {
       throw feedbackEditClosed(feedbackEditableUntil(given.createdAt));
     if (body.report && given.reportedAt) throw feedbackAlreadyReported();
     this.checkReport(session, userId, body.report);
-    await this.prisma.$transaction(async (tx) => {
+    const caseId = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.sessionFeedback.updateMany({
         where: { id: given.id, ...(body.report ? { reportedAt: null } : {}) },
         data: { ...fieldsOf(body), ...(body.report ? { reportedAt: now } : {}) },
       });
       if (count === 0) throw feedbackAlreadyReported();
-      if (body.report) await this.fileReport(tx, userId, body.report, now);
+      return body.report ? this.fileReport(tx, userId, body.report, now) : null;
     });
     if (body.report) await this.events.moderationChanged();
+    if (caseId) await this.alerts.moderationReported(caseId);
     return this.state(userId, sessionId, now);
   }
 
@@ -235,8 +240,8 @@ export class SessionFeedbackService {
     reporterId: string,
     report: FeedbackReportDto,
     now: Date,
-  ): Promise<void> {
-    await this.cases.fileCandidateReport(
+  ): Promise<string> {
+    return this.cases.fileCandidateReport(
       tx,
       {
         reporterId,

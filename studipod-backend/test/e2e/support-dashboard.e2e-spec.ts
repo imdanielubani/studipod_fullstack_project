@@ -272,8 +272,8 @@ describe('Admin dashboard', () => {
       totalUsers: { tracked: true, value: 3, newLast30Days: 2 },
       activeUsers: { tracked: true, value: 2, percentOfUsers: 67 },
       newRegistrations: { tracked: true, value: 2, previous30Days: 1 },
-      activeSubscriptions: { tracked: false },
-      monthlyRecurringRevenue: { tracked: false },
+      activeSubscriptions: { tracked: true, value: 0 },
+      monthlyRecurringRevenue: { tracked: true, valueCents: 0, currency: 'usd' },
       studySessions: { tracked: true, value: 0 },
       videoMinutes: { tracked: false },
       openTickets: { tracked: true, value: 3, overdue: 1 },
@@ -288,7 +288,7 @@ describe('Admin dashboard', () => {
       priority: 'urgent',
       overdue: true,
     });
-    expect(view.recentPayments).toEqual({ tracked: false });
+    expect(view.recentPayments).toEqual({ tracked: true, items: [] });
     expect(view.activity.items[0]).toMatchObject({
       administrator: {
         name: 'Grace Hopper',

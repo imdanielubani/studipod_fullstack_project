@@ -12,6 +12,7 @@ import {
   WEBAPP_ORIGIN,
   type TestApp,
 } from './support/test-app';
+import { givePlus } from './support/billing-helpers';
 
 const API = '/api/v1';
 const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
@@ -118,9 +119,10 @@ async function candidate(
       firstName,
       lastName,
       emailVerifiedAt: options.verified === false ? null : new Date(),
-      plan: options.plan ?? 'FREE',
+      plan: 'FREE',
     },
   });
+  if (options.plan === 'PLUS') await givePlus(t.prisma, user.id);
   if (options.exams) {
     await t.prisma.candidateOnboarding.create({
       data: {
@@ -1580,7 +1582,7 @@ describe('Account erasure and groups', () => {
       role: 'moderator',
     });
     // Their reports go with the account; reports about their groups stay.
-    await t.prisma.user.update({ where: { id: moderator.id }, data: { plan: 'PLUS' } });
+    await givePlus(t.prisma, moderator.id);
     const elsewhere = await createGroup(moderator, { name: 'Pharmacology nights' });
     expect(
       (await call('POST', `/groups/${elsewhere.id}/report`, owner.token, { reason: 'spam' }))

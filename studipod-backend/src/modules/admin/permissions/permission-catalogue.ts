@@ -104,6 +104,11 @@ export const PERMISSION_CATALOGUE = [
   },
   { key: 'billing.view', description: 'See subscriptions and payments' },
   { key: 'plans.manage', description: 'Change plans and prices' },
+  {
+    key: 'billing.manage',
+    description:
+      'Cancel or resume subscriptions, refund payments (with an emailed code), give complimentary plans and change billing settings',
+  },
   { key: 'admins.view', description: 'See administrator accounts and roles' },
   {
     key: 'admins.manage',
@@ -151,6 +156,7 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'resources.manage',
   'billing.view',
   'plans.manage',
+  'billing.manage',
   'admins.view',
   'admins.manage',
   'security.view',

@@ -8,6 +8,7 @@ import { AppModule } from '../../../src/app.module';
 import { configureApp, createFastifyAdapter } from '../../../src/bootstrap';
 import { PrismaService } from '../../../src/database/prisma.service';
 import { CatalogueStore } from '../../../src/modules/catalogue/catalogue-store.service';
+import { BillingSeedSync } from '../../../src/modules/subscriptions/billing-seed.sync';
 import { FirebaseAuthVerifier } from '../../../src/integrations/firebase/firebase-auth';
 import { GoogleSignInVerifier } from '../../../src/integrations/google/google-sign-in';
 import type { SignInVerification } from '../../../src/integrations/sign-in-identity';
@@ -255,12 +256,18 @@ export interface TestApp {
   readonly google: FakeGoogleVerifier;
 }
 
-export async function createTestApp(): Promise<TestApp> {
+/** Extra providers to replace for one spec (for example the Stripe gateway). */
+export type TestOverrides = ReadonlyArray<{
+  readonly provide: unknown;
+  readonly useValue: unknown;
+}>;
+
+export async function createTestApp(overrides: TestOverrides = []): Promise<TestApp> {
   const email = new CapturingEmailService();
   const storage = new MemoryObjectStorage();
   const firebase = new FakeFirebaseVerifier();
   const google = new FakeGoogleVerifier();
-  const moduleRef = await Test.createTestingModule({
+  let builder = Test.createTestingModule({
     // AuthenticationModule exports the guards' dependencies, as it will for feature modules.
     // DataExportModule runs in the worker; it is loaded here so tests can build an export.
     imports: [AppModule, AuthenticationModule, DataExportModule],
@@ -273,8 +280,11 @@ export async function createTestApp(): Promise<TestApp> {
     .overrideProvider(FirebaseAuthVerifier)
     .useValue(firebase)
     .overrideProvider(GoogleSignInVerifier)
-    .useValue(google)
-    .compile();
+    .useValue(google);
+  for (const override of overrides) {
+    builder = builder.overrideProvider(override.provide).useValue(override.useValue);
+  }
+  const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(0));
   await configureApp(app);
@@ -344,6 +354,11 @@ export async function resetState({
   );
   for (const statement of catalogueSeed()) await prisma.$executeRawUnsafe(statement);
   app.get(CatalogueStore).invalidate();
+  // Billing: the starter plans again (a test may have changed them) and no Stripe events seen.
+  await prisma.$executeRawUnsafe(
+    'TRUNCATE TABLE billing_plans, billing_webhook_events, billing_settings CASCADE',
+  );
+  await app.get(BillingSeedSync).sync();
   app.get(NotificationSettingsStore, { strict: false }).invalidate();
   const prefix = redis.options.keyPrefix ?? '';
   const keys = await redis.keys(`${prefix}*`);

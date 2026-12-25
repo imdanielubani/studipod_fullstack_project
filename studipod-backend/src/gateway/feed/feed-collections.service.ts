@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AdminAlerts } from '../../modules/admin/bell/admin-alerts.service';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma, type FeedCollection } from '../../database/prisma/generated/client';
 import {
@@ -96,6 +97,7 @@ export class FeedCollectionsService {
     private readonly prisma: PrismaService,
     private readonly context: FeedContextService,
     private readonly presenter: FeedPresenterService,
+    private readonly alerts: AdminAlerts,
   ) {}
 
   /** A person's collections, oldest first, as the viewer sees them. */
@@ -215,6 +217,10 @@ export class FeedCollectionsService {
     });
     if (shown === 0) throw collectionNotFound();
     const details = note?.trim() ? note.trim() : null;
+    const existed = await this.prisma.feedReport.findUnique({
+      where: { reporterId_collectionId: { reporterId: userId, collectionId } },
+      select: { id: true },
+    });
     await this.prisma.feedReport.upsert({
       where: { reporterId_collectionId: { reporterId: userId, collectionId } },
       create: {
@@ -226,6 +232,12 @@ export class FeedCollectionsService {
       },
       update: {},
     });
+    if (!existed) {
+      await this.alerts.feedReported(
+        { type: 'collection', id: collectionId },
+        FEED_REPORT_REASONS[reason],
+      );
+    }
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────────────
