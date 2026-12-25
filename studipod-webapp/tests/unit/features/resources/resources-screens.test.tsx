@@ -85,12 +85,39 @@ const titles = async () => {
     .map((heading) => heading.textContent);
 };
 
-/** What a Label: Value filter button shows (its select is invisible on top). */
-const shownOn = (select: HTMLElement) =>
-  Array.from(select.parentElement!.querySelectorAll('span[aria-hidden]'))
-    .map((node) => node.textContent)
-    .filter(Boolean)
-    .join(' ');
+const FILTER_LABELS = ['Exam', 'Category', 'Type', 'From', 'Sort by'] as const;
+type FilterLabel = (typeof FILTER_LABELS)[number];
+
+/** A filter menu's field (the Find partners select): named by its label, then its value. */
+const menu = (label: FilterLabel) =>
+  screen.getByRole('button', { name: new RegExp(`^${label} `) }) as HTMLButtonElement;
+
+/** What a filter menu shows while closed. */
+const shownOn = (label: FilterLabel) => menu(label).textContent;
+
+/** Opens a filter menu and returns its rows. */
+async function optionsOf(label: FilterLabel): Promise<string[]> {
+  fireEvent.click(menu(label));
+  const options = await screen.findAllByRole('option');
+  const labels = options.map((option) => option.querySelector('span')?.textContent ?? '');
+  fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+  return labels;
+}
+
+/** Picks a row in one of the filter menus. */
+async function choose(label: FilterLabel, row: string): Promise<void> {
+  fireEvent.click(menu(label));
+  const options = await screen.findAllByRole('option');
+  const option = options.find((entry) => entry.querySelector('span')?.textContent === row);
+  if (!option) throw new Error(`No “${row}” in the ${label} menu`);
+  fireEvent.click(option);
+}
+
+/** The calls for the library itself (not the three Recommended picks). */
+const libraryCalls = (list: { mock: { calls: unknown[][] } }) =>
+  list.mock.calls
+    .map(([query]) => query as Record<string, unknown>)
+    .filter((query) => query.pageSize !== 3);
 
 const fileOf = (name: string, size: number, type = 'application/pdf') => {
   const file = new File(['x'], name, { type });
@@ -130,36 +157,32 @@ beforeEach(() => {
 });
 
 describe('Resource library', () => {
-  it('starts on My exams, then shows every resource, searches and filters', async () => {
+  it('shows every resource by default, then searches and filters', async () => {
+    const list = vi.spyOn(api, 'list');
     renderLibrary();
-    expect(screen.getByRole('button', { name: 'My exams' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
-    expect(await titles()).not.toContain('SQE1 Contract Law Essentials');
-    const list = await grid();
-    expect(within(list).getByText('All Health exams')).toBeTruthy();
-    expect(within(list).getAllByText('StudiPod team').length).toBeGreaterThan(0);
-    expect(within(list).getByText('Amara Nwosu')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'My exams' }));
-    await waitFor(async () => expect(await titles()).toContain('SQE1 Contract Law Essentials'));
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+    expect(await titles()).toContain('SQE1 Contract Law Essentials');
+    expect(libraryCalls(list)[0]).not.toHaveProperty('myExams');
+    const cards = await grid();
+    expect(within(cards).getByText('All Health exams')).toBeTruthy();
+    expect(within(cards).getAllByText('StudiPod team').length).toBeGreaterThan(0);
+    expect(within(cards).getByText('Amara Nwosu')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Search resources'), { target: { value: 'contract' } });
     await waitFor(async () => expect(await titles()).toEqual(['SQE1 Contract Law Essentials']));
 
     fireEvent.change(screen.getByLabelText('Search resources'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'powerpoint' } });
+    await choose('Type', 'PowerPoint');
     await waitFor(async () =>
       expect(await titles()).toEqual(['Twelve Week Study Planning Toolkit']),
     );
 
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: 'community' } });
+    await choose('Type', 'Any type');
+    await choose('From', 'Candidates');
     await waitFor(async () => expect(await titles()).toHaveLength(2));
 
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: 'studipod' } });
-    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'downloads' } });
+    await choose('From', 'StudiPod team');
+    await choose('Sort by', 'Most downloaded');
     await waitFor(async () =>
       expect(await titles()).toEqual([
         'PLAB 1 High Yield Revision Checklist',
@@ -183,27 +206,34 @@ describe('Resource library', () => {
     ];
     renderLibrary();
     await waitFor(async () => expect(await titles()).toHaveLength(20));
-    expect(screen.getByText('Page 1 of 2 · 24 resources')).toBeTruthy();
+    expect(screen.getByText('Page 1 of 2 · 25 resources')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(screen.getByText('Page 2 of 2 · 24 resources')).toBeTruthy());
-    expect(await titles()).toHaveLength(4);
+    await waitFor(() => expect(screen.getByText('Page 2 of 2 · 25 resources')).toBeTruthy());
+    expect(await titles()).toHaveLength(5);
   });
 
-  it('explains what to do when the candidate has no exams yet', async () => {
+  it('shows every resource, without recommendations, when the candidate has no exams', async () => {
+    const mock = createMockResourcesApi();
+    const list = vi.spyOn(mock, 'list');
     api = {
-      ...createMockResourcesApi(),
-      options: () => Promise.resolve({ exams: [], categories: [], myExamIds: [] }),
+      ...mock,
+      options: async () => ({ ...(await mock.options()), myExamIds: [] }),
     };
     renderLibrary();
-    expect(await screen.findByRole('heading', { name: 'Add your exams first' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to My exams' }).getAttribute('href')).toBe(
-      '/my-exams',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Show every resource' }));
-    await waitFor(async () => expect(await titles()).toContain('SQE1 Contract Law Essentials'));
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+    expect(screen.queryByRole('region', { name: 'Recommended for you' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'All resources' })).toBeNull();
+    expect(list.mock.calls.some(([query]) => query.myExams)).toBe(false);
+  });
+
+  it('has no My exams filter', async () => {
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+    expect(screen.queryByRole('button', { name: /My exams/ })).toBeNull();
+    expect(screen.queryByText('My exams')).toBeNull();
   });
 
   it('shows an error with Try again', async () => {
@@ -231,12 +261,12 @@ describe('Resource library', () => {
     expect(screen.getByText('Reference ABCDEF12')).toBeTruthy();
     fails = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
   });
 
   it('downloads through the signed link and shows the new count', async () => {
     renderLibrary();
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
     const list = await grid();
     expect(within(list).getByText(/42 downloads/)).toBeTruthy();
     fireEvent.click(
@@ -279,14 +309,27 @@ describe('Resource library', () => {
       expect.objectContaining({ myExams: true, sort: 'downloads', page: 1, pageSize: 3 }),
     );
     expect(screen.getByRole('heading', { level: 2, name: 'All resources' })).toBeTruthy();
-    // The library below leaves the picks out.
-    await waitFor(async () => expect(await titles()).toEqual(['ECG Patterns I Keep Forgetting']));
+    // The library below leaves the picks out, and asks for every resource.
+    await waitFor(async () =>
+      expect(await titles()).toEqual([
+        'ECG Patterns I Keep Forgetting',
+        'SQE1 Contract Law Essentials',
+      ]),
+    );
+    expect(libraryCalls(list).every((query) => !('myExams' in query))).toBe(true);
+    // Recommended for you sits above All resources.
+    expect(
+      section.compareDocumentPosition(screen.getByRole('list', { name: 'Resources' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('drops the All resources heading when every resource on the page is a pick', async () => {
     api = createMockResourcesApi();
     const state = mockResourcesState();
-    state.resources = state.resources.filter((item) => item.id !== 'r-my-ecg');
+    state.resources = state.resources.filter(
+      (item) => item.id !== 'r-my-ecg' && item.id !== 'r-sqe-contract',
+    );
     renderLibrary();
     const picks = await screen.findByRole('list', { name: 'Recommended for you' });
     expect(within(picks).getAllByRole('article')).toHaveLength(3);
@@ -321,24 +364,24 @@ describe('Resource library', () => {
     fireEvent.change(screen.getByLabelText('Search resources'), { target: { value: '' } });
     await screen.findByRole('region', { name: 'Recommended for you' });
 
-    for (const [label, value] of [
-      ['Type', 'pdf'],
-      ['From', 'community'],
-      ['Sort by', 'downloads'],
-      ['Exam', 'gb-plab-1'],
-      ['Category', 'health'],
+    for (const [label, row, back] of [
+      ['Type', 'PDF', 'Any type'],
+      ['From', 'Candidates', 'Everyone'],
+      ['Sort by', 'Most downloaded', 'Newest'],
+      ['Exam', 'PLAB 1', 'Any exam'],
+      ['Category', 'Health', 'Any category'],
     ] as const) {
-      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      await choose(label, row);
       expect(region()).toBeNull();
-      fireEvent.change(screen.getByLabelText(label), {
-        target: { value: label === 'Sort by' ? 'newest' : '' },
-      });
+      expect(screen.queryByRole('heading', { name: 'All resources' })).toBeNull();
+      await choose(label, back);
       await screen.findByRole('region', { name: 'Recommended for you' });
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'My exams' }));
+    await choose('Type', 'Word');
     expect(region()).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'All resources' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await screen.findByRole('region', { name: 'Recommended for you' });
   });
 
   it('hides the recommendations on page 2 and on My uploads', async () => {
@@ -358,9 +401,9 @@ describe('Resource library', () => {
     await screen.findByRole('region', { name: 'Recommended for you' });
     // Page 1 leaves the 3 picks out of the grid but still counts them.
     await waitFor(async () => expect(await titles()).toHaveLength(17));
-    expect(screen.getByText('Page 1 of 2 · 24 resources')).toBeTruthy();
+    expect(screen.getByText('Page 1 of 2 · 25 resources')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(screen.getByText('Page 2 of 2 · 24 resources')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Page 2 of 2 · 25 resources')).toBeTruthy());
     expect(screen.queryByRole('region', { name: 'Recommended for you' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'My uploads' }));
@@ -378,15 +421,15 @@ describe('Resource library', () => {
           : mock.list(query),
     };
     renderLibrary();
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
     expect(screen.queryByRole('region', { name: 'Recommended for you' })).toBeNull();
   });
 
   it('shows the file type as an icon only, with a name for screen readers', async () => {
     renderLibrary();
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
     const list = await grid();
-    expect(within(list).getAllByRole('img', { name: 'PDF document' }).length).toBe(2);
+    expect(within(list).getAllByRole('img', { name: 'PDF document' }).length).toBe(3);
     expect(within(list).getByRole('img', { name: 'Word document' })).toBeTruthy();
     expect(within(list).getByRole('img', { name: 'PowerPoint presentation' })).toBeTruthy();
     expect(within(list).queryByText('PDF')).toBeNull();
@@ -408,43 +451,128 @@ describe('Resource library', () => {
     ).toBe('PLAB 1');
   });
 
-  it('shows Exam and Category as Label: Value buttons, and Category narrows the exams', async () => {
+  it('uses the Find partners menu for all five filters, in one row on desktop', async () => {
     renderLibrary();
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
-    const exam = screen.getByLabelText('Exam') as HTMLSelectElement;
-    const category = screen.getByLabelText('Category') as HTMLSelectElement;
-    const examButton = exam.parentElement!;
-    expect(shownOn(exam)).toBe('Exam: All');
-    expect(shownOn(category)).toBe('Category: All');
-    expect(examButton.className).toContain('w-full');
-    expect(examButton.className).toContain('md:w-auto');
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+    const fields = FILTER_LABELS.map((label) => menu(label));
+    const row = fields[0]!.closest('.grid')!;
+    for (const field of fields) {
+      expect(field.getAttribute('aria-haspopup')).toBe('listbox');
+      expect(row.contains(field)).toBe(true);
+      // The same field as Find partners: 48px on phones, 44px from tablets.
+      expect(field.className).toBe(fields[0]!.className);
+      expect(field.className).toContain('h-12');
+      expect(field.className).toContain('md:h-11');
+    }
+    expect(row.className).toContain('grid-cols-1');
+    expect(row.className).toContain('min-[480px]:grid-cols-2');
+    expect(row.className).toContain('md:grid-cols-3');
+    expect(row.className).toContain('xl:grid-cols-5');
+    expect(row.contains(screen.getByLabelText('Search resources'))).toBe(false);
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'My exams' }));
-    fireEvent.change(exam, { target: { value: 'gb-sqe1' } });
-    expect(shownOn(exam)).toBe('Exam: SQE1');
-    await waitFor(async () => expect(await titles()).toEqual(['SQE1 Contract Law Essentials']));
-
-    fireEvent.change(category, { target: { value: 'health' } });
-    expect(shownOn(category)).toBe('Category: Health');
-    expect(exam.value).toBe('');
-    expect(shownOn(exam)).toBe('Exam: All');
-    expect(Array.from(exam.options).map((option) => option.textContent)).toEqual([
-      'Any exam',
-      'PLAB 1',
-      'Final FRCA',
-    ]);
+    expect(shownOn('Exam')).toBe('Any exam');
+    expect(shownOn('Category')).toBe('Any category');
+    expect(shownOn('Type')).toBe('Any type');
+    expect(shownOn('From')).toBe('Everyone');
+    expect(shownOn('Sort by')).toBe('Newest');
+    expect(await optionsOf('Type')).toEqual(['Any type', 'PDF', 'Word', 'PowerPoint']);
+    expect(await optionsOf('From')).toEqual(['Everyone', 'StudiPod team', 'Candidates']);
+    expect(await optionsOf('Sort by')).toEqual(['Newest', 'Most downloaded']);
+    expect(await optionsOf('Category')).toEqual(['Any category', 'Health', 'Law']);
+    expect(await optionsOf('Exam')).toEqual(['Any exam', 'PLAB 1', 'Final FRCA', 'SQE1']);
   });
 
-  it('keeps My exams, Type, From and Sort by together in the row under the search', async () => {
+  it('narrows the exams to the chosen category, clearing an exam outside it', async () => {
     renderLibrary();
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
-    const row = screen.getByRole('button', { name: 'My exams' }).parentElement!;
-    for (const label of ['Type', 'From', 'Sort by']) {
-      expect(row.contains(screen.getByLabelText(label))).toBe(true);
-    }
-    expect(row.contains(screen.getByLabelText('Exam'))).toBe(false);
-    expect(row.className).toContain('grid-cols-2');
-    expect(row.className).toContain('md:grid-cols-[auto_repeat(3,minmax(0,200px))]');
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+
+    await choose('Exam', 'SQE1');
+    expect(shownOn('Exam')).toBe('SQE1');
+    await waitFor(async () => expect(await titles()).toEqual(['SQE1 Contract Law Essentials']));
+
+    await choose('Category', 'Health');
+    expect(shownOn('Category')).toBe('Health');
+    expect(shownOn('Exam')).toBe('Any exam');
+    expect(await optionsOf('Exam')).toEqual(['Any exam', 'PLAB 1', 'Final FRCA']);
+
+    // An exam inside the new category stays chosen.
+    await choose('Exam', 'PLAB 1');
+    await choose('Category', 'Any category');
+    expect(shownOn('Exam')).toBe('PLAB 1');
+    await choose('Category', 'Health');
+    expect(shownOn('Exam')).toBe('PLAB 1');
+  });
+
+  it('searches the exam menu when the list is long', async () => {
+    const mock = createMockResourcesApi();
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      id: `exam-${index}`,
+      name: `Exam number ${index + 1}`,
+      categoryId: 'health',
+      countryCode: 'GB',
+      topics: [],
+    }));
+    api = withoutPicks({
+      ...mock,
+      options: async () => {
+        const options = await mock.options();
+        return { ...options, exams: [...options.exams, ...many] };
+      },
+    });
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+    fireEvent.click(menu('Exam'));
+    const search = await screen.findByRole('combobox', { name: 'Search exams' });
+    fireEvent.change(search, { target: { value: 'number 12' } });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('option').map((option) => option.querySelector('span')?.textContent),
+      ).toEqual(['Exam number 12']),
+    );
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(await screen.findByText('No exams match “zzz”.')).toBeTruthy();
+    // Touch screens never get the keyboard pushed up: the search waits for a tap.
+    expect(search.hasAttribute('autofocus')).toBe(false);
+  });
+
+  it('shows Clear filters once anything is set, and it resets every filter', async () => {
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+    const clearLink = () =>
+      within(screen.getByRole('group', { name: 'Filter resources' })).queryByRole('button', {
+        name: 'Clear filters',
+      });
+    expect(clearLink()).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Search resources'), { target: { value: 'notes' } });
+    await choose('Type', 'PDF');
+    await choose('From', 'Candidates');
+    await choose('Sort by', 'Most downloaded');
+    await choose('Category', 'Health');
+    fireEvent.click(clearLink()!);
+
+    expect((screen.getByLabelText('Search resources') as HTMLInputElement).value).toBe('');
+    expect(shownOn('Type')).toBe('Any type');
+    expect(shownOn('From')).toBe('Everyone');
+    expect(shownOn('Sort by')).toBe('Newest');
+    expect(shownOn('Category')).toBe('Any category');
+    expect(clearLink()).toBeNull();
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+
+    // Sorting alone counts too.
+    await choose('Sort by', 'Most downloaded');
+    expect(clearLink()!).toBeTruthy();
+  });
+
+  it('offers Clear filters when nothing matches', async () => {
+    renderLibrary();
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
+    fireEvent.change(screen.getByLabelText('Search resources'), { target: { value: 'zzzz' } });
+    expect(await screen.findByRole('heading', { name: 'Nothing matches' })).toBeTruthy();
+    const clears = screen.getAllByRole('button', { name: 'Clear filters' });
+    fireEvent.click(clears[clears.length - 1]!);
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
   });
 
   it('lays the cards out one, two then three across', async () => {
@@ -467,7 +595,7 @@ describe('Resource library', () => {
 describe('Add resource', () => {
   const openDialog = async () => {
     renderLibrary();
-    await waitFor(async () => expect(await titles()).toHaveLength(4));
+    await waitFor(async () => expect(await titles()).toHaveLength(5));
     fireEvent.click(screen.getAllByRole('button', { name: 'Add resource' })[0]!);
     return screen.findByRole('dialog');
   };

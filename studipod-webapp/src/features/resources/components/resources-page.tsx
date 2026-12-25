@@ -1,11 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useDeferredValue, useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import { PageIntro } from '@/components/layout/page-intro';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
@@ -53,9 +52,9 @@ const referenceOf = (error: unknown) =>
   isApiError(error) ? error.requestId?.slice(0, 8).toUpperCase() : undefined;
 
 /**
- * Resources: the library every candidate shares (search, filters with My exams selected,
- * sort, pages) and My uploads (edit and delete), with Add resource. The tab lives in the
- * address (`/resources?tab=mine`).
+ * Resources: the library every candidate shares (Recommended for you from My exams above
+ * All resources, with search, filters, sort and pages) and My uploads (edit and delete),
+ * with Add resource. The tab lives in the address (`/resources?tab=mine`).
  */
 export function ResourcesPage({
   initialTab,
@@ -181,7 +180,7 @@ export function ResourcesPage({
   );
 }
 
-/** How many My exams picks sit above the library. */
+/** How many picks for the candidate's exams sit above All resources. */
 const RECOMMENDED_COUNT = 3;
 
 type DownloadFlow = ReturnType<typeof useDownloadFlow>;
@@ -197,11 +196,11 @@ function LibraryPanel({
 }) {
   const t = useTranslations('Resources.states');
   const pageT = useTranslations('Resources');
+  const filterT = useTranslations('Resources.filters');
   const topRef = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const search = useDeferredValue(filters.search);
-  const hasNoExams = filters.myExams && options !== undefined && options.myExamIds.length === 0;
   const canRecommend = page === 1 && isDefaultView(filters) && (options?.myExamIds.length ?? 0) > 0;
   const picksQuery = useResourceLibrary(
     { myExams: true, sort: 'downloads', page: 1, pageSize: RECOMMENDED_COUNT },
@@ -214,7 +213,6 @@ function LibraryPanel({
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
     ...(filters.type ? { type: filters.type } : {}),
     ...(filters.source ? { source: filters.source } : {}),
-    ...(filters.myExams ? { myExams: true } : {}),
     sort: filters.sort,
     page,
   });
@@ -225,26 +223,6 @@ function LibraryPanel({
   };
 
   const body = (() => {
-    if (hasNoExams) {
-      return (
-        <ResourcesStateCard icon="book" title={t('noExamsTitle')} body={t('noExamsBody')}>
-          <Link
-            href={SHELL_ROUTES.myExams}
-            className={cn(buttonVariants({ size: 'md' }), 'h-12 md:h-10')}
-          >
-            {t('noExamsAction')}
-          </Link>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => change({ myExams: false })}
-            className="h-12 md:h-10"
-          >
-            {t('showAll')}
-          </Button>
-        </ResourcesStateCard>
-      );
-    }
     if (library.isError) {
       return (
         <ResourcesError
@@ -256,16 +234,15 @@ function LibraryPanel({
     }
     if (!library.data) return <ResourcesLoading />;
     if (library.data.items.length === 0) {
-      const isNarrowed = hasNarrowing(filters) || filters.myExams;
-      return isNarrowed ? (
+      return hasNarrowing(filters) ? (
         <ResourcesStateCard icon="search" title={t('noResultsTitle')} body={t('noResultsBody')}>
           <Button
             variant="secondary"
             size="md"
-            onClick={() => change({ ...DEFAULT_FILTERS, myExams: false })}
+            onClick={() => change(DEFAULT_FILTERS)}
             className="h-12 md:h-10"
           >
-            {t('showAll')}
+            {filterT('clear')}
           </Button>
         </ResourcesStateCard>
       ) : (

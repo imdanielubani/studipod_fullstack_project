@@ -50,29 +50,35 @@
     "open": "Open",
     "filters": {
       "label": "Filter resources",
-      "menuLabel": "{label}:",
-      "all": "All",
       "searchLabel": "Search resources",
       "searchPlaceholder": "Search titles and descriptions",
-      "myExams": "My exams",
       "exam": "Exam",
       "anyExam": "Any exam",
+      "examSheet": "Choose an exam",
+      "examSearch": "Search exams",
+      "examMore": "{count, plural, one {Type to find # more exam} other {Type to find # more exams}}",
+      "examNoResults": "No exams match “{query}”.",
       "category": "Category",
       "anyCategory": "Any category",
+      "categorySheet": "Choose a category",
       "type": "Type",
       "anyType": "Any type",
+      "typeSheet": "Choose a file type",
       "source": "From",
       "anySource": "Everyone",
+      "sourceSheet": "Choose who added it",
       "sources": {
         "studipod": "StudiPod team",
         "community": "Candidates"
       },
       "sort": "Sort by",
+      "sortSheet": "Sort resources by",
       "sorts": {
         "newest": "Newest",
         "downloads": "Most downloaded"
       },
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "close": "Close"
     },
     "pagination": {
       "label": "Pages",
@@ -90,10 +96,6 @@
       "emptyBody": "Be the first to share study notes, slides or practice questions.",
       "noResultsTitle": "Nothing matches",
       "noResultsBody": "Try other words or clear the filters.",
-      "noExamsTitle": "Add your exams first",
-      "noExamsBody": "Resources for your exams show here. Add an exam in My exams, or turn off My exams to see every resource.",
-      "noExamsAction": "Go to My exams",
-      "showAll": "Show every resource",
       "mineEmptyTitle": "You haven’t added any resources",
       "mineEmptyBody": "Share a PDF, Word or PowerPoint file to help other candidates with the same exam.",
       "notFoundTitle": "This resource isn’t available",
