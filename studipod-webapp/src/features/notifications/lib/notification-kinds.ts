@@ -182,6 +182,8 @@ const KINDS: Record<string, KindStyle> = {
     tile: 'bg-warning-bg',
     tint: 'text-icon-warning',
   },
+  // A StudiPod team resource for one of your exams: opens it in the Resource library.
+  'resource.added': { ...UPDATE, icon: 'folder' },
   'session.feedback': {
     ...SESSION,
     icon: 'sparkle',

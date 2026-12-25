@@ -9,30 +9,15 @@ import { useEffect, useId, useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { helpArticleHref } from '@/features/help/lib/help-format';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import {
-  articleHref,
-  HELP_CONTACT,
-  searchHref,
-  type ArticleText,
-  type HelpArticleId,
-} from '../../lib/help-articles';
+import { HELP_CONTACT, searchHref } from '../../lib/help-articles';
 import { useSupportTicketsStore } from '../../lib/support-tickets-store';
 
 /** Home with its intro replaying, for "Take the tour again". */
 export const TOUR_HREF = `${SHELL_ROUTES.home}?preview=tour` as Route;
-
-/** The text of an article, from the Help messages. */
-export function useArticleText(): (id: HelpArticleId) => ArticleText {
-  const t = useTranslations('Help.articles');
-  return (id) => ({
-    title: t(`${id}.title`),
-    summary: t(`${id}.summary`),
-    sections: t.raw(`${id}.sections`) as ArticleText['sections'],
-  });
-}
 
 /** Search help: a 48px field with the search icon; Enter opens the results. */
 export function HelpSearch({ initialQuery = '' }: { initialQuery?: string }) {
@@ -91,10 +76,10 @@ export function HelpSearch({ initialQuery = '' }: { initialQuery?: string }) {
 }
 
 /** A link to an article, as listed under a topic or in Related. */
-export function ArticleLink({ id, title }: { id: HelpArticleId; title: string }) {
+export function ArticleLink({ slug, title }: { slug: string; title: string }) {
   return (
     <Link
-      href={articleHref(id)}
+      href={helpArticleHref(slug)}
       className="group -mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-body-md text-link transition-colors duration-150 ease-out hover:bg-brand-soft focus-visible:shadow-focus focus-visible:outline-none"
     >
       <ShellIcon name="book" size={16} className="shrink-0 text-icon-brand" />

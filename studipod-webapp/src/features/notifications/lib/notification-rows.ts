@@ -20,6 +20,7 @@ export const NOTIFICATION_SECTIONS = [
   'partners',
   'messagesGroups',
   'feed',
+  'resources',
   'accountBilling',
 ] as const;
 export type NotificationSection = (typeof NOTIFICATION_SECTIONS)[number];
@@ -69,6 +70,7 @@ export const ROW_IDS = [
   'groupInvitations',
   'groupUpdates',
   'feedActivity',
+  'newResources',
   'videoMinutes',
   'payments',
   'security',
@@ -121,6 +123,8 @@ export const NOTIFICATION_ROWS: readonly NotificationRow[] = [
   row('groupUpdates', 'messagesGroups', ['groups'], { extra: 'digest' }),
   // Likes, comments and replies on your posts, reels and comments: never emailed.
   row('feedActivity', 'feed', ['feed'], { never: ['email'] }),
+  // A StudiPod team resource for one of your exams (email starts off).
+  row('newResources', 'resources', ['resources']),
   row('videoMinutes', 'accountBilling', ['billing']),
   // Receipts always come by email.
   row('payments', 'accountBilling', ['billing'], { always: ['email'] }),

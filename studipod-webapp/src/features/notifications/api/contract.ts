@@ -108,6 +108,8 @@ export const PREFERENCE_GROUPS = [
   'updates',
   /** Likes, comments and replies on your posts, reels and comments (in-app and push). */
   'feed',
+  /** New StudiPod team resources for your exams in the Resource library (email off at first). */
+  'resources',
   /** Video minutes, plan changes, receipts and failed payments (once billing exists). */
   'billing',
 ] as const;

@@ -6,6 +6,8 @@ import { useFormatter, useTimeZone, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
 import { useDebouncedValue } from '@/features/onboarding/components/profession/use-debounced-value';
+import { loadHelpApi, type HelpSearchHit } from '@/features/help/api';
+import { helpArticleHref } from '@/features/help/lib/help-format';
 import { toneFor } from '@/features/matching/lib/discover-filters';
 
 import {
@@ -33,6 +35,7 @@ const STALE_MS = 30_000;
 export const searchKeys = {
   all: ['search'] as const,
   query: (q: string, limit: number) => ['search', q, limit] as const,
+  help: (q: string, limit: number) => ['search', 'help', q, limit] as const,
   more: (q: string, type: RemoteSearchType, cursor: string) =>
     ['search', 'more', q, type, cursor] as const,
 };
@@ -127,6 +130,18 @@ function remoteResult(
   }
 }
 
+/** Help centre search hits as rows (published articles, in the Help centre's order). */
+export function toHelpResults(hits: readonly HelpSearchHit[]): SearchResult[] {
+  return hits.map((hit) => ({
+    id: `help-${hit.slug}`,
+    section: 'help',
+    label: hit.title,
+    subtitle: hit.topic.title,
+    href: helpArticleHref(hit.slug),
+    icon: 'help',
+  }));
+}
+
 /** The server's sections as rows, in section order. */
 export function toSearchResults(
   sections: readonly RemoteSearchSection[],
@@ -199,13 +214,13 @@ export type GlobalSearch = {
 /**
  * Global search for the pop-up and the Search page. With the API, people, Feed posts, exams,
  * groups, sessions and chats come from the server (asked 200ms after typing stops; an answer no
- * longer needed is cancelled; each search is kept for 30 seconds), merged with the pages,
- * Settings, Help articles and actions found on the device. Without the API the built-in
- * examples stand in for the server.
+ * longer needed is cancelled; each search is kept for 30 seconds), and Help articles from the
+ * Help centre's search, merged with the pages, Settings and actions found on the device.
+ * Without the API the built-in examples and the fixed Help articles stand in for the server.
  */
 export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): GlobalSearch {
   const isLive = isSearchLive();
-  const local = useLocalSearchItems();
+  const local = useLocalSearchItems({ withHelp: !isLive });
   const labels = useRemoteLabels();
   const query = text.trim().slice(0, SEARCH_MAX_LENGTH);
   const debounced = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
@@ -220,12 +235,27 @@ export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): Gl
     // A failed search offers Try again rather than retrying on its own.
     retry: false,
   });
+  // Help articles come from the Help centre's search, published from the admin console. It
+  // is public and kept apart, so a failure there only leaves the Help rows out.
+  const help = useQuery({
+    queryKey: searchKeys.help(asked, limit),
+    queryFn: async () => (await loadHelpApi()).search(asked),
+    enabled: isLive && asked !== '' && !isShort,
+    staleTime: STALE_MS,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
   const data: RemoteSearch | undefined = isShort ? undefined : remote.data;
+  const helpHits = isShort ? undefined : help.data?.items;
   const results = useMemo(() => {
     if (isShort) return [];
     const onDevice = searchResults(query, isLive ? local : [...SAMPLE_SEARCH_RESULTS, ...local]);
-    return mergeResults(data ? toSearchResults(data.sections, labels) : [], onDevice);
-  }, [isShort, query, isLive, local, data, labels]);
+    return mergeResults(
+      data ? toSearchResults(data.sections, labels) : [],
+      helpHits ? toHelpResults(helpHits.slice(0, limit)) : [],
+      onDevice,
+    );
+  }, [isShort, query, isLive, local, data, helpHits, limit, labels]);
   const cursors = useMemo(
     () =>
       Object.fromEntries(
@@ -241,7 +271,10 @@ export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): Gl
     query,
     cursors,
     isLive,
-    retry: () => void remote.refetch(),
+    retry: () => {
+      void remote.refetch();
+      if (help.isError) void help.refetch();
+    },
   };
 }
 

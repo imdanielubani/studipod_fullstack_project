@@ -9,13 +9,13 @@ import { SETTINGS_SECTIONS, settingsHref } from '@/features/settings/lib/section
 import { MAIN_GROUP, newSessionHref, SHELL_ROUTES, STUDY_GROUP, type NavId } from './navigation';
 import type { SearchResult } from './search';
 
-/** Pages the app links to that exist (Resources isn't built yet). */
-const PAGE_IDS: readonly Exclude<NavId, 'account' | 'resources'>[] = [
+/** Pages the app links to. */
+const PAGE_IDS: readonly Exclude<NavId, 'account'>[] = [
   ...MAIN_GROUP.items.map((item) => item.id),
   ...STUDY_GROUP.items.map((item) => item.id),
   'settings',
   'help',
-].filter((id): id is Exclude<NavId, 'account' | 'resources'> => id !== 'resources');
+].filter((id): id is Exclude<NavId, 'account'> => id !== 'account');
 
 const PAGE_ICONS = Object.fromEntries(
   [...MAIN_GROUP.items, ...STUDY_GROUP.items].map((item) => [item.id, item.icon]),
@@ -23,9 +23,11 @@ const PAGE_ICONS = Object.fromEntries(
 
 /**
  * What Search finds on the device in every mode: the app's pages, your profile, Settings
- * pages, Help articles and a few quick actions. Nothing here needs the server.
+ * pages and a few quick actions. Nothing here needs the server. With `withHelp` (sample
+ * mode) the fixed Help articles are included too; with the API, Help articles come from
+ * the Help centre's own search instead.
  */
-export function useLocalSearchItems(): readonly SearchResult[] {
+export function useLocalSearchItems({ withHelp }: { withHelp: boolean }): readonly SearchResult[] {
   const nav = useTranslations('Shell.Nav');
   const settings = useTranslations('Settings.Nav.items');
   const help = useTranslations('Help.articles');
@@ -53,7 +55,7 @@ export function useLocalSearchItems(): readonly SearchResult[] {
       href: settingsHref(section),
       icon: 'settings',
     }));
-    const articles: SearchResult[] = HELP_ARTICLES.map((article) => ({
+    const articles: SearchResult[] = (withHelp ? HELP_ARTICLES : []).map((article) => ({
       id: `help-${article}`,
       section: 'help',
       label: help(`${article}.title`),
@@ -77,5 +79,5 @@ export function useLocalSearchItems(): readonly SearchResult[] {
       },
     ];
     return [...pages, profile, ...settingsPages, ...articles, ...actions];
-  }, [nav, settings, help, t]);
+  }, [nav, settings, help, t, withHelp]);
 }

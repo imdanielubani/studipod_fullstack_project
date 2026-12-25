@@ -215,6 +215,7 @@
         "partners": "Partners",
         "messagesGroups": "Messages & groups",
         "feed": "Feed",
+        "resources": "Resource library",
         "accountBilling": "Account & billing"
       },
       "rows": {
@@ -257,6 +258,10 @@
         "feedActivity": {
           "title": "Likes, comments & replies",
           "body": "When someone likes or comments on your posts and reels, or replies to your comment"
+        },
+        "newResources": {
+          "title": "New resources",
+          "body": "When the StudiPod team adds a resource for one of your exams"
         },
         "videoMinutes": {
           "title": "Video minutes & plan",

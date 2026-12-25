@@ -4,23 +4,22 @@ import { getTranslations } from 'next-intl/server';
 
 import { PageTransition } from '@/components/motion/page-transition';
 import { HelpTopicView } from '@/features/settings/components/help/help-views';
-import { isHelpTopic } from '@/features/settings/lib/help-articles';
+import { HELP_SLUG } from '@/features/help/lib/help-format';
 
 type TopicPageProps = { params: Promise<{ topic: string }> };
 
-export async function generateMetadata({ params }: TopicPageProps): Promise<Metadata> {
-  const { topic } = await params;
-  if (!isHelpTopic(topic)) return {};
-  const t = await getTranslations('Help.topics');
-  return { title: t(topic) };
+// Topics are edited in the admin console, so the page reads its title in the browser.
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('Help');
+  return { title: t('metaTitle') };
 }
 
 export default async function TopicPage({ params }: TopicPageProps) {
   const { topic } = await params;
-  if (!isHelpTopic(topic)) notFound();
+  if (!HELP_SLUG.test(topic)) notFound();
   return (
     <PageTransition>
-      <HelpTopicView topic={topic} />
+      <HelpTopicView topicKey={topic} />
     </PageTransition>
   );
 }

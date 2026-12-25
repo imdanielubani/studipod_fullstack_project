@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createMockHelpApi } from '@/features/help/api/mock-help-api';
 import { ContactSupport } from '@/features/settings/components/help/contact-support';
 import {
   HelpArticleView,
@@ -41,6 +43,12 @@ const TICKET = {
   lastActivityAt: '2026-12-05T10:00:00.000Z',
 };
 
+// Sample mode: the fixed articles the webapp shipped with.
+vi.mock('@/features/help/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadHelpApi: () => Promise.resolve(createMockHelpApi({ latencyMs: 0 })),
+}));
+
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -49,10 +57,13 @@ vi.mock('next/navigation', () => ({
 }));
 
 function renderWithIntl(ui: ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      {ui}
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        {ui}
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -73,11 +84,11 @@ beforeEach(() => {
 });
 
 describe('Help centre', () => {
-  it('greets the candidate and lists topics with their articles', () => {
+  it('greets the candidate and lists topics with their articles', async () => {
     renderWithIntl(<HelpHome query="" />);
     expect(screen.getByText('How can we help, Daniel?')).toBeTruthy();
     expect(
-      screen.getAllByRole('link', { name: 'Why did my video session pause?' }).length,
+      (await screen.findAllByRole('link', { name: 'Why did my video session pause?' })).length,
     ).toBeGreaterThan(0);
     expect(
       screen
@@ -97,13 +108,13 @@ describe('Help centre', () => {
     expect(push).toHaveBeenCalledWith('/help?q=video%20minutes');
   });
 
-  it('shows results, or a message when nothing matches', () => {
+  it('shows results, or a message when nothing matches', async () => {
     const { unmount } = renderWithIntl(<HelpHome query="video minutes" />);
-    expect(screen.getByText('3 results')).toBeTruthy();
+    expect(await screen.findByText('3 results')).toBeTruthy();
     expect(screen.getByText('Plans & billing · See how many minutes you have left…')).toBeTruthy();
     unmount();
     renderWithIntl(<HelpHome query="zebra" />);
-    expect(screen.getByText('No results for “zebra”')).toBeTruthy();
+    expect(await screen.findByText('No results for “zebra”')).toBeTruthy();
   });
 });
 
@@ -155,15 +166,17 @@ describe('Support replies', () => {
 });
 
 describe('Topics and articles', () => {
-  it('lists every article in a topic', () => {
-    renderWithIntl(<HelpTopicView topic="billing" />);
-    expect(screen.getByRole('link', { name: /Check your video minutes/ })).toBeTruthy();
+  it('lists every article in a topic', async () => {
+    renderWithIntl(<HelpTopicView topicKey="billing" />);
+    expect(await screen.findByRole('link', { name: /Check your video minutes/ })).toBeTruthy();
   });
 
-  it('shows an article, its related articles and takes feedback', () => {
-    renderWithIntl(<HelpArticleView article="video-pause" />);
-    expect(screen.getByRole('heading', { name: 'Why did my video session pause?' })).toBeTruthy();
-    expect(screen.getByText('Updated Nov 2026 · 2 min read')).toBeTruthy();
+  it('shows an article, its related articles and takes feedback', async () => {
+    renderWithIntl(<HelpArticleView slug="video-pause" />);
+    expect(
+      await screen.findByRole('heading', { name: 'Why did my video session pause?' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Updated 1 Nov 2026 · 2 min read')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Free vs Plus' }).getAttribute('href')).toBe(
       '/help/articles/free-vs-plus',
     );

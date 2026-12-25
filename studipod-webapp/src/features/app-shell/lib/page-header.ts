@@ -73,6 +73,14 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.groups}/`)) {
     return { backHref: SHELL_ROUTES.groups, hasTabBar: false };
   }
+  // Resources is reached from More: Back to Home, with the tab bar. A resource's page opens
+  // full-screen over the library, with Back to it.
+  if (pathname === SHELL_ROUTES.resources) {
+    return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  }
+  if (pathname.startsWith(`${SHELL_ROUTES.resources}/`)) {
+    return { backHref: SHELL_ROUTES.resources, hasTabBar: false };
+  }
   // The Feed is a tab page: the tab-page bar (app icon, Notifications, the avatar). Its search
   // and Suggested for you keep the tab bar; reels and a post open full-screen over it, with
   // Back to the Feed. Other people's profiles keep the tab bar too.

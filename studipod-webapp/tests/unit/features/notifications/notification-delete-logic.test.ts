@@ -104,6 +104,7 @@ describe('contract parsing', () => {
       'account',
       'updates',
       'feed',
+      'resources',
       'billing',
     ]);
     const groups = PREFERENCE_GROUPS.map((group) => ({

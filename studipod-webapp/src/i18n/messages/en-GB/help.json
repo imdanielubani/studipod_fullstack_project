@@ -36,6 +36,19 @@
     "thanks": "Thanks for letting us know.",
     "thanksNo": "Thanks. Contact support and we’ll help with the rest.",
     "related": "Related",
+    "loading": "Loading help…",
+    "loadFailedTitle": "We couldn’t load help",
+    "loadFailedBody": "Check your connection and try again. You can still contact support.",
+    "retry": "Try again",
+    "emptyTitle": "No help articles yet",
+    "emptyBody": "Contact support and we’ll help you directly.",
+    "articleNotFoundTitle": "This article isn’t available",
+    "articleNotFoundBody": "It may have moved or been taken down. Search help or go back to the Help home.",
+    "topicNotFoundTitle": "This topic isn’t available",
+    "topicNotFoundBody": "It may have moved. Go back to the Help home to see every topic.",
+    "searchShort": "Type at least 2 characters to search.",
+    "searching": "Searching…",
+    "resultsShown": "Showing the first {shown} of {count} results.",
     "topics": {
       "getting-started": "Getting started",
       "sessions": "Sessions & bookings",
@@ -452,7 +465,10 @@
         "updated": "Dec 2026",
         "minutes": 1,
         "sections": [
-          { "title": "Green dot", "body": "The person is using StudiPod right now." },
+          {
+            "title": "Green dot",
+            "body": "The person is using StudiPod right now."
+          },
           {
             "title": "Grey dot",
             "body": "They’re offline. You’ll see when they were last seen, for example “Last seen 2h ago”."
@@ -497,7 +513,10 @@
             "title": "Your category first",
             "body": "The Exam directory shows exams from your category first. You can still browse the others."
           },
-          { "title": "Change your category", "body": "Go to Settings → Profile → Category." }
+          {
+            "title": "Change your category",
+            "body": "Go to Settings → Profile → Category."
+          }
         ]
       }
     }

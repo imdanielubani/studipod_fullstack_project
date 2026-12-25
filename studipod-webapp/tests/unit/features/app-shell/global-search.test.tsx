@@ -12,10 +12,12 @@ import { SearchPage } from '@/features/app-shell/components/shell-pages';
 import { highlightParts, type SearchResult } from '@/features/app-shell/lib/search';
 import {
   mergeResults,
+  toHelpResults,
   toSearchResults,
   useGlobalSearch,
   type RemoteLabels,
 } from '@/features/app-shell/lib/use-global-search';
+import type { HelpSearchResult } from '@/features/help/api';
 import { messages } from '@/i18n/messages';
 
 const push = vi.fn();
@@ -34,6 +36,26 @@ vi.mock('@/features/app-shell/api/search-api', async (importOriginal) => {
     loadSearchApi: () => ({ search: searchMock }),
   };
 });
+
+// The Help centre's own search (published articles, from the admin console).
+const helpSearchMock = vi.fn<(query: string) => Promise<HelpSearchResult>>();
+vi.mock('@/features/help/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadHelpApi: () => Promise.resolve({ search: helpSearchMock }),
+}));
+
+const HELP_ANSWER: HelpSearchResult = {
+  query: 'leave group',
+  total: 1,
+  items: [
+    {
+      slug: 'leave-a-group',
+      title: 'Leave a group',
+      summary: 'Step out any time…',
+      topic: { key: 'groups', title: 'Study groups', icon: 'groups' },
+    },
+  ],
+};
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -105,6 +127,7 @@ beforeEach(() => {
   live = true;
   push.mockClear();
   searchMock.mockReset();
+  helpSearchMock.mockReset().mockResolvedValue({ query: '', items: [], total: 0 });
 });
 
 describe('search helpers', () => {
@@ -187,6 +210,19 @@ describe('search helpers', () => {
     expect(withPost.map((result) => result.section)).toEqual(['people', 'posts', 'exams']);
   });
 
+  it('opens a Help hit on its article', () => {
+    expect(toHelpResults(HELP_ANSWER.items)).toEqual([
+      {
+        id: 'help-leave-a-group',
+        section: 'help',
+        label: 'Leave a group',
+        subtitle: 'Study groups',
+        href: '/help/articles/leave-a-group',
+        icon: 'help',
+      },
+    ]);
+  });
+
   it('marks what matched, ignoring case and accents', () => {
     expect(highlightParts('Chloé Martin', 'chloe')).toEqual([
       { text: 'Chloé', isMatch: true },
@@ -258,6 +294,47 @@ describe('useGlobalSearch', () => {
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(searchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('finds Help articles with the Help centre’s search, not the fixed list', async () => {
+    searchMock.mockResolvedValue({ query: 'leave group', sections: [] });
+    helpSearchMock.mockResolvedValue(HELP_ANSWER);
+    const { result } = renderHook(() => useGlobalSearch('leave group'), { wrapper });
+    await waitFor(() =>
+      expect(result.current.results.some((row) => row.id === 'help-leave-a-group')).toBe(true),
+    );
+    expect(helpSearchMock).toHaveBeenCalledWith('leave group');
+    expect(result.current.results.find((row) => row.section === 'help')).toMatchObject({
+      label: 'Leave a group',
+      subtitle: 'Study groups',
+      href: '/help/articles/leave-a-group',
+    });
+    // The fixed article about video pauses isn't searched on the device any more.
+    helpSearchMock.mockResolvedValue({ query: 'video session pause', items: [], total: 0 });
+    const { result: video } = renderHook(() => useGlobalSearch('video session pause'), {
+      wrapper,
+    });
+    await waitFor(() => expect(video.current.status).toBe('ready'));
+    expect(video.current.results.some((row) => row.section === 'help')).toBe(false);
+  });
+
+  it('keeps the other results when the Help search fails', async () => {
+    searchMock.mockResolvedValue(ANSWER);
+    helpSearchMock.mockRejectedValue(new Error('down'));
+    const { result } = renderHook(() => useGlobalSearch('sarah'), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(helpSearchMock).toHaveBeenCalled());
+    expect(result.current.results.map((row) => row.section)).toEqual(['people', 'chats']);
+  });
+
+  it('finds the fixed Help articles in sample mode', () => {
+    live = false;
+    const { result } = renderHook(() => useGlobalSearch('video session pause'), { wrapper });
+    expect(result.current.results.find((row) => row.section === 'help')).toMatchObject({
+      id: 'help-video-pause',
+      href: '/help/articles/video-pause',
+    });
+    expect(helpSearchMock).not.toHaveBeenCalled();
   });
 
   it('searches the built-in examples without the API, as before', () => {
