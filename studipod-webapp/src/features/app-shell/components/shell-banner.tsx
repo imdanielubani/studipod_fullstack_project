@@ -53,9 +53,11 @@ const KIND_STYLE: Record<
 /** Video minutes left at which the "minutes low" banner shows. */
 export const MINUTES_LOW_THRESHOLD = 10;
 
+/** Video minutes left this month; null while they aren't counted (or are unlimited). */
 function minutesLeftOf(data: ShellData): number | null {
-  const minutes = data.videoMinutes;
-  return minutes ? Math.max(minutes.limit - minutes.used, 0) : null;
+  const minutes = data.billing?.videoMinutes;
+  if (!minutes || minutes.used === null || minutes.limit === null) return null;
+  return Math.max(minutes.limit - minutes.used, 0);
 }
 
 /** The Free plan is running out of video minutes (the "minutes low" banner applies). */
@@ -125,9 +127,9 @@ export function Banner({
 const BELOW_ACCOUNT_NOTICE: ReadonlySet<BannerKind> = new Set(['verifyEmail', 'minutesLow']);
 
 /**
- * Chooses the banner for the shell: offline comes from the browser, verify email from the
- * signed-in account, and minutes low from plan usage. Payment errors need the billing
- * service, which does not exist yet. A dismissed banner stays hidden for this visit.
+ * Chooses the banner for the shell: a failed renewal from the billing API, offline from the
+ * browser, verify email from the signed-in account, and minutes low from plan usage (once
+ * video minutes are counted). A dismissed banner stays hidden for this visit.
  * `hasAccountNotice`: a decision notice is showing, so the less urgent banners wait for it,
  * and only one banner is ever shown.
  */
@@ -148,7 +150,7 @@ export function ShellBanner({
   const minutesLeft = minutesLeftOf(data);
 
   const applies: Record<BannerKind, boolean> = {
-    error: false,
+    error: data.billing?.needsPayment ?? false,
     offline: !isOnline,
     verifyEmail: data.user !== null && !isEmailVerified,
     minutesLow: isMinutesLow(data),
@@ -173,7 +175,11 @@ export function ShellBanner({
     <Banner
       key={kind}
       kind={kind}
-      message={t(`${kind}.message`, { email: data.user?.email ?? '', minutes: minutesLeft ?? 0 })}
+      message={t(`${kind}.message`, {
+        email: data.user?.email ?? '',
+        minutes: minutesLeft ?? 0,
+        plan: data.billing?.planName ?? '',
+      })}
       actionLabel={t(`${kind}.action`)}
       onAction={actions[kind]}
       onDismiss={() => setDismissed((set) => new Set([...set, kind]))}

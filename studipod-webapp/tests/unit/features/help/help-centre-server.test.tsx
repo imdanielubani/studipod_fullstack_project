@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { HelpApi, HelpArticle, HelpTopic } from '@/features/help/api';
+import type { HelpApi, HelpArticle, HelpFeedbackInput, HelpTopic } from '@/features/help/api';
 import { createHttpHelpApi, HELP_ENDPOINTS } from '@/features/help/api/http-help-api';
 import { createMockHelpApi } from '@/features/help/api/mock-help-api';
 import {
@@ -85,6 +85,12 @@ function fakeApi(overrides: Partial<HelpApi> = {}): HelpApi {
           topic: ARTICLE.topic,
         },
       ],
+    })),
+    feedback: vi.fn(async () => ({ helpful: null, comment: null, answeredAt: null })),
+    sendFeedback: vi.fn(async (_slug: string, input: HelpFeedbackInput) => ({
+      helpful: input.helpful,
+      comment: input.comment ?? null,
+      answeredAt: '2026-12-25T09:00:00.000Z',
     })),
     ...overrides,
   };

@@ -18,6 +18,7 @@ import {
   HELP_LIMITS,
   type HelpApi,
   type HelpArticle,
+  type HelpFeedback,
   type HelpTopicRef,
 } from './contract';
 
@@ -70,6 +71,14 @@ const isFixedArticle = (slug: string): slug is HelpArticleId =>
 export function createMockHelpApi({
   latencyMs = LATENCY_MS,
 }: { latencyMs?: number } = {}): HelpApi {
+  // Answers kept for this page load only.
+  let answers: Readonly<Record<string, HelpFeedback>> = {};
+  const notFound = () =>
+    new ApiError({
+      status: 404,
+      code: HELP_ERROR_CODES.notFound,
+      message: 'We couldn’t find this article.',
+    });
   return {
     async topics() {
       await wait(latencyMs);
@@ -108,6 +117,19 @@ export function createMockHelpApi({
           topic: topicRef(ARTICLE_META[id].topic),
         })),
       };
+    },
+    async feedback(slug) {
+      await wait(latencyMs);
+      if (!isFixedArticle(slug)) throw notFound();
+      return answers[slug] ?? { helpful: null, comment: null, answeredAt: null };
+    },
+    async sendFeedback(slug, input) {
+      await wait(latencyMs);
+      if (!isFixedArticle(slug)) throw notFound();
+      const comment = input.helpful ? null : input.comment?.trim() || null;
+      const saved = { helpful: input.helpful, comment, answeredAt: new Date().toISOString() };
+      answers = { ...answers, [slug]: saved };
+      return saved;
     },
   };
 }

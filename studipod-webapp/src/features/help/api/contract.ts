@@ -44,10 +44,23 @@ export type HelpSearchHit = {
 
 export type HelpSearchResult = { query: string; items: HelpSearchHit[]; total: number };
 
+/** The candidate's answer to "Was this helpful?"; all null before they answer. */
+export type HelpFeedback = {
+  helpful: boolean | null;
+  comment: string | null;
+  answeredAt: string | null;
+};
+
+export type HelpFeedbackInput = { helpful: boolean; comment?: string | null };
+
 export type HelpApi = {
   topics(): Promise<HelpTopic[]>;
   article(slug: string): Promise<HelpArticle>;
   search(query: string): Promise<HelpSearchResult>;
+  /** Needs a signed-in candidate. */
+  feedback(slug: string): Promise<HelpFeedback>;
+  /** Saves "Yes" or "No", replacing an earlier answer. Needs a signed-in candidate. */
+  sendFeedback(slug: string, input: HelpFeedbackInput): Promise<HelpFeedback>;
 };
 
 export const HELP_LIMITS = {
@@ -56,6 +69,8 @@ export const HELP_LIMITS = {
   searchMax: 100,
   /** Results asked for at once. */
   searchLimit: 20,
+  /** A comment kept with a "No". */
+  feedbackCommentMax: 500,
 } as const;
 
 export const HELP_ERROR_CODES = {

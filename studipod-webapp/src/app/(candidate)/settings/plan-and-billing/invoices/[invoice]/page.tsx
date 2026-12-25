@@ -15,7 +15,7 @@ export default async function InvoiceRoute({ params }: InvoiceRouteProps) {
   const { invoice } = await params;
   return (
     <PageTransition>
-      <InvoicePage number={decodeURIComponent(invoice)} />
+      <InvoicePage id={decodeURIComponent(invoice)} />
     </PageTransition>
   );
 }

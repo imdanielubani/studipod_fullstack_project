@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
+import { withAccessToken } from '@/features/authentication/api/session-request';
 import { apiRequest } from '@/lib/api/http-client';
 
 import {
   HELP_LIMITS,
   type HelpApi,
   type HelpArticle,
+  type HelpFeedback,
   type HelpSearchResult,
   type HelpTopic,
 } from './contract';
@@ -14,6 +16,7 @@ import {
 export const HELP_ENDPOINTS = {
   topics: '/help/topics',
   article: (slug: string) => `/help/articles/${encodeURIComponent(slug)}`,
+  feedback: (slug: string) => `/help/articles/${encodeURIComponent(slug)}/feedback`,
   search: (query: string) =>
     `/help/search?${new URLSearchParams({ q: query, limit: String(HELP_LIMITS.searchLimit) }).toString()}`,
 } as const;
@@ -63,6 +66,12 @@ export const helpSearchSchema: z.ZodType<HelpSearchResult> = z.object({
   total: z.number().int().nonnegative(),
 });
 
+export const helpFeedbackSchema: z.ZodType<HelpFeedback> = z.object({
+  helpful: z.boolean().nullable(),
+  comment: z.string().nullable(),
+  answeredAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
 export function createHttpHelpApi(baseUrl: string): HelpApi {
   return {
     topics: () => apiRequest(baseUrl, HELP_ENDPOINTS.topics, { schema: z.array(helpTopicSchema) }),
@@ -70,5 +79,21 @@ export function createHttpHelpApi(baseUrl: string): HelpApi {
       apiRequest(baseUrl, HELP_ENDPOINTS.article(slug), { schema: helpArticleSchema }),
     search: (query) =>
       apiRequest(baseUrl, HELP_ENDPOINTS.search(query), { schema: helpSearchSchema }),
+    feedback: (slug) =>
+      withAccessToken(baseUrl, (accessToken) =>
+        apiRequest(baseUrl, HELP_ENDPOINTS.feedback(slug), {
+          schema: helpFeedbackSchema,
+          accessToken,
+        }),
+      ),
+    sendFeedback: (slug, input) =>
+      withAccessToken(baseUrl, (accessToken) =>
+        apiRequest(baseUrl, HELP_ENDPOINTS.feedback(slug), {
+          method: 'POST',
+          schema: helpFeedbackSchema,
+          body: input,
+          accessToken,
+        }),
+      ),
   };
 }

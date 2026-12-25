@@ -72,7 +72,7 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
     expect(screen.getByText('Something went wrong on our end')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('link', { name: 'contact support' }).getAttribute('href')).toBe('#');
+    expect(screen.getByRole('link', { name: 'contact support' }).getAttribute('href')).toBe('/how-it-works#help');
   });
 
   it('offers Contact support, not Try again, to a blocked account', () => {
@@ -85,7 +85,7 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
 
     expect(screen.getByText('This account is blocked')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe('#');
+    expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe('/how-it-works#help');
   });
 
   it('shows a short error reference on a server error', () => {

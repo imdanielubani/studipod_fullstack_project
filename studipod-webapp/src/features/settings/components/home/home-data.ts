@@ -81,7 +81,7 @@ export function useHomeSummary(): HomeSummary {
       ? { text: t('emailVerified'), tone: 'success' }
       : { text: t('emailNotVerified'), tone: 'warning' },
     language: { text: language, tone: 'neutral' },
-    plan: { text: t('plan', { plan: summary.planId }), tone: 'warning' },
+    plan: { text: summary.planName ?? t('plan', { plan: summary.planId }), tone: 'warning' },
     data: { text: t('dataSpeed'), tone: 'neutral' },
     delete: { text: t('deleteGrace'), tone: 'danger' },
     help: { text: t('replies', { plan: summary.planId }), tone: 'neutral' },

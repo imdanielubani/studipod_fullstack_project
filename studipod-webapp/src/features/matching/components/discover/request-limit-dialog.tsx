@@ -15,6 +15,7 @@ import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
 type RequestLimitDialogProps = {
   open: boolean;
+  /** Nothing shows on a plan without a weekly limit (`limit` null). */
   allowance: Allowance;
   onClose: () => void;
 };
@@ -24,6 +25,21 @@ type RequestLimitDialogProps = {
  * allows, a full meter, what still works, and the way to Plus.
  */
 export function RequestLimitDialog({ open, allowance, onClose }: RequestLimitDialogProps) {
+  if (allowance.limit === null) return null;
+  return (
+    <LimitDialog
+      open={open}
+      allowance={{ ...allowance, limit: allowance.limit }}
+      onClose={onClose}
+    />
+  );
+}
+
+function LimitDialog({
+  open,
+  allowance,
+  onClose,
+}: RequestLimitDialogProps & { allowance: { limit: number } }) {
   const t = useTranslations('Partners.limit');
   const format = useFormatter();
   const { limit, used } = allowance;

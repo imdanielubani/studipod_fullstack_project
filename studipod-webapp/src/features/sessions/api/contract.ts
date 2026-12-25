@@ -162,8 +162,8 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   practiseNowExpirySeconds: 120,
 };
 
-/** How many sessions you can still propose this week (Free plan). */
-export type WeeklyAllowance = { used: number; limit: number; resetsAt: string };
+/** How many sessions you can still propose this week. `limit` null: unlimited on this plan. */
+export type WeeklyAllowance = { used: number; limit: number | null; resetsAt: string };
 
 export type SessionsOverview = {
   /** Confirmed sessions you're in, including those in progress. */

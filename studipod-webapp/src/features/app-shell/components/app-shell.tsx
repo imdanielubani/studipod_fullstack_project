@@ -13,6 +13,7 @@ import { useHasUnseenNotice } from '@/features/moderation/hooks/use-moderation';
 import { NotificationsSync } from '@/features/notifications/components/notification-actions';
 import { NotificationsLive } from '@/features/notifications/components/notifications-live';
 import { SessionsBadgeSync } from '@/features/sessions/components/sessions-sync';
+import { BillingSync } from '@/features/subscriptions/components/billing-sync';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { RealtimeConnector } from '@/lib/realtime';
@@ -179,6 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <NotificationsSync />
       <NotificationsLive />
       <StandingSync />
+      <BillingSync />
       <div
         className={cn(
           'sticky top-0 z-20 hidden shrink-0 md:flex',

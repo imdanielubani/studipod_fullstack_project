@@ -7,6 +7,7 @@
       "free": "Free plan",
       "plus": "Plus plan"
     },
+    "planNamed": "{plan} plan",
     "Nav": {
       "label": "Settings sections",
       "groups": {
@@ -44,7 +45,7 @@
         "language": "Your language, date and time format.",
         "privacy": "Who can find you and what they see on your profile.",
         "blocked": "People you muted in the feed and people you blocked. Nobody is told.",
-        "plan": "Your plan, minutes and receipts.",
+        "plan": "Your plan, usage and invoices.",
         "data": "Get a copy of everything you’ve added to StudiPod.",
         "delete": "Close your account. You have 30 days to change your mind.",
         "help": "Guides, answers and ways to contact us.",
@@ -52,7 +53,7 @@
       },
       "pageSubtitles": {
         "notifications": "Choose what we tell you about and where. Changes save automatically.",
-        "plan": "Your plan, video minutes and payments. Prices include VAT."
+        "plan": "Your plan, usage and payments. Prices are in US dollars, whatever your country."
       },
       "pageTitles": {
         "blocked": "Muted and blocked"
@@ -707,7 +708,7 @@
         "language": "Language, date and time format",
         "privacy": "Who finds you and what they see",
         "blocked": "People you have blocked",
-        "plan": "Your plan, minutes and receipts",
+        "plan": "Your plan, usage and invoices",
         "data": "Get a copy of everything",
         "delete": "Close your account for good",
         "help": "Guides, contact us and report a problem",

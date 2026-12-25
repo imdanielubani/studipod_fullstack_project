@@ -14,16 +14,7 @@ import {
 } from '@/lib/utilities/date-preferences';
 
 /** Design states reachable with `?preview=` on any Settings page. */
-export const SETTINGS_PREVIEWS = [
-  'default',
-  'loading',
-  'error',
-  'empty',
-  'ready',
-  // Plan & billing: paying for Plus, and a renewal that failed.
-  'plus',
-  'payment-failed',
-] as const;
+export const SETTINGS_PREVIEWS = ['default', 'loading', 'error', 'empty', 'ready'] as const;
 export type SettingsPreview = (typeof SETTINGS_PREVIEWS)[number];
 
 export function parseSettingsPreview(value: string | string[] | undefined): SettingsPreview {

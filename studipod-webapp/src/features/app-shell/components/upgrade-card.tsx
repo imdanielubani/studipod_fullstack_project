@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
+import type { ShellBilling } from '@/features/subscriptions/lib/billing-summary';
 import { cn } from '@/lib/utilities/cn';
 
 import { SHELL_ROUTES } from '../lib/navigation';
@@ -31,7 +32,7 @@ export function UsageBar({ used, limit, label, className, fillClassName }: Usage
     >
       <div
         className={cn(
-          'h-full origin-left bg-action-primary motion-safe:animate-[usage-grow_600ms_var(--motion-ease-out)_backwards]',
+          'h-full origin-left bg-action-primary motion-safe:animate-[usage-grow_200ms_var(--motion-ease-out)_backwards]',
           fillClassName,
         )}
         style={{ width: `${ratio * 100}%` }}
@@ -41,18 +42,20 @@ export function UsageBar({ used, limit, label, className, fillClassName }: Usage
 }
 
 type UpgradeCardProps = {
-  /** Video minutes used this month; the meter is left out while they aren't counted. */
-  usage: { used: number; limit: number } | null;
+  /** The plan's usage from the billing API; only the copy shows until it answers. */
+  billing: ShellBilling | null;
 };
 
 /** Free-plan upsell at the foot of the full sidebar (design "Upgrade Card"). */
-export function UpgradeCard({ usage }: UpgradeCardProps) {
+export function UpgradeCard({ billing }: UpgradeCardProps) {
   const t = useTranslations('Shell.Upgrade');
   const titleId = useId();
+  const requests = billing?.partnerRequests;
+  const video = billing?.videoMinutes;
   return (
     <section
       aria-labelledby={titleId}
-      className="flex w-full animate-fade-in flex-col items-start gap-3 rounded-xl border border-line-brand bg-brand-soft p-4"
+      className="flex w-full animate-enter flex-col items-start gap-3 rounded-xl border border-line-brand bg-brand-soft p-4"
     >
       <span className="grid size-9 place-items-center rounded-full bg-surface text-icon-brand shadow-elevation-xs">
         <ShellIcon name="sparkle" size={18} />
@@ -63,20 +66,46 @@ export function UpgradeCard({ usage }: UpgradeCardProps) {
         </h2>
         <p className="text-body-sm text-fg-secondary">{t('body')}</p>
       </div>
-      {usage ? (
+      {requests && requests.limit !== null ? (
         <div className="flex w-full flex-col gap-1">
           <p className="flex justify-between gap-2 text-caption whitespace-nowrap">
-            <span className="text-fg-secondary">{t('videoMinutes')}</span>
-            <span className="text-fg">{t('usage', usage)}</span>
+            <span className="text-fg-secondary">{t('partnerRequests')}</span>
+            <span className="text-fg">
+              {t('requestsUsage', { used: requests.used, limit: requests.limit })}
+            </span>
           </p>
           <UsageBar
-            used={usage.used}
-            limit={usage.limit}
-            label={t('videoMinutes')}
+            used={requests.used}
+            limit={requests.limit}
+            label={t('partnerRequests')}
             className="h-1.5 bg-surface"
             fillClassName="rounded-[3px]"
           />
         </div>
+      ) : null}
+      {video ? (
+        video.used !== null && video.limit !== null ? (
+          <div className="flex w-full flex-col gap-1">
+            <p className="flex justify-between gap-2 text-caption whitespace-nowrap">
+              <span className="text-fg-secondary">{t('videoMinutes')}</span>
+              <span className="text-fg">
+                {t('videoUsage', { used: video.used, limit: video.limit })}
+              </span>
+            </p>
+            <UsageBar
+              used={video.used}
+              limit={video.limit}
+              label={t('videoMinutes')}
+              className="h-1.5 bg-surface"
+              fillClassName="rounded-[3px]"
+            />
+          </div>
+        ) : (
+          <p className="flex items-center gap-1.5 text-caption text-fg-secondary">
+            <ShellIcon name="video" size={14} className="shrink-0" />
+            {t('videoComing')}
+          </p>
+        )
       ) : null}
       <Link
         href={SHELL_ROUTES.plans}

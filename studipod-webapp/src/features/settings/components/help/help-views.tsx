@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
 import { Alert, AlertAction } from '@/components/ui/alert';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { HELP_LIMITS, type HelpTopic, type HelpTopicRef } from '@/features/help/api';
@@ -23,6 +23,7 @@ import { cn } from '@/lib/utilities/cn';
 import { HELP_ROOT } from '../../lib/sections';
 import { ListCard, ListRow, Overline, PhoneTitle, useAccountSummary } from '../settings-frame';
 import { ArticleLink, HelpSearch, StillStuck, TOUR_HREF } from './help-parts';
+import { HelpfulPrompt } from './helpful-prompt';
 
 const ROW_LINK =
   'flex items-center gap-3 px-4 py-3 transition-colors duration-150 ease-out hover:bg-canvas focus-visible:shadow-[inset_0_0_0_3px_rgb(37_99_235/0.35)] focus-visible:outline-none';
@@ -358,7 +359,6 @@ export function HelpArticleView({ slug }: { slug: string }) {
   const t = useTranslations('Help');
   const query = useHelpArticle(slug);
   const article = query.data;
-  const [vote, setVote] = useState<'yes' | 'no' | null>(null);
   const titleId = useId();
 
   if (!article) {
@@ -400,23 +400,7 @@ export function HelpArticleView({ slug }: { slug: string }) {
         </header>
         <LegalMarkdown source={article.body} />
 
-        <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center">
-          <p className="text-body-md font-medium text-fg">{t('helpful')}</p>
-          {vote ? (
-            <p role="status" className="animate-enter text-body-sm text-fg-secondary">
-              {vote === 'yes' ? t('thanks') : t('thanksNo')}
-            </p>
-          ) : (
-            <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setVote('yes')}>
-                {t('yes')}
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => setVote('no')}>
-                {t('no')}
-              </Button>
-            </div>
-          )}
-        </div>
+        <HelpfulPrompt slug={article.slug} />
       </article>
 
       {article.related.length > 0 ? (

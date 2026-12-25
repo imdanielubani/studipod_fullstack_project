@@ -184,6 +184,26 @@ const KINDS: Record<string, KindStyle> = {
   },
   // A StudiPod team resource for one of your exams: opens it in the Resource library.
   'resource.added': { ...UPDATE, icon: 'folder' },
+  // Billing (hrefs from the API): a failed renewal and an ended plan open Plan & billing, a
+  // receipt opens its invoice.
+  'billing.payment-failed': {
+    ...ACCOUNT,
+    icon: 'card',
+    tile: 'bg-danger-bg',
+    tint: 'text-icon-danger',
+  },
+  'billing.receipt': {
+    ...ACCOUNT,
+    icon: 'check-circle',
+    tile: 'bg-success-bg',
+    tint: 'text-icon-success',
+  },
+  'billing.subscription-ended': {
+    ...ACCOUNT,
+    icon: 'card',
+    tile: 'bg-warning-bg',
+    tint: 'text-icon-warning',
+  },
   'session.feedback': {
     ...SESSION,
     icon: 'sparkle',

@@ -35,7 +35,13 @@ function createUnavailableHelpApi(): HelpApi {
         message: 'The Help centre is not available right now.',
       }),
     );
-  return { topics: unavailable, article: unavailable, search: unavailable };
+  return {
+    topics: unavailable,
+    article: unavailable,
+    search: unavailable,
+    feedback: unavailable,
+    sendFeedback: unavailable,
+  };
 }
 
 /** The Help centre API for this environment (created once per page load). */

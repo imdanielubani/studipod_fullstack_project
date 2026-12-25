@@ -36,8 +36,10 @@ export function useAccountSummary() {
   const personal = useSettingsStore((state) => state.personal);
   const name = `${personal.firstName} ${personal.lastName}`.trim();
   const email = personal.email || data.user?.email || '';
-  const plan = t(`plans.${data.plan}`);
-  return { name, firstName: personal.firstName, email, plan, planId: data.plan };
+  // The plan's own name from the billing API ("Plus plan"), the session's until it answers.
+  const planName = data.billing?.planName ?? null;
+  const plan = planName ? t('planNamed', { plan: planName }) : t(`plans.${data.plan}`);
+  return { name, firstName: personal.firstName, email, plan, planId: data.plan, planName };
 }
 
 /** From here the side menu shows, stays still and only the setting beside it scrolls. */

@@ -138,9 +138,27 @@ describe('Sidebar', () => {
     expect(messagesLink.getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Sessions, 2' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Upgrade to Plus' })).toBeTruthy();
+    // No usage until the billing API answers: no sample numbers.
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('shows the plan usage from the billing API, and video as on its way', () => {
+    const billing: ShellData['billing'] = {
+      planName: 'Free',
+      isPaid: false,
+      partnerRequests: { used: 1, limit: 5 },
+      videoMinutes: { used: null, limit: 60 },
+      needsPayment: false,
+    };
+    renderWithProviders(
+      <Sidebar data={{ ...DATA, billing }} isCollapsed={false} onToggle={() => undefined} />,
+    );
     expect(
-      screen.getByRole('progressbar', { name: 'Video minutes' }).getAttribute('aria-valuenow'),
-    ).toBe('42');
+      screen.getByRole('progressbar', { name: 'Partner requests' }).getAttribute('aria-valuenow'),
+    ).toBe('1');
+    expect(screen.getByText('1 of 5 this week')).toBeTruthy();
+    expect(screen.getByText('Video calls are on their way')).toBeTruthy();
+    expect(screen.queryByRole('progressbar', { name: 'Video minutes' })).toBeNull();
   });
 
   it('ends with Account (your profile), which stays current on Settings and Help', () => {
@@ -273,6 +291,22 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.getByText(/Verify your email/)).toBeTruthy();
     onLine.mockRestore();
+  });
+
+  it('says when a renewal failed, naming the plan, and opens Plan & billing', () => {
+    const billing: ShellData['billing'] = {
+      planName: 'Plus',
+      isPaid: true,
+      partnerRequests: { used: 0, limit: null },
+      videoMinutes: { used: null, limit: null },
+      needsPayment: true,
+    };
+    renderWithProviders(<ShellBanner data={{ ...DATA, plan: 'plus', billing }} isEmailVerified />);
+    expect(
+      screen.getByText('Your last payment didn’t go through. Update your card to keep Plus.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Update card' }));
+    expect(push).toHaveBeenCalledWith('/settings/plan-and-billing');
   });
 
   it('lets a decision notice go first: verify email waits, offline does not', () => {

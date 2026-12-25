@@ -3,43 +3,29 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { PageIntro } from '@/components/layout/page-intro';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
-import { PhoneTitle, useAccountSummary } from '@/features/settings/components/settings-frame';
+import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { PhoneTitle } from '@/features/settings/components/settings-frame';
 import { settingsHref } from '@/features/settings/lib/sections';
-import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { cn } from '@/lib/utilities/cn';
 
-import { CARD_BRAND_MARKS, CARD_BRAND_NAMES, formatCardExpiry } from '../lib/billing';
-import { useBillingStore, type BillingDetails, type SavedCard } from '../lib/billing-store';
+import type { BillingInterval } from '../api/contract';
 
 export const PLAN_BILLING_HREF = settingsHref('plan');
 
 export const FOCUS = 'focus-visible:shadow-focus focus-visible:outline-none';
 
-/**
- * Who the sample billing belongs to, started from their plan: Free, or Plus given by the
- * StudiPod team. Also the details a checkout starts with (their name, country and email).
- */
-export function useBillingAccount() {
-  const summary = useAccountSummary();
-  const countryCode = useSettingsStore((state) => state.location.countryCode);
-  const startFor = useBillingStore((state) => state.startFor);
-  const owner = summary.email || 'guest';
-  useEffect(() => {
-    startFor(owner, summary.planId === 'plus' ? 'plus' : 'free');
-  }, [owner, summary.planId, startFor]);
-  const startingDetails: BillingDetails = {
-    name: summary.name,
-    countryCode,
-    postcode: '',
-    address: '',
-    vatNumber: '',
-    email: summary.email,
-  };
-  return { owner, summary, startingDetails };
+/** `/settings/plan-and-billing/checkout?plan=plus&interval=year`. */
+export function checkoutHref(planKey: string, interval: BillingInterval = 'month'): Route {
+  const query = new URLSearchParams({ plan: planKey, interval });
+  return `${SHELL_ROUTES.checkout}?${query.toString()}` as Route;
+}
+
+export function invoiceHref(id: string): Route {
+  return `${PLAN_BILLING_HREF}/invoices/${encodeURIComponent(id)}` as Route;
 }
 
 /** Plan & billing card (design): white, 1px border, radius 16, 20px padding. */
@@ -90,59 +76,22 @@ export function BillingCard({
   );
 }
 
-/** The grey brand mark beside a card: VISA, MC, AMEX. */
-export function CardMark({ card }: { card: Pick<SavedCard, 'brand'> }) {
-  return (
-    <span
-      aria-hidden
-      className="grid h-8 w-11 shrink-0 place-items-center rounded-md border border-line bg-subtle text-[11px] font-semibold tracking-[0.3px] text-fg-secondary"
-    >
-      {CARD_BRAND_MARKS[card.brand]}
-    </span>
-  );
-}
-
-/** "Visa •••• 4242". */
-export function useCardName() {
-  const t = useTranslations('Billing.Methods');
-  return (card: Pick<SavedCard, 'brand' | 'last4'>) =>
-    t('card', { brand: CARD_BRAND_NAMES[card.brand], last4: card.last4 });
-}
-
-/** A saved card's line: its mark, its name and "Expires 08/29". */
-export function CardLine({ card, aside }: { card: SavedCard; aside?: ReactNode }) {
-  const t = useTranslations('Billing.Methods');
-  const cardName = useCardName();
-  return (
-    <div className="flex items-center gap-3">
-      <CardMark card={card} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <p className="truncate text-body-md font-medium text-fg">{cardName(card)}</p>
-        <p className="text-caption text-fg-secondary">
-          {t('expires', { date: formatCardExpiry(card.expMonth, card.expYear) })}
-        </p>
-      </div>
-      {aside}
-    </div>
-  );
-}
-
 /** A usage meter: amber once most of the allowance has gone, blue before that. */
 export function Meter({ used, limit, label }: { used: number; limit: number; label: string }) {
-  const share = Math.min(1, limit === 0 ? 1 : used / limit);
+  const share = Math.min(1, limit <= 0 ? 1 : used / limit);
   return (
     <div
       role="meter"
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={limit}
-      aria-valuenow={used}
+      aria-valuenow={Math.min(used, limit)}
       className="h-2 w-full overflow-hidden rounded-full bg-subtle"
     >
       <span
         className={cn(
-          'block h-full origin-left rounded-full motion-safe:animate-[usage-grow_600ms_var(--motion-ease-out)_backwards]',
-          share >= 0.6 ? 'bg-warning' : 'bg-action-primary',
+          'block h-full origin-left rounded-full motion-safe:animate-[usage-grow_200ms_var(--motion-ease-out)_backwards]',
+          share >= 0.8 ? 'bg-warning' : 'bg-action-primary',
         )}
         style={{ width: `${share * 100}%` }}
       />
@@ -172,6 +121,17 @@ export function FeatureLine({
       />
       <span className="min-w-0">{children}</span>
     </li>
+  );
+}
+
+/** "Prices are in US dollars": under prices and totals, wherever someone lives. */
+export function UsdNote({ className }: { className?: string }) {
+  const t = useTranslations('Billing');
+  return (
+    <p className={cn('flex items-start gap-2 text-caption text-fg-secondary', className)}>
+      <ShellIcon name="globe" size={14} className="mt-px shrink-0 text-icon" />
+      <span>{t('usdNote')}</span>
+    </p>
   );
 }
 

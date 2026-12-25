@@ -181,7 +181,7 @@ describe('Topics and articles', () => {
       '/help/articles/free-vs-plus',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
-    expect(screen.getByText('Thanks for letting us know.')).toBeTruthy();
+    expect(await screen.findByText('Thanks for letting us know.')).toBeTruthy();
   });
 });
 

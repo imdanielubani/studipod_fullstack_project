@@ -14,6 +14,7 @@ import { cn } from '@/lib/utilities/cn';
 import { replaceUrlInPlace } from '@/hooks/use-route-search-params';
 
 import {
+  isAllowanceUsedUp,
   PARTNERS_ERROR_CODES,
   type CandidateProfile,
   type Partner,
@@ -156,7 +157,7 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
 
   const startConnect = (target: ConnectTarget, examName: string) => {
     setProfileId(null);
-    if (allowance && allowance.used >= allowance.limit) {
+    if (isAllowanceUsedUp(allowance)) {
       setIsLimitOpen(true);
       return;
     }

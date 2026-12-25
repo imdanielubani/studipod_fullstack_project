@@ -1,0 +1,81 @@
+{
+  "Marketing": {
+    "home": "StudiPod home",
+    "logoAlt": "StudiPod",
+    "logIn": "Log in",
+    "signUp": "Sign up",
+    "footerLabel": "StudiPod",
+    "copyright": "© {year} StudiPod",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "howItWorks": "How it works",
+    "pricing": "Pricing",
+    "help": "Help",
+    "HowItWorks": {
+      "metaTitle": "How it works",
+      "title": "How StudiPod works",
+      "lead": "StudiPod helps healthcare professionals preparing for the same exam find each other and study together. Here is what you can do today.",
+      "stepLabel": "Step {number}",
+      "steps": {
+        "signUp": {
+          "title": "Create your account",
+          "body": "Sign up with your email, Google or Apple, then confirm your email address."
+        },
+        "exam": {
+          "title": "Add your exam",
+          "body": "Tell us your profession, the exam you are preparing for and when you plan to sit it, where you are and when you like to study. You can change these later in Settings."
+        },
+        "partners": {
+          "title": "Find study partners",
+          "body": "Find partners shows people preparing for the same exam, with what you have in common. Send a partner request; once they accept, you are connected."
+        },
+        "sessions": {
+          "title": "Book study sessions",
+          "body": "Suggest a time to a partner. Sessions keeps your upcoming sessions, requests and history in one place, and you can add them to your calendar."
+        },
+        "groups": {
+          "title": "Join study groups",
+          "body": "Study with more than one person: join a group for your exam or start your own, and talk together in the group chat."
+        },
+        "messages": {
+          "title": "Message each other",
+          "body": "Chat with your partners and groups in Messages, share files and see who is online."
+        },
+        "resources": {
+          "title": "Share resources",
+          "body": "The Resource library holds study documents for your exam. Download what helps you and add your own for others."
+        },
+        "help": {
+          "title": "Get help when you need it",
+          "body": "Help & support in the app answers common questions, and you can contact our support team from there at any time."
+        }
+      },
+      "helpTitle": "Need help before you sign up?",
+      "helpBody": "Email our support team and we will get back to you.",
+      "helpEmailLoading": "Loading the support address…",
+      "helpEmailMissing": "Log in or sign up, then open Help & support to contact us.",
+      "ctaTitle": "Ready to start?",
+      "ctaBody": "Creating an account is free.",
+      "ctaSignUp": "Create your account",
+      "ctaLogIn": "I already have an account"
+    },
+    "Pricing": {
+      "metaTitle": "Pricing",
+      "title": "Plans and prices",
+      "lead": "StudiPod is free to join. Upgrade when you want more partner requests, video time or study groups.",
+      "signUp": "Create your free account",
+      "logIn": "Log in to your account",
+      "howItWorks": "See how StudiPod works",
+      "plansHeading": "Plans",
+      "loading": "Loading plans…",
+      "unavailable": "Plans and prices aren’t available right now. You can still create a free account and see them later under Plan & billing.",
+      "free": "Free",
+      "perMonth": "{price} a month",
+      "perYear": "{price} a year",
+      "orYearly": "or {price} a year",
+      "orYearlySaving": "or {price} a year, save {percent}%",
+      "usdNote": "Prices are in US dollars, wherever you live.",
+      "usdNoteTrial": "Prices are in US dollars, wherever you live. Your first paid plan starts with a {days}-day free trial."
+    }
+  }
+}

@@ -1,16 +1,17 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/lib/api/api-error';
 
-import { HELP_LIMITS, loadHelpApi } from '../api';
+import { HELP_LIMITS, loadHelpApi, type HelpFeedback, type HelpFeedbackInput } from '../api';
 
 export const helpKeys = {
   all: ['help'] as const,
   topics: () => [...helpKeys.all, 'topics'] as const,
   article: (slug: string) => [...helpKeys.all, 'article', slug] as const,
   search: (query: string) => [...helpKeys.all, 'search', query] as const,
+  feedback: (slug: string) => [...helpKeys.all, 'feedback', slug] as const,
 };
 
 /** Help articles change rarely; the API also lets the browser keep them for a minute. */
@@ -49,5 +50,40 @@ export function useHelpSearch(query: string) {
     enabled: trimmed.length >= HELP_LIMITS.searchMin,
     staleTime: STALE_MS,
     retry: retryOnce,
+  });
+}
+
+/** The candidate's answer to "Was this helpful?" under an article. */
+export function useHelpFeedback(slug: string) {
+  return useQuery({
+    queryKey: helpKeys.feedback(slug),
+    queryFn: async () => (await loadHelpApi()).feedback(slug),
+    retry: retryOnce,
+  });
+}
+
+/**
+ * Saves an answer, showing it at once; on failure the earlier answer comes back and
+ * `onError` runs (the page shows a toast).
+ */
+export function useSendHelpFeedback(slug: string) {
+  const client = useQueryClient();
+  const key = helpKeys.feedback(slug);
+  return useMutation({
+    mutationFn: async (input: HelpFeedbackInput) => (await loadHelpApi()).sendFeedback(slug, input),
+    onMutate: async (input) => {
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<HelpFeedback>(key);
+      client.setQueryData<HelpFeedback>(key, {
+        helpful: input.helpful,
+        comment: input.helpful ? null : (input.comment?.trim() ?? null) || null,
+        answeredAt: new Date().toISOString(),
+      });
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      client.setQueryData(key, context?.previous);
+    },
+    onSuccess: (saved) => client.setQueryData(key, saved),
   });
 }

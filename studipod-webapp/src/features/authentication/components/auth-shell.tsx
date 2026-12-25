@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { PageTransition, TransitionAnchor } from '@/components/motion/page-transition';
-import { PLACEHOLDER_HREF, ROUTES } from '@/constants/routes';
+import { PUBLIC_HELP_HREF, ROUTES } from '@/constants/routes';
 import { cn } from '@/lib/utilities/cn';
 
 type AuthShellProps = {
@@ -78,7 +78,7 @@ export function AuthShell({
                   <ul className="flex gap-6 text-body-md font-medium text-on-sidebar">
                     <li>
                       <Link
-                        href={PLACEHOLDER_HREF}
+                        href={ROUTES.howItWorks}
                         className="rounded-sm hover:text-on-brand focus-visible:shadow-focus focus-visible:outline-none"
                       >
                         {t('howItWorks')}
@@ -86,7 +86,7 @@ export function AuthShell({
                     </li>
                     <li>
                       <Link
-                        href={PLACEHOLDER_HREF}
+                        href={ROUTES.pricing}
                         className="rounded-sm hover:text-on-brand focus-visible:shadow-focus focus-visible:outline-none"
                       >
                         {t('pricing')}
@@ -94,7 +94,7 @@ export function AuthShell({
                     </li>
                     <li>
                       <Link
-                        href={PLACEHOLDER_HREF}
+                        href={PUBLIC_HELP_HREF}
                         className="rounded-sm hover:text-on-brand focus-visible:shadow-focus focus-visible:outline-none"
                       >
                         {t('help')}
@@ -140,17 +140,17 @@ function AuthFooter() {
       <nav aria-label={t('footerLabel')} className="md:hidden phone-landscape:block">
         <ul className="flex flex-wrap justify-center gap-x-5 gap-y-1">
           <li>
-            <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
+            <Link href={ROUTES.howItWorks} className={FOOTER_LINK}>
               {t('howItWorks')}
             </Link>
           </li>
           <li>
-            <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
+            <Link href={ROUTES.pricing} className={FOOTER_LINK}>
               {t('pricing')}
             </Link>
           </li>
           <li>
-            <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
+            <Link href={PUBLIC_HELP_HREF} className={FOOTER_LINK}>
               {t('help')}
             </Link>
           </li>

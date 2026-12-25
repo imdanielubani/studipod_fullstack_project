@@ -272,7 +272,8 @@ export const overviewSchema = z.object({
     requestExpiryDays: z.number().int().positive(),
   }),
   allowance: z.object({
-    limit: z.number().int().nonnegative(),
+    // null: the plan has no weekly limit.
+    limit: z.number().int().nonnegative().nullable(),
     used: z.number().int().nonnegative(),
     resetsAt: isoDate,
   }),

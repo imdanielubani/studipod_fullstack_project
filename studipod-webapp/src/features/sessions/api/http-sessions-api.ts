@@ -135,7 +135,7 @@ export const overviewSchema = z.object({
   settings: bookingRulesSchema,
   weekly: z.object({
     used: z.number().int().nonnegative(),
-    limit: z.number().int().nonnegative(),
+    limit: z.number().int().nonnegative().nullable(),
     resetsAt: isoDate,
   }),
 }) satisfies z.ZodType<SessionsOverview>;

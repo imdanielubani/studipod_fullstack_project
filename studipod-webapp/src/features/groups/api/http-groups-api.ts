@@ -108,7 +108,8 @@ export const myGroupsSchema = z.object({
   canCreate: z.boolean(),
   cantCreateReason: z.enum(CANT_CREATE_REASONS).nullable(),
   ownedCount: z.number().int().nonnegative(),
-  ownedLimit: z.number().int().positive(),
+  // The plan's limit: 0 on Free (creating a group needs a paid plan).
+  ownedLimit: z.number().int().nonnegative(),
   invitationsCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<MyGroups>;
 

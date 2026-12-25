@@ -59,6 +59,11 @@ export const NOTIFICATION_TYPES = [
   'support.reply',
   // Calendar sync stopped (access removed or expired): opens Settings › Connected accounts.
   'calendar.sync-stopped',
+  // Billing: a failed renewal and a plan that ended open Plan & billing; a receipt opens
+  // its invoice (`/settings/plan-and-billing/invoices/<id>`).
+  'billing.payment-failed',
+  'billing.receipt',
+  'billing.subscription-ended',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

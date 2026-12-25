@@ -144,7 +144,7 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
         isCollapsed ? (
           <UpgradeButton />
         ) : (
-          <UpgradeCard usage={data.videoMinutes} />
+          <UpgradeCard billing={data.billing} />
         )
       ) : null}
       {renderGroup(OTHERS_GROUP, false)}

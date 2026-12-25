@@ -28,8 +28,11 @@ export function legalHref(key: string): Route {
   return `/legal/${encodeURIComponent(key)}` as Route;
 }
 
-/** Stand-in for links whose destination isn't decided yet (auth panel, Contact support). */
-export const PLACEHOLDER_HREF = '#' as Route;
+/**
+ * Help for visitors who aren't signed in (Log in, Sign up and their error messages): the
+ * support email on How it works. Signed-in candidates use Help & support (`/help`).
+ */
+export const PUBLIC_HELP_HREF = '/how-it-works#help' as Route;
 
 /** Public marketing site ("Go to studipod.com" after deleting an account). */
 export const MARKETING_SITE_URL = 'https://studipod.com';

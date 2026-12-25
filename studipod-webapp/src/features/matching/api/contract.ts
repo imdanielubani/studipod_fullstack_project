@@ -54,8 +54,13 @@ export type PartnersRules = {
   requestExpiryDays: number;
 };
 
-/** Connection requests and invitations allowed this week. */
-export type Allowance = { limit: number; used: number; resetsAt: string };
+/** Connection requests and invitations allowed this week. `limit` null: unlimited (the plan). */
+export type Allowance = { limit: number | null; used: number; resetsAt: string };
+
+/** This week's requests are used up (never on a plan without a limit). */
+export function isAllowanceUsedUp(allowance: Allowance | undefined): boolean {
+  return allowance !== undefined && allowance.limit !== null && allowance.used >= allowance.limit;
+}
 
 export type PartnersOverview = {
   emailVerified: boolean;

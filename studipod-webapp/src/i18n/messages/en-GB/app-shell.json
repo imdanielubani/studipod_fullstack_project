@@ -30,9 +30,12 @@
     },
     "Upgrade": {
       "title": "Upgrade to Plus",
-      "body": "More video minutes and unlimited partner requests.",
+      "body": "Unlimited partner requests, your own study groups and more.",
+      "partnerRequests": "Partner requests",
+      "requestsUsage": "{used} of {limit} this week",
       "videoMinutes": "Video minutes",
-      "usage": "{used} of {limit} min",
+      "videoUsage": "{used} of {limit} min",
+      "videoComing": "Video calls are on their way",
       "seePlans": "See plans"
     },
     "TopBar": {
@@ -140,7 +143,7 @@
     "Banner": {
       "dismiss": "Dismiss",
       "error": {
-        "message": "Payment failed. Update your card to keep Plus.",
+        "message": "Your last payment didn’t go through. Update your card to keep {plan}.",
         "action": "Update card"
       },
       "offline": {

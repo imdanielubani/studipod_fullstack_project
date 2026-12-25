@@ -17,7 +17,8 @@ import { useSessionsStore } from '../../lib/sessions-store';
 export function WeeklyAllowance({ className }: { className?: string }) {
   const t = useTranslations('Sessions.live');
   const weekly = useSessionsStore((state) => state.weekly);
-  if (!weekly) return null;
+  // Nothing to count on a plan without a weekly limit.
+  if (!weekly || weekly.limit === null) return null;
   const isFull = weekly.used >= weekly.limit;
   return (
     <p

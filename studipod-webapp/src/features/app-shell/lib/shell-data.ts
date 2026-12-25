@@ -1,9 +1,12 @@
 import type { CandidatePlan } from '@/features/authentication/api/contract';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
-import { sessionsSource } from '@/features/sessions/api';
 import { useHasUnreadNotifications } from '@/features/notifications/hooks/use-notifications';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { useOwnPhoto } from '@/features/settings/hooks/use-own-profile';
+import {
+  useBillingSummaryStore,
+  type ShellBilling,
+} from '@/features/subscriptions/lib/billing-summary';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { BadgeSource } from './navigation';
@@ -18,20 +21,19 @@ export type ShellData = {
   /** The bell's dot: anything unread in Notifications. */
   hasUnreadNotifications: boolean;
   plan: PlanId;
-  /** Video minutes this month; null where they aren't counted yet (every API). */
-  videoMinutes: { used: number; limit: number } | null;
+  /** The plan and its usage from `GET /billing/me`; null until it answers. */
+  billing: ShellBilling | null;
 };
 
 /**
- * Example values from the design. Plan usage has no API yet ("usage numbers are examples
- * until plan limits are agreed"), so the shell shows these until that service exists. The
- * signed-in candidate, the badges and the bell are real (see `useShellData`).
+ * Example badge counts from the design, until their stores answer. The plan and its usage
+ * always come from the billing API (see `useShellData`), never from here.
  */
 export const SAMPLE_SHELL_DATA: Omit<ShellData, 'user'> = {
   counts: { sessionRequests: 2, unreadMessages: 3 },
   hasUnreadNotifications: false,
   plan: 'free',
-  videoMinutes: { used: 42, limit: 60 },
+  billing: null,
 };
 
 /** "Daniel Ubani" → "DU"; one name gives one letter. */
@@ -58,12 +60,13 @@ export function useShellData(): ShellData {
   const liveUnread = useMessagesStore((state) => state.unreadTotal);
   // The bell follows the unread count from Notifications (live with the socket).
   const hasUnreadNotifications = useHasUnreadNotifications();
+  // The plan in force from the billing API (BillingSync), so an upgrade shows straight away.
+  const billing = useBillingSummaryStore((state) => (candidate ? state.summary : null));
+  const sessionPlan = candidate?.plan ?? SAMPLE_SHELL_DATA.plan;
   return {
     ...SAMPLE_SHELL_DATA,
-    // The signed-in candidate's plan from the session (the sample's until someone signs in).
-    plan: candidate?.plan ?? SAMPLE_SHELL_DATA.plan,
-    // The backend doesn't count video minutes yet: only the built-in sample shows a meter.
-    videoMinutes: sessionsSource() === 'sample' ? SAMPLE_SHELL_DATA.videoMinutes : null,
+    plan: billing ? (billing.isPaid ? 'plus' : 'free') : sessionPlan,
+    billing,
     hasUnreadNotifications,
     counts: {
       ...SAMPLE_SHELL_DATA.counts,

@@ -8,6 +8,7 @@ import { notify } from '@/components/ui/toast';
 import { useHomeGroups, useJoinGroup } from '@/features/groups/hooks/use-groups';
 import { useGroupToasts } from '@/features/groups/components/group-bits';
 import {
+  isAllowanceUsedUp,
   PARTNERS_ERROR_CODES,
   type PartnersOverview,
   type StudyTime,
@@ -178,7 +179,7 @@ export function LivePartnersCard({ examName }: { examName: string }) {
 
   const allowance = data?.allowance;
   const canConnect = () => {
-    if (allowance && allowance.used >= allowance.limit) {
+    if (isAllowanceUsedUp(allowance)) {
       setIsLimitOpen(true);
       return false;
     }

@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 
 import { Alert, AlertAction } from '@/components/ui/alert';
-import { PLACEHOLDER_HREF } from '@/constants/routes';
+import { PUBLIC_HELP_HREF } from '@/constants/routes';
 
 import { AUTH_ERROR_CODES, SSO_FAILURE_REASONS, type SsoProvider } from '../api/contract';
 import { metaString, type AuthFailure } from '../lib/errors';
@@ -34,7 +34,7 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
     </AlertAction>
   ) : undefined;
   const support = (
-    <AlertAction icon="help" href={PLACEHOLDER_HREF}>
+    <AlertAction icon="help" href={PUBLIC_HELP_HREF}>
       {t('Common.contactSupport')}
     </AlertAction>
   );
@@ -148,7 +148,7 @@ export function ServerAlert({
           <span>
             {t.rich('Common.supportNote', {
               link: (chunks) => (
-                <TextLink href={PLACEHOLDER_HREF} className="font-medium">
+                <TextLink href={PUBLIC_HELP_HREF} className="font-medium">
                   {chunks}
                 </TextLink>
               ),
