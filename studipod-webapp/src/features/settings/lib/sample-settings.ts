@@ -6,7 +6,12 @@
  */
 
 import { formatClockAt } from '@/lib/utilities/clock';
-import { getDateFormat, numericDate, type DateFormat } from '@/lib/utilities/date-preferences';
+import {
+  getDateFormat,
+  localDayParts,
+  numericDay,
+  type DateFormat,
+} from '@/lib/utilities/date-preferences';
 
 /** Design states reachable with `?preview=` on any Settings page. */
 export const SETTINGS_PREVIEWS = [
@@ -236,9 +241,9 @@ export function addDays(date: Date, days: number): Date {
 }
 
 /**
- * "Thu 26 Nov" or, with the year, "Thu 26 Nov 2026" (no commas, as in the design). A date
- * with its year follows the date format chosen in Settings › Language & region
- * ("26/11/2026", "2026-11-26"); `format` overrides it.
+ * "Thu 26 Nov" or, with the year, "Thu 26 Nov 2026" (no commas, as in the design). Every date
+ * follows the date format chosen in Settings › Language & region ("26/11", "26/11/2026",
+ * "2026-11-26"); `format` overrides it.
  */
 export function formatDay(
   date: Date,
@@ -248,7 +253,7 @@ export function formatDay(
     format = getDateFormat(),
   }: { withYear?: boolean; withWeekday?: boolean; format?: DateFormat } = {},
 ): string {
-  const numeric = withYear ? numericDate(date, format) : null;
+  const numeric = numericDay(localDayParts(date), { withYear }, format);
   if (numeric) return numeric;
   return (
     new Intl.DateTimeFormat('en-GB', {

@@ -14,7 +14,7 @@ import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type TimelineStep, type UpcomingSession } from '../lib/sample-sessions';
-import { hasEnded } from '../lib/session-dates';
+import { hasEnded, showDates } from '../lib/session-dates';
 import { MORE_BUTTON, OVERLINE } from './session-bits';
 import { useSessionMenuItems, type SessionAction } from './session-card';
 import { SessionStatusBadge } from './session-status';
@@ -62,16 +62,16 @@ export function SessionDetails({
     : '';
 
   const times = {
-    date: session.date,
+    date: showDates(session.date),
     start: formatClock(session.start),
     end: formatClock(session.end),
   };
   const when =
     session.status === 'rescheduled' && session.proposedTime
       ? t('detail.whenRescheduled', {
-          date: session.date,
+          date: showDates(session.date),
           start: formatClock(session.start),
-          newDate: session.proposedTime.date,
+          newDate: showDates(session.proposedTime.date),
           newStart: formatClock(session.proposedTime.start),
         })
       : session.isToday
@@ -240,18 +240,18 @@ function Timeline({ session, isWaiting }: { session: UpcomingSession; isWaiting:
         return {
           key,
           title: step.by === 'you' ? t('proposedByYou') : t('proposedBy', { name: partner.name }),
-          detail: step.at,
+          detail: showDates(step.at),
           isDone: true,
         };
       case 'confirmed':
         return {
           key,
           title: step.by === 'you' ? t('confirmedByYou') : t('confirmedBy', { name: partner.name }),
-          detail: step.at,
+          detail: showDates(step.at),
           isDone: true,
         };
       case 'newTimeProposed':
-        return { key, title: t('newTimeProposed'), detail: step.at, isDone: true };
+        return { key, title: t('newTimeProposed'), detail: showDates(step.at), isDone: true };
       case 'partnerAnswers':
         return {
           key,
@@ -265,7 +265,7 @@ function Timeline({ session, isWaiting }: { session: UpcomingSession; isWaiting:
           title: t('inProgress'),
           detail: isWaiting
             ? tn('joinedAt', { time: formatClock('18:58'), firstName: partner.firstName })
-            : t('startsAt', { when: step.startsAt }),
+            : t('startsAt', { when: showDates(step.startsAt) }),
           isDone: isWaiting,
         };
       case 'completed':

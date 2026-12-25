@@ -67,6 +67,7 @@ import {
   TextBubble,
   TypingIndicator,
 } from './thread-items';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 /** Smooth scrolling, unless the person asked for reduced motion. */
 function scrollBehavior(): ScrollBehavior {
@@ -528,7 +529,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
         description: t('toasts.acceptedBody', {
           title: item.invite.title,
           name,
-          short: item.invite.short,
+          short: formatDatesInText(item.invite.short),
         }),
         dismissLabel: t('toastDismiss'),
       });
@@ -548,7 +549,10 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     notify.success({
       id: 'messages-calendar',
       title: t('toasts.calendarTitle'),
-      description: t('toasts.calendarBody', { title: item.invite.title, short: item.invite.short }),
+      description: t('toasts.calendarBody', {
+        title: item.invite.title,
+        short: formatDatesInText(item.invite.short),
+      }),
       dismissLabel: t('toastDismiss'),
     });
   };

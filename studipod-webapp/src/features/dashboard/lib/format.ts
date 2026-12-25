@@ -1,12 +1,17 @@
 import { formatClockMinutes } from '@/lib/utilities/clock';
+import { numericDay } from '@/lib/utilities/date-preferences';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** "2027-09-15" → "15 Sep 2027" (by hand: en-GB formatting writes "Sept"). */
+/**
+ * "2027-09-15" → "15 Sep 2027" (by hand: en-GB formatting writes "Sept"), or "15/09/2027" and
+ * "2027-09-15" in the other date formats.
+ */
 export function formatExamDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number);
-  return `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
+  const numeric = numericDay({ year: year ?? 1970, month: month ?? 1, day: day ?? 1 });
+  return numeric ?? `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
 }
 
 /** "2027-09" → "Sep 2027": the exam month from onboarding. */

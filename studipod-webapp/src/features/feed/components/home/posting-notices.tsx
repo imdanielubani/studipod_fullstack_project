@@ -15,13 +15,16 @@ import { usePostingStatusQuery } from '../../hooks/use-feed-queries';
 import { MY_EXAMS } from '../../lib/sample-feed';
 import { POSTING_PAUSED_UNTIL } from './feed-home-sample';
 import type { PostingState } from './feed-preview';
+import { isoDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 const LONG_DATE = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } as const;
 
-/** "Tue 22 Dec 2026", read in the viewer's language without commas. */
+/** "Tue 22 Dec 2026" (or "22/12/2026"), read in the viewer's language without commas. */
 export function useLongDate(): (iso: string) => string {
   const format = useFormatter();
-  return (iso) => format.dateTime(new Date(`${iso}T12:00:00`), LONG_DATE).replaceAll(',', '');
+  return (iso) =>
+    numericDay(isoDayParts(iso)) ??
+    format.dateTime(new Date(`${iso}T12:00:00`), LONG_DATE).replaceAll(',', '');
 }
 
 /** "2026-12-22" in the viewer's own time zone, for a moment the API gives. */

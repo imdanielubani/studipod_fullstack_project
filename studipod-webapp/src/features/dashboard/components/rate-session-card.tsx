@@ -22,6 +22,7 @@ import {
   sessionToRate,
   subscribeRateDismissals,
 } from '../lib/rate-prompt';
+import { showDates } from '@/features/sessions/lib/session-dates';
 
 type RatePromptProps = {
   /**
@@ -90,8 +91,8 @@ export function RateSessionCard({ session, onDismiss }: RateSessionCardProps) {
           <p className="text-body-sm text-fg-secondary">
             {t('body', {
               subject: session.subject,
-              date: session.date,
-              closesAt: session.feedback?.closesAt ?? '',
+              date: showDates(session.date),
+              closesAt: showDates(session.feedback?.closesAt ?? ''),
             })}
           </p>
         </div>

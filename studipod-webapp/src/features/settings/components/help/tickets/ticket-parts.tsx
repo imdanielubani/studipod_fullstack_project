@@ -1,6 +1,6 @@
 'use client';
 
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useTimeZone, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 
 import { FieldMessage } from '@/components/ui/field-message';
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 import type { SupportTicketStatus } from '../../../api';
 import { photoProblem } from '../../sections/profile-photo';
 import { Pill } from '../../settings-ui';
+import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
 const STATUS_TONES = {
   open: 'brand',
@@ -24,16 +25,25 @@ export function TicketStatus({ status }: { status: SupportTicketStatus }) {
   return <Pill tone={STATUS_TONES[status]}>{t(status)}</Pill>;
 }
 
-/** "19 Dec 2026, 10:42" in the candidate's time zone. */
+/** "19 Dec 2026, 10:42" (or "19/12/2026, 10:42") in the candidate's time zone. */
 export function useTicketTime(): (iso: string) => string {
   const format = useFormatter();
-  return (iso) => format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
+  const timeZone = useTimeZone();
+  return (iso) => {
+    const at = new Date(iso);
+    const day = numericDay(dayPartsAt(at, timeZone));
+    if (day) return `${day}, ${format.dateTime(at, { timeStyle: 'short' })}`;
+    return format.dateTime(at, { dateStyle: 'medium', timeStyle: 'short' });
+  };
 }
 
-/** "19 Dec 2026", for the last day a reply reopens a ticket. */
+/** "19 Dec 2026" (or "19/12/2026"), for the last day a reply reopens a ticket. */
 export function useTicketDate(): (iso: string) => string {
   const format = useFormatter();
-  return (iso) => format.dateTime(new Date(iso), { dateStyle: 'medium' });
+  const timeZone = useTimeZone();
+  return (iso) =>
+    numericDay(dayPartsAt(new Date(iso), timeZone)) ??
+    format.dateTime(new Date(iso), { dateStyle: 'medium' });
 }
 
 /** The small blue dot on a ticket with a reply the candidate hasn't read. */

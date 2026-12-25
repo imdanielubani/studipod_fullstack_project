@@ -14,6 +14,7 @@ import { personOf, type IncomingRequest, type TimeSlot } from '../../lib/sample-
 import { useSessionsStore } from '../../lib/sessions-store';
 import { FreeTimesSync } from '../free-times-sync';
 import { InfoNote, useShown } from './request-dialogs';
+import { showDates } from '../../lib/session-dates';
 
 type SuggestTimeDialogProps = {
   request: IncomingRequest | null;
@@ -69,7 +70,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
   const [message, setMessage] = useState(() =>
     t('messageDefault', {
       firstName: partner.firstName,
-      date: request.date,
+      date: showDates(request.date),
       start: formatClock(request.start),
     }),
   );
@@ -94,7 +95,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
             {t('subtitle', {
               subject: request.subject,
               name: partner.name,
-              date: request.date,
+              date: showDates(request.date),
               start: formatClock(request.start),
             })}
           </p>
@@ -153,7 +154,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
                 {isChosen ? (
                   <ShellIcon name="check" size={14} className="animate-pop text-link" />
                 ) : null}
-                {t('slot', { date: slot.date, start: formatClock(slot.start) })}
+                {t('slot', { date: showDates(slot.date), start: formatClock(slot.start) })}
               </button>
             );
           })}

@@ -26,6 +26,7 @@ import {
 } from './new-session-data';
 import { namesOf } from './new-session-parts';
 import { PartnerPicker } from './partner-picker';
+import { showDates } from '../../lib/session-dates';
 
 const LABEL = 'text-body-md font-medium text-fg';
 
@@ -136,7 +137,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
             checked={draft.slotId === slot.id}
             onChange={() => onChange({ slotId: slot.id, customDate: null, customStart: null })}
             title={tWhen('slot', {
-              date: slot.date,
+              date: showDates(slot.date),
               start: formatClock(slot.start),
               end: formatClock(addMinutes(slot.start, draft.minutes)),
             })}
@@ -218,7 +219,7 @@ function ClashAlert({ clash }: { clash: UpcomingSession }) {
         </p>
         <p className="text-fg">
           {t('clashBody', {
-            date: clash.date,
+            date: showDates(clash.date),
             start: formatClock(clash.start),
             end: formatClock(clash.end),
           })}

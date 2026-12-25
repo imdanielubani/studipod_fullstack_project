@@ -17,6 +17,7 @@ import {
   type NewSessionDraft,
   type NewSessionStep,
 } from './new-session-data';
+import { showDates } from '../../lib/session-dates';
 
 /**
  * Tablet and desktop stepper: numbered circles joined by lines. The current step is brand
@@ -126,10 +127,16 @@ export function SessionSummary({
   else if (clash && time) {
     when = (
       <span className="text-danger-fg">
-        {t('clashes', { ...time, start: formatClock(time.start), end: formatClock(time.end) })}
+        {t('clashes', {
+          ...time,
+          date: showDates(time.date),
+          start: formatClock(time.start),
+          end: formatClock(time.end),
+        })}
       </span>
     );
-  } else if (time) when = `${time.date} · ${formatClock(time.start)}–${formatClock(time.end)}`;
+  } else if (time)
+    when = `${showDates(time.date)} · ${formatClock(time.start)}–${formatClock(time.end)}`;
 
   return (
     <aside

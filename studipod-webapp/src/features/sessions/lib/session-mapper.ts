@@ -1,7 +1,7 @@
 import type { AvatarTone } from '@/features/app-shell/components/avatar';
 import {
+  dayLabel,
   dayOfMonth,
-  shortDate,
   shortWeekday,
   type IsoDate,
 } from '@/features/calendar/lib/calendar-dates';
@@ -79,7 +79,7 @@ export function zoned(iso: string, timeZone?: string): Zoned {
       .map((part) => [part.type, part.value]),
   );
   const date = `${parts.year}-${parts.month}-${parts.day}`;
-  return { date, clock: `${parts.hour}:${parts.minute}`, label: shortDate(date) };
+  return { date, clock: `${parts.hour}:${parts.minute}`, label: dayLabel(date) };
 }
 
 /** A steady avatar colour for a person. */

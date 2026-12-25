@@ -4,11 +4,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 
+import { numericDay } from '@/lib/utilities/date-preferences';
+
 import { loadOnboardingApi, type OnboardingProgress } from '../../api';
 import { onboardingKeys } from '../../hooks/use-onboarding';
 import { dateParts, type MonthNumber } from './exam-days-utils';
 
-/** Message-based day formats, so month names match the design ("Sep", not "Sept"). */
+/**
+ * Message-based day formats, so month names match the design ("Sep", not "Sept"). Days
+ * follow the date format chosen in Settings ("15/09/2027", "2027-09-15"); months don't.
+ */
 export function useExamDayFormat() {
   const t = useTranslations('Onboarding.ExamDays');
 
@@ -16,6 +21,8 @@ export function useExamDayFormat() {
   const cardDate = useCallback(
     (iso: string) => {
       const parts = dateParts(iso);
+      const numeric = numericDay(numericParts(parts));
+      if (numeric) return numeric;
       return t('cardDate', {
         weekday: t(`weekdaysShort.${parts.weekday}`),
         day: parts.day,
@@ -30,6 +37,8 @@ export function useExamDayFormat() {
   const shortDate = useCallback(
     (iso: string) => {
       const parts = dateParts(iso);
+      const numeric = numericDay(numericParts(parts), { withYear: false });
+      if (numeric) return numeric;
       return t('shortDate', {
         weekday: t(`weekdaysShort.${parts.weekday}`),
         day: parts.day,
@@ -43,6 +52,8 @@ export function useExamDayFormat() {
   const fullDate = useCallback(
     (iso: string) => {
       const parts = dateParts(iso);
+      const numeric = numericDay(numericParts(parts));
+      if (numeric) return numeric;
       return t('fullDate', {
         weekday: t(`weekdaysLong.${parts.weekday}`),
         day: parts.day,
@@ -67,6 +78,10 @@ export function useExamDayFormat() {
   );
 
   return { cardDate, shortDate, fullDate, monthTitle, monthShort };
+}
+
+function numericParts(parts: ReturnType<typeof dateParts>) {
+  return { year: parts.year, month: Number(parts.month), day: parts.day };
 }
 
 /**

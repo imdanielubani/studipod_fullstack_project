@@ -15,6 +15,7 @@ import {
 import { usePrimaryExamName, useExamDayFormat } from '../exam-days/use-exam-days-format';
 import { PhotoCircle } from '../photo-circle';
 import { usePreviewLabels } from './use-preview-labels';
+import { numericDay } from '@/lib/utilities/date-preferences';
 
 type VisibilityPreviewProps = {
   progress: OnboardingProgress;
@@ -138,7 +139,8 @@ function PreviewField({ label, value }: { label: string; value: string }) {
 
 /**
  * When the exam is: "15–16 Sep 2027" (first to last exam day), "15 Sep 2027" for one day,
- * the exam month ("Sep 2027") when no days are saved, or nothing.
+ * the exam month ("Sep 2027") when no days are saved, or nothing. In the numeric date
+ * formats "15/09 – 16/09/2027" or "2027-09-15 – 2027-09-16".
  */
 function useExamRange() {
   const t = useTranslations('Onboarding.Visibility.Preview');
@@ -162,6 +164,13 @@ function useExamRange() {
         month: tDays(`months.${parts.month}`),
         year: parts.year,
       });
+    const toParts = (parts: typeof a) => ({ ...parts, month: Number(parts.month) });
+    const lastNumeric = numericDay(toParts(b));
+    if (lastNumeric) {
+      if (first.date === last.date) return lastNumeric;
+      const start = numericDay(toParts(a), { withYear: a.year !== b.year }) ?? '';
+      return t('rangeSpaced', { start, end: lastNumeric });
+    }
     if (first.date === last.date) return full(b);
     if (a.year === b.year && a.month === b.month) {
       return t('range', { start: String(a.day), end: full(b) });

@@ -1,4 +1,5 @@
 import type { StudyTime, TimeWindow } from '../api/contract';
+import { inWeekOrder, isoDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 /**
  * Study times on Find partners (the profile's "I'm available to study", the Connect popup's
@@ -82,7 +83,7 @@ function partsOf(date: Date, locale: string, timeZone: string) {
   }).format(date);
   // "Tue, 14 Sep" in some engines: the comma isn't needed between weekday and date.
   return {
-    dayLabel: day.replace(',', ''),
+    dayLabel: numericDay(isoDayParts(isoDate), { withYear: false }) ?? day.replace(',', ''),
     weekdayLabel,
     weekday: SHORT_WEEKDAY[english] ?? 'mon',
     isoDate,
@@ -116,12 +117,15 @@ export function showTime(
   };
 }
 
-/** Each weekday's time ranges (distinct, earliest first): the week strip on a profile. */
+/**
+ * Each weekday's time ranges (distinct, earliest first): the week strip on a profile, from
+ * the first day of the week chosen in Settings.
+ */
 export function weekPattern(
   times: readonly ShownTime[],
   rangeOf: (time: ShownTime) => string,
 ): { weekday: Weekday; ranges: string[] }[] {
-  return WEEKDAYS.map((weekday) => {
+  return inWeekOrder(WEEKDAYS).map((weekday) => {
     const onDay = times
       .filter((time) => time.weekday === weekday && time.start)
       .sort((a, b) => a.start.localeCompare(b.start));

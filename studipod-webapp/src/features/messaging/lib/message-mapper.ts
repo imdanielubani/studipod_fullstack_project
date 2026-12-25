@@ -21,10 +21,11 @@ import {
   type GroupDetails,
   type ThreadItem,
 } from './sample-messages';
+import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 /**
  * Turns the Messages API's answers into the shapes the Messages screens draw, in the
- * device's time zone and en-GB dates.
+ * device's time zone and en-GB dates (in the date format chosen in Settings).
  */
 
 const DAY_MS = 86_400_000;
@@ -48,13 +49,19 @@ function daysApart(earlier: number, later: number): number {
 
 export type DayWords = { today: string; yesterday: string };
 
-/** The list's time: "4:33 PM" today, then "Yesterday", "Fri" this week, then "4 Nov". */
+/**
+ * The list's time: "4:33 PM" today, then "Yesterday", "Fri" this week, then "4 Nov" (or "04/11"
+ * in the numeric date formats).
+ */
 export function listTimeOf(ms: number, now: number, words: DayWords): string {
   const days = daysApart(ms, now);
   if (days <= 0) return clockOf(ms);
   if (days === 1) return words.yesterday;
   if (days < 7) return new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(ms);
-  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms);
+  return (
+    numericDay(localDayParts(new Date(ms)), { withYear: false }) ??
+    new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms)
+  );
 }
 
 // "Last seen …" words are shared with Find partners (Home, cards, profile, My partners).
@@ -280,12 +287,14 @@ function sortByTime(items: readonly ThreadItem[]): ThreadItem[] {
     .map((entry) => entry.item);
 }
 
-/** "Wednesday 25 Nov" and "Wed 25 Nov", or Today and Yesterday. */
+/** "Wednesday 25 Nov" and "Wed 25 Nov" (or "25/11"), or Today and Yesterday. */
 function dayLabels(ms: number, now: number, words: DayWords) {
   const days = daysApart(ms, now);
   if (days === 0) return { label: words.today, shortLabel: words.today };
   if (days === 1) return { label: words.yesterday, shortLabel: words.yesterday };
   const date = new Date(ms);
+  const numeric = numericDay(localDayParts(date), { withYear: false });
+  if (numeric) return { label: numeric, shortLabel: numeric };
   const dayMonth = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(date);
   const long = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' }).format(date);
   const short = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(date);
@@ -341,13 +350,15 @@ export function invitesWith(
     seen.add(session.id);
     const start = Date.parse(session.startsAt);
     const end = Date.parse(session.endsAt);
-    const day = new Intl.DateTimeFormat(LOCALE, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    })
-      .format(start)
-      .replace(',', '');
+    const day =
+      numericDay(localDayParts(new Date(start)), { withYear: false }) ??
+      new Intl.DateTimeFormat(LOCALE, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      })
+        .format(start)
+        .replace(',', '');
     const invite: Invite = {
       title: session.title,
       when: `${day} · ${clockOf(start)}–${clockOf(end)} your time · ${session.minutes} min`,

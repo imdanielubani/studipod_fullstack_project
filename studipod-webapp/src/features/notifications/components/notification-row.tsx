@@ -18,6 +18,7 @@ import { TOUCH_SCREEN_QUERY } from '@/lib/utilities/focus';
 import type { NotificationView } from '../api';
 import { kindOf, safeHref } from '../lib/notification-kinds';
 import { fullTime, timeAgo } from '../lib/notification-time';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 type NotificationRowProps = {
   item: NotificationView;
@@ -130,12 +131,12 @@ export function NotificationRow({
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-body-sm font-medium break-words text-fg">
-              {formatClocksInText(item.title)}
+              {formatDatesInText(formatClocksInText(item.title))}
               {item.isUnread ? <span className="sr-only">, {t('unread')}</span> : null}
             </span>
             {item.body ? (
               <span className="text-body-sm break-words text-fg-secondary">
-                {formatClocksInText(item.body)}
+                {formatDatesInText(formatClocksInText(item.body))}
               </span>
             ) : null}
             <span className="text-caption text-fg-tertiary">

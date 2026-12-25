@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useTimeZone, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import { CARD, GroupAvatar, RoleBadge } from './group-bits';
 import { AboutSection, GroupBanner, MembersSection, PendingSection } from './group-sections';
 import { GroupsError } from './groups-states';
 import { useGroupActions } from './use-group-actions';
+import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
 type GroupMenuAction = 'edit' | 'report' | 'leave' | 'delete';
 
@@ -121,6 +122,7 @@ function GroupLoading() {
 function GroupView({ group }: { group: GroupDetail }) {
   const t = useTranslations('Groups');
   const format = useFormatter();
+  const timeZone = useTimeZone();
   const actions = useGroupActions(group);
   // Invite partners lists your partners: they start loading when its button is touched.
   const inviteIntent = usePartnersListPrefetch();
@@ -175,11 +177,13 @@ function GroupView({ group }: { group: GroupDetail }) {
     if (action === 'delete') actions.onDelete();
   };
 
-  const created = format.dateTime(new Date(group.createdAt), {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const created =
+    numericDay(dayPartsAt(new Date(group.createdAt), timeZone)) ??
+    format.dateTime(new Date(group.createdAt), {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   const chatHref = group.conversationId
     ? (`${SHELL_ROUTES.messages}/${encodeURIComponent(group.conversationId)}` as Route)
     : null;

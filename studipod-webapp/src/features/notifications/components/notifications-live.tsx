@@ -19,6 +19,7 @@ import { POPUP_LOOKUP_LIMIT, popupFor } from '../lib/popup';
 import { resetPushRestore, usePushRestore } from '../lib/push-restore';
 import { browserPushState, rememberPushKey, restorePush, resyncPush } from '../lib/web-push';
 import { formatClocksInText } from '@/lib/utilities/clock';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 /** The app waits this long after opening before sending the push subscription again. */
 export const PUSH_RESYNC_DELAY_MS = 3_000;
@@ -84,8 +85,8 @@ function useNotificationPopups() {
       notify.info({
         id: `notification-${popup.id}`,
         icon: 'bell',
-        title: formatClocksInText(popup.title),
-        description: popup.body ? formatClocksInText(popup.body) : popup.body,
+        title: formatDatesInText(formatClocksInText(popup.title)),
+        description: popup.body ? formatDatesInText(formatClocksInText(popup.body)) : popup.body,
         dismissLabel: t('dismiss'),
         action: { label: t('open'), onClick: () => router.push(popup.href as Route) },
       });

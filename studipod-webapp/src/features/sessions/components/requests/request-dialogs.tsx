@@ -10,6 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/sample-sessions';
+import { showDates } from '../../lib/session-dates';
 
 /** Keeps the last item on screen while a popup plays its closing animation. */
 export function useShown<T>(item: T | null): T | null {
@@ -146,7 +147,7 @@ export function AcceptRequestDialog({
       title={t('accept.title', { name: partner.name })}
       body={t('accept.body', {
         subject: shown.subject,
-        date: shown.date,
+        date: showDates(shown.date),
         start: formatClock(shown.start),
         end: formatClock(shown.end),
         minutes: shown.minutes,
@@ -182,7 +183,7 @@ export function DeclineRequestDialog({
       title={t('decline.title', { name: partner.name })}
       body={t('decline.body', {
         firstName: partner.firstName,
-        date: shown.date,
+        date: showDates(shown.date),
         start: formatClock(shown.start),
       })}
       note={t('decline.note')}
@@ -221,7 +222,7 @@ export function WithdrawRequestDialog({
       title={t('withdraw.title', { name: partner.name })}
       body={t('withdraw.body', {
         subject: shown.subject,
-        date: shown.date,
+        date: showDates(shown.date),
         start: formatClock(shown.start),
         end: formatClock(shown.end),
         firstName: partner.firstName,

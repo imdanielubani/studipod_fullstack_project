@@ -1,4 +1,5 @@
 import { formatClockAt } from '@/lib/utilities/clock';
+import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -23,7 +24,10 @@ export type TimeWords = {
   yesterday: string;
 };
 
-/** "Just now", "12 min", "3 h" today; then "Yesterday", "Fri" this week, then "4 Nov". */
+/**
+ * "Just now", "12 min", "3 h" today; then "Yesterday", "Fri" this week, then "4 Nov" (or
+ * "04/11" in the numeric date formats).
+ */
 export function timeAgo(iso: string, now: number, words: TimeWords): string {
   const ms = Date.parse(iso);
   const elapsed = Math.max(0, now - ms);
@@ -35,17 +39,25 @@ export function timeAgo(iso: string, now: number, words: TimeWords): string {
   }
   if (days === 1) return words.yesterday;
   if (days < 7) return new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(ms);
-  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms);
+  return (
+    numericDay(localDayParts(new Date(ms)), { withYear: false }) ??
+    new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms)
+  );
 }
 
-/** The full date and time, for the row's `<time>` title: "Thu 26 Nov, 7:00 PM". */
+/**
+ * The full date and time, for the row's `<time>` title: "Thu 26 Nov, 7:00 PM" (or
+ * "26/11/2026, 7:00 PM": the year too, as a full date).
+ */
 export function fullTime(iso: string): string {
   const at = new Date(Date.parse(iso));
-  const day = new Intl.DateTimeFormat(LOCALE, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(at);
+  const day =
+    numericDay(localDayParts(at)) ??
+    new Intl.DateTimeFormat(LOCALE, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }).format(at);
   return `${day}, ${formatClockAt(at)}`;
 }
 

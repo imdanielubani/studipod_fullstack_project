@@ -26,6 +26,7 @@ import {
 } from './request-items';
 import { SessionsStateCard } from '../sessions-states';
 import { SuggestTimeDialog } from './suggest-time-dialog';
+import { showDates } from '../../lib/session-dates';
 
 type OpenDialog =
   | { kind: RequestAction; request: IncomingRequest }
@@ -74,7 +75,7 @@ export function RequestsView() {
       description: t('toasts.acceptedBody', {
         subject: request.subject,
         name: partner.name,
-        date: request.date,
+        date: showDates(request.date),
         start: formatClock(request.start),
       }),
       dismissLabel,
@@ -100,7 +101,7 @@ export function RequestsView() {
       title: t('toasts.suggestedTitle'),
       description: t('toasts.suggestedBody', {
         name: personOf(request.partnerId).name,
-        date: slot.date,
+        date: showDates(slot.date),
         start: formatClock(slot.start),
       }),
       dismissLabel,

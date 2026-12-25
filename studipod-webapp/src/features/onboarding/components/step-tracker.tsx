@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utilities/cn';
 
 import { STEP_IDS, type StepId } from '../lib/steps';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 type StepTrackerProps = {
   /** The step in progress, or null once setup is complete. */
@@ -35,7 +36,7 @@ export function StepTracker({ current, completed, summaries }: StepTrackerProps)
           : isDone
             ? step === 'welcome'
               ? t('Shell.gettingStarted')
-              : summaries[step]
+              : formatDatesInText(summaries[step] ?? '') || undefined
             : undefined;
         const isLast = index === STEP_IDS.length - 1;
 

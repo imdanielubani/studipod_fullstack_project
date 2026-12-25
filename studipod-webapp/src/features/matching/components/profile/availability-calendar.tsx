@@ -14,6 +14,7 @@ import {
 } from '@/features/onboarding/components/exam-days/exam-days-utils';
 import { useExamDayFormat } from '@/features/onboarding/components/exam-days/use-exam-days-format';
 import { cn } from '@/lib/utilities/cn';
+import { inWeekOrder } from '@/lib/utilities/date-preferences';
 
 type AvailabilityCalendarProps = {
   /** The days they can study (ISO), in your own time zone. */
@@ -25,9 +26,9 @@ const ARROW =
   'grid size-11 cursor-pointer place-items-center rounded-lg border border-line text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none md:size-8';
 
 /**
- * The days someone can study ("I'm available to study"): a read-only month, Monday first,
- * with their days filled blue. Opens on the month of their next study day; arrows move by
- * month and the new month fades in.
+ * The days someone can study ("I'm available to study"): a read-only month starting on the
+ * first day of the week chosen in Settings, with their days filled blue. Opens on the month
+ * of their next study day; arrows move by month and the new month fades in.
  */
 export function AvailabilityCalendar({ days, firstName }: AvailabilityCalendarProps) {
   const t = useTranslations('Partners.profile');
@@ -70,7 +71,7 @@ export function AvailabilityCalendar({ days, firstName }: AvailabilityCalendarPr
         <caption className="sr-only">{monthLabel}</caption>
         <thead>
           <tr>
-            {WEEKDAY_KEYS.map((key) => (
+            {inWeekOrder(WEEKDAY_KEYS).map((key) => (
               <th
                 key={key}
                 scope="col"

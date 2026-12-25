@@ -12,7 +12,7 @@ import { formatClock } from '@/lib/utilities/clock';
 
 import type { CandidateCancelReason } from '../api/contract';
 import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/sample-sessions';
-import { lateCancellation } from '../lib/session-dates';
+import { lateCancellation, showDates } from '../lib/session-dates';
 import { useBookingRules, useSessionsStore, type CancelDetails } from '../lib/sessions-store';
 import { ChoiceChips } from './choice-chips';
 import { FreeTimesSync } from './free-times-sync';
@@ -66,7 +66,7 @@ export function CancelSessionDialog({
 
   const partner = shown ? personOf(shown.partnerId) : null;
   const times = shown
-    ? { date: shown.date, start: formatClock(shown.start), end: formatClock(shown.end) }
+    ? { date: showDates(shown.date), start: formatClock(shown.start), end: formatClock(shown.end) }
     : null;
   const late = shown ? lateCancellation(shown, today, rules.lateCancellationHours) : null;
 
@@ -214,7 +214,7 @@ export function RescheduleDialog({
                 {t('subtitle', {
                   title: shown.title,
                   name: partner.name,
-                  date: shown.date,
+                  date: showDates(shown.date),
                   start: formatClock(shown.start),
                 })}
               </p>
@@ -230,7 +230,7 @@ export function RescheduleDialog({
               onChange={setSlotId}
               options={freeTimes.map((entry) => ({
                 value: entry.id,
-                label: t('slot', { date: entry.date, start: formatClock(entry.start) }),
+                label: t('slot', { date: showDates(entry.date), start: formatClock(entry.start) }),
               }))}
             />
           </div>

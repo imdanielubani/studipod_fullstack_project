@@ -1,3 +1,4 @@
+import { shortDate } from '@/features/calendar/lib/calendar-dates';
 import { zoned } from '@/features/sessions/lib/session-mapper';
 import { formatClock } from '@/lib/utilities/clock';
 
@@ -13,8 +14,8 @@ export function namesOf(partners: readonly Pick<FeedbackPartner, 'fullName'>[]):
   }
 }
 
-/** "Mon 30 Nov" and "8:00 PM" for an instant, in the device's time zone. */
+/** "Mon 30 Nov" (or "30/11") and "8:00 PM" for an instant, in the device's time zone. */
 export function dayAndTime(iso: string): { date: string; time: string } {
   const at = zoned(iso);
-  return { date: at.label, time: formatClock(at.clock) };
+  return { date: shortDate(at.date), time: formatClock(at.clock) };
 }

@@ -47,6 +47,7 @@ import {
   type ReportedMessage,
 } from './report-message-dialog';
 import { nameOf } from './thread-items';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 export type ConversationAction =
   'viewProfile' | 'book' | 'groupInfo' | 'mute' | 'markUnread' | 'archive' | 'block' | 'report';
@@ -102,7 +103,7 @@ const CHANGE_PROBLEM_BODY: Partial<
 export function textOf(item: MessageItem): string {
   if (item.kind === 'text') return item.text;
   if (item.kind === 'resource') return item.title;
-  return `${item.invite.title} · ${item.invite.when}`;
+  return `${item.invite.title} · ${formatDatesInText(item.invite.when)}`;
 }
 
 /** Find partners' "no-show" is the Messages API's "noShow". */

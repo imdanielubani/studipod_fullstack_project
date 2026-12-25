@@ -11,6 +11,7 @@ import { formatClock } from '@/lib/utilities/clock';
 
 import { DISPUTE_WINDOW_DAYS } from '../../api/contract';
 import { personOf, type PastSession } from '../../lib/sample-sessions';
+import { showDates } from '../../lib/session-dates';
 
 /** The most a dispute message can say. */
 export const DISPUTE_MESSAGE_MAX = 1000;
@@ -64,7 +65,7 @@ export function DisputeDialog({
               {t('dialogBody', {
                 name: partner.name,
                 subject: shown.subject,
-                date: shown.date,
+                date: showDates(shown.date),
                 start: formatClock(shown.start),
               })}
             </p>

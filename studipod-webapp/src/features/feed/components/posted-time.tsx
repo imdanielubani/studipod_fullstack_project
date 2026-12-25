@@ -7,6 +7,7 @@ import { cn } from '@/lib/utilities/cn';
 import { agoText } from '../api/adapt';
 import { timeLeft, type Posted } from '../lib/expiry';
 import { useFeedNow } from '../lib/feed-clock';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 /**
  * "Just now", "5 mins ago", kept up to date while it is on screen. Uses the exact time it was
@@ -14,7 +15,7 @@ import { useFeedNow } from '../lib/feed-clock';
  */
 export function useAgoLabel(item: Posted): string {
   const now = useFeedNow();
-  if (now === null || !item.postedAt) return item.ago;
+  if (now === null || !item.postedAt) return formatDatesInText(item.ago);
   return agoText(item.postedAt, now);
 }
 

@@ -12,6 +12,7 @@ import type {
   PostStatus,
 } from '../lib/types';
 import type { ApiComment, ApiPerson, ApiPost } from './contract';
+import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 /**
  * Turns Feed API views into what the screens show (lib/types.ts). The signed-in candidate is
@@ -94,7 +95,10 @@ export function agoText(iso: string, now: number = Date.now()): string {
   }
   if (elapsed < 2 * DAY) return 'Yesterday';
   if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)} days ago`;
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(new Date(iso));
+  return (
+    numericDay(localDayParts(new Date(iso)), { withYear: false }) ??
+    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(new Date(iso))
+  );
 }
 
 /** Comment times as the panels expect them: "now", "45m", "2h", "3d", "2w". */

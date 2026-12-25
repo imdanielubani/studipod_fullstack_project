@@ -10,6 +10,7 @@ import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/sample-sessions';
 import { MORE_BUTTON, StatusBadge } from '../session-bits';
+import { showDates } from '../../lib/session-dates';
 
 export type RequestAction = 'accept' | 'suggest' | 'decline';
 export type SentAction = 'withdraw';
@@ -90,7 +91,7 @@ export function IncomingRequestItem({
         </p>
         <p className="text-body-sm text-fg-secondary">
           {t('whenExam', {
-            date: request.date,
+            date: showDates(request.date),
             start: formatClock(request.start),
             end: formatClock(request.end),
             minutes: request.minutes,
@@ -100,7 +101,7 @@ export function IncomingRequestItem({
         {request.replaces ? (
           <p className="text-caption text-fg-secondary">
             {t('newTime', {
-              date: request.replaces.date,
+              date: showDates(request.replaces.date),
               start: formatClock(request.replaces.start),
             })}
           </p>
@@ -115,14 +116,17 @@ export function IncomingRequestItem({
         {request.suggested ? (
           <p key={request.suggested.id} className="animate-fade-in text-caption text-fg-tertiary">
             {t('suggested', {
-              date: request.suggested.date,
+              date: showDates(request.suggested.date),
               start: formatClock(request.suggested.start),
               firstName: partner.firstName,
             })}
           </p>
         ) : request.expires ? (
           <p className="text-caption text-fg-tertiary">
-            {t('sentExpires', { sent: request.sent, expires: request.expires })}
+            {t('sentExpires', {
+              sent: showDates(request.sent),
+              expires: showDates(request.expires),
+            })}
           </p>
         ) : null}
       </div>
@@ -173,14 +177,17 @@ export function SentRequestItem({
         </p>
         <p className="text-body-sm text-fg-secondary">
           {t('when', {
-            date: session.date,
+            date: showDates(session.date),
             start: formatClock(session.start),
             end: formatClock(session.end),
             minutes: session.minutes,
           })}
         </p>
         <p className="text-caption text-fg-tertiary">
-          {t('sentExpires', { sent: sentDayOf(session), expires: session.expires ?? '' })}
+          {t('sentExpires', {
+            sent: showDates(sentDayOf(session)),
+            expires: showDates(session.expires ?? ''),
+          })}
         </p>
         <StatusBadge tone="brand" className="mt-1 w-fit md:hidden">
           {badge}

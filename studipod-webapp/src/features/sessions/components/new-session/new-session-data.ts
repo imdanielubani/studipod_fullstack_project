@@ -1,9 +1,9 @@
 import { nowMinutes, today } from '@/features/calendar/lib/calendar-clock';
 import {
   addDays,
+  dayLabel,
   dayOfMonth,
   isIsoDate,
-  shortDate,
   shortDateWithYear,
   shortWeekday,
 } from '@/features/calendar/lib/calendar-dates';
@@ -74,7 +74,7 @@ export type CalendarDay = {
 function calendarDay(offset: number): CalendarDay {
   const date = addDays(today(), offset);
   return {
-    label: shortDate(date),
+    label: dayLabel(date),
     longLabel: shortDateWithYear(date),
     weekday: shortWeekday(date),
     dayOfMonth: dayOfMonth(date),
@@ -178,7 +178,7 @@ export type StartingTime = { date: string | null; start: string | null };
  */
 export function startingTimeOf(date: string | null, start: string | null): StartingTime {
   return {
-    date: date && isIsoDate(date) ? shortDate(date) : null,
+    date: date && isIsoDate(date) ? dayLabel(date) : null,
     start: start && START_TIMES.includes(start) ? start : null,
   };
 }

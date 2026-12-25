@@ -62,7 +62,11 @@ export function useOwnAbout(): AboutContent {
     exam: {
       name: SAMPLE_EXAM.name,
       sitting: {
-        month: formatDay(examDay, { withWeekday: false }).split(' ')[1]?.toUpperCase() ?? '',
+        // The tile's month is a word in every date format ("SEP").
+        month:
+          formatDay(examDay, { withWeekday: false, format: 'weekday' })
+            .split(' ')[1]
+            ?.toUpperCase() ?? '',
         day: String(examDay.getDate()),
         date: formatDay(examDay, { withYear: true }),
       },

@@ -6,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MiniMonth } from '@/features/calendar/components/mini-month';
 import { MonthGrid } from '@/features/calendar/components/month-grid';
+import { NextSessionCard } from '@/features/dashboard/components/next-session-card';
+import { nextSession } from '@/features/dashboard/lib/sample-home';
+import { AvailabilityCalendar } from '@/features/matching/components/profile/availability-calendar';
+import { DateDivider } from '@/features/messaging/components/thread-items';
+import { SessionCard } from '@/features/sessions/components/session-card';
 import {
   monthGrid,
   preferredDate,
@@ -34,7 +39,12 @@ import { formatDay } from '@/features/settings/lib/sample-settings';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
 import { formatClock } from '@/lib/utilities/clock';
-import { getWeekStart, numericDate, setWeekStart } from '@/lib/utilities/date-preferences';
+import {
+  getWeekStart,
+  numericDate,
+  setDateFormat,
+  setWeekStart,
+} from '@/lib/utilities/date-preferences';
 import { useSessionStore } from '@/stores/session-store';
 
 const notifySuccess = vi.fn();
@@ -268,8 +278,10 @@ describe('the first day of the week and the date format', () => {
     expect(numericDate(day, 'iso')).toBe('2026-11-26');
     expect(numericDate(day, 'weekday')).toBeNull();
     expect(formatDay(day, { withYear: true, format: 'iso' })).toBe('2026-11-26');
-    // Without the year, the short words stay.
-    expect(formatDay(day, { format: 'iso' })).toBe('Thu 26 Nov');
+    // Days without their year follow it too ("26/11"; the iso style always has the year).
+    expect(formatDay(day, { format: 'numeric' })).toBe('26/11');
+    expect(formatDay(day, { format: 'iso' })).toBe('2026-11-26');
+    expect(formatDay(day)).toBe('Thu 26 Nov');
     expect(preferredDate('2027-09-15')).toBe('Wed 15 Sep 2027');
   });
 
@@ -317,5 +329,95 @@ describe('the first day of the week and the date format', () => {
     const labels = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
     expect(labels.some((label) => label?.includes(formatClock(booked.start, '24h')))).toBe(true);
     expect(labels.join(' ')).not.toMatch(/\d:\d\d (AM|PM)/);
+  });
+});
+
+/** Friday 27 November 2026, mid-morning: the next booked sample session is Tue 1 Dec. */
+const FRIDAY = new Date(2026, 10, 27, 10, 0);
+
+function HomeNext() {
+  const next = nextSession(UPCOMING_SESSIONS, FRIDAY, 'default');
+  return <NextSessionCard status="session" next={next} onRetry={() => undefined} />;
+}
+
+function SessionsList() {
+  const session = UPCOMING_SESSIONS.find((entry) => entry.id === 'exam-practice');
+  if (!session) throw new Error('The sample has no exam practice session');
+  return (
+    <ul>
+      <SessionCard
+        session={session}
+        isSelected={false}
+        opensInPanel
+        isInCalendar={false}
+        onSelect={() => undefined}
+        onAction={() => undefined}
+      />
+    </ul>
+  );
+}
+
+/** Picks a choice in one of Language & region's lists. */
+async function choose(field: string, option: string) {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${field}`) }));
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+describe('every screen follows the date format and week start once changed', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(FRIDAY);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    setWeekStart('monday');
+    setDateFormat('weekday');
+  });
+
+  it('Home, Sessions, a message day and a date picker', async () => {
+    renderApp(
+      <>
+        <LanguageSettings />
+        <HomeNext />
+        <SessionsList />
+        <DateDivider label="Wednesday 25 Nov" />
+        <AvailabilityCalendar days={['2026-12-03']} firstName="Sarah" />
+      </>,
+    );
+    const home = () => screen.getByRole('region', { name: 'Your next session' });
+    const weekdayHeaders = () =>
+      screen.getAllByRole('columnheader').map((cell) => cell.getAttribute('abbr'));
+
+    // The defaults, exactly as before.
+    await waitFor(() => expect(home().textContent).toContain('Tue 1 Dec · 7:00 PM–8:00 PM'));
+    expect(screen.getAllByText(/Tue 1 Dec · 7:00 PM–8:00 PM/).length).toBeGreaterThan(1);
+    expect(screen.getByRole('separator', { name: 'Wednesday 25 Nov' })).toBeTruthy();
+    expect(weekdayHeaders()[0]).toBe('Monday');
+    expect(screen.getByText(/Thursday 3 December 2026/)).toBeTruthy();
+
+    await choose('Date format', '26/11/2026');
+    await choose('Week starts on', 'Sunday');
+    await waitFor(() => expect(saves).toContainEqual({ weekStart: 'sunday' }));
+
+    expect(home().textContent).toContain('01/12 · 7:00 PM–8:00 PM');
+    expect(home().textContent).not.toContain('Tue 1 Dec');
+    // The session card on Sessions.
+    expect(screen.getAllByText(/^01\/12 · 7:00 PM–8:00 PM/).length).toBeGreaterThan(1);
+    expect(screen.getByRole('separator', { name: '25/11' })).toBeTruthy();
+    // The month picker starts on Sunday and reads its days in the chosen format.
+    expect(weekdayHeaders()).toEqual([
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ]);
+    expect(screen.getByText(/03\/12\/2026/)).toBeTruthy();
+
+    await choose('Date format', '2026-11-26');
+    expect(home().textContent).toContain('2026-12-01 · 7:00 PM–8:00 PM');
+    expect(screen.getByRole('separator', { name: '2026-11-25' })).toBeTruthy();
   });
 });

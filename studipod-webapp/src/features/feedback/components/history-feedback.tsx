@@ -8,6 +8,7 @@ import { SESSIONS_ROUTES, type PastSession } from '@/features/sessions/lib/sampl
 import { cn } from '@/lib/utilities/cn';
 
 import { RatingStars, StarIcon } from './rating-stars';
+import { showDates } from '@/features/sessions/lib/session-dates';
 
 /**
  * Under a completed session in History: Rate (with when feedback closes) while it's open,
@@ -31,7 +32,7 @@ export function HistoryFeedback({ session }: { session: PastSession }) {
     <span className="flex animate-fade-in flex-col items-end gap-0.5 md:items-start">
       <Link
         href={SESSIONS_ROUTES.feedback(session.id)}
-        aria-label={t('rateLabel', { subject: session.subject, date: session.date })}
+        aria-label={t('rateLabel', { subject: session.subject, date: showDates(session.date) })}
         className={cn(
           buttonVariants({ variant: 'secondary', size: 'sm' }),
           'gap-1.5 text-body-sm max-md:h-9',
@@ -42,7 +43,7 @@ export function HistoryFeedback({ session }: { session: PastSession }) {
       </Link>
       {feedback.closesAt ? (
         <span className="text-caption text-fg-tertiary">
-          {t('closes', { date: feedback.closesAt })}
+          {t('closes', { date: showDates(feedback.closesAt) })}
         </span>
       ) : null}
     </span>

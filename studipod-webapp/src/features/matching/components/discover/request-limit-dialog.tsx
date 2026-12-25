@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useTimeZone, useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import type { Allowance } from '../../api/contract';
+import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
 type RequestLimitDialogProps = {
   open: boolean;
@@ -26,11 +27,14 @@ export function RequestLimitDialog({ open, allowance, onClose }: RequestLimitDia
   const t = useTranslations('Partners.limit');
   const format = useFormatter();
   const { limit, used } = allowance;
-  const resetDay = format.dateTime(new Date(allowance.resetsAt), {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-  });
+  const timeZone = useTimeZone();
+  const resetDay =
+    numericDay(dayPartsAt(new Date(allowance.resetsAt), timeZone), { withYear: false }) ??
+    format.dateTime(new Date(allowance.resetsAt), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+    });
   const titleId = useId();
   const bodyId = useId();
   const meterId = useId();

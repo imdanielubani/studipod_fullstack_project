@@ -10,6 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { Invite } from '../lib/sample-messages';
 import { OVERLINE } from './thread-items';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 const BADGE =
   'inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium';
@@ -62,7 +63,7 @@ export function InviteCard({
       </p>
       <div className="flex flex-col gap-2 p-4">
         <h3 className="text-body-md font-medium text-fg">{invite.title}</h3>
-        <p className="text-body-sm text-fg-secondary">{invite.when}</p>
+        <p className="text-body-sm text-fg-secondary">{formatDatesInText(invite.when)}</p>
         <p className="text-caption text-fg-tertiary">{invite.meta}</p>
         <span key={invite.status} className={cn(BADGE, BADGE_TONES[invite.status], 'animate-pop')}>
           {invite.status === 'confirmed' ? <ShellIcon name="check" size={12} /> : null}

@@ -17,6 +17,7 @@ import { loadOnboardingApi, type OnboardingProgress } from '../api';
 import { onboardingKeys } from '../hooks/use-onboarding';
 import { STEP_COUNT, STEP_IDS, stepNumber, stepRoute } from '../lib/steps';
 import { StepFrame } from './step-frame';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 /**
  * Welcome back: what is saved so far and where the candidate left off. "Continue where I left
@@ -78,7 +79,7 @@ export function ResumeView({ progress }: { progress: OnboardingProgress }) {
                   {t(`Steps.${step}`)}
                 </span>
                 <span className="text-body-sm text-fg-secondary md:text-right md:whitespace-nowrap">
-                  {progress.summaries[step]}
+                  {formatDatesInText(progress.summaries[step] ?? '')}
                 </span>
               </span>
             </li>

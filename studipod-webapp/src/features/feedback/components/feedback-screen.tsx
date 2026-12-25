@@ -21,6 +21,7 @@ import { feedbackProblemOf, referenceOf } from '../lib/feedback-problems';
 import { FeedbackForm } from './feedback-form';
 import { BackToSessions, FeedbackLoading, FeedbackMessage } from './feedback-states';
 import { FeedbackSummary } from './feedback-summary';
+import { showDates } from '@/features/sessions/lib/session-dates';
 
 type Sent = { isEdit: boolean; didReport: boolean };
 
@@ -220,7 +221,7 @@ function SessionCard({ state }: { state: FeedbackState }) {
         ) : null}
         <p className="text-body-sm text-fg-tertiary">
           {t('when', {
-            date: start.label,
+            date: showDates(start.label),
             start: formatClock(start.clock),
             end: formatClock(end.clock),
             minutes: session.minutes,

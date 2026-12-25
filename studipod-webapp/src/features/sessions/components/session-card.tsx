@@ -9,7 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, SESSIONS_ROUTES, type UpcomingSession } from '../lib/sample-sessions';
-import { hasEnded } from '../lib/session-dates';
+import { hasEnded, showDates } from '../lib/session-dates';
 import { DateTile, MORE_BUTTON } from './session-bits';
 import { SessionStatusBadge } from './session-status';
 
@@ -46,7 +46,7 @@ export function SessionCard({
   const partner = personOf(session.partnerId);
   const items = useSessionMenuItems(isInCalendar, session);
   const times = {
-    date: session.date,
+    date: showDates(session.date),
     start: formatClock(session.start),
     end: formatClock(session.end),
   };
@@ -58,7 +58,7 @@ export function SessionCard({
   const captionShort = isWaiting
     ? t('noShow.inRoom')
     : session.status === 'proposed' && session.expires
-      ? t('card.expires', { date: session.expires })
+      ? t('card.expires', { date: showDates(session.expires) })
       : session.status === 'rescheduled'
         ? t('status.rescheduledShort')
         : hasEnded(session)
@@ -158,12 +158,12 @@ function captionOf(
   if (isWaiting) return t('noShow.inRoom');
   if (session.status === 'rescheduled' && session.proposedTime) {
     return t('card.newTime', {
-      date: session.proposedTime.date,
+      date: showDates(session.proposedTime.date),
       start: formatClock(session.proposedTime.start),
     });
   }
   if (session.status === 'proposed' && session.expires) {
-    return t('card.youProposed', { date: session.expires });
+    return t('card.youProposed', { date: showDates(session.expires) });
   }
   if (hasEnded(session)) return t('card.ended');
   return t('card.joinOpens', { time: formatClock(session.joinOpensAt) });

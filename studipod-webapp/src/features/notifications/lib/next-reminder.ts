@@ -1,5 +1,6 @@
 import type { ApiSession } from '@/features/sessions/api';
 import { partnerOf } from '@/features/sessions/lib/session-mapper';
+import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -44,16 +45,18 @@ function calendarDay(date: Date, timeZone: string): string {
 
 export type ReminderDay = { day: 'today' | 'tomorrow' | 'other'; date: string };
 
-/** Whether `at` is today or tomorrow in `timeZone`, with its date ("Mon 21 Dec") either way. */
+/** Whether `at` is today or tomorrow in `timeZone`, with its date ("Mon 21 Dec", or "21/12") either way. */
 export function reminderDay(at: Date, now: Date, timeZone: string): ReminderDay {
-  const date = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  })
-    .format(at)
-    .replace(',', '');
+  const date =
+    numericDay(dayPartsAt(at, timeZone), { withYear: false }) ??
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+      .format(at)
+      .replace(',', '');
   const target = calendarDay(at, timeZone);
   const today = calendarDay(now, timeZone);
   if (target === today) return { day: 'today', date };

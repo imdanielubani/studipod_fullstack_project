@@ -1,3 +1,4 @@
+import { isoDayParts, numericDay } from '@/lib/utilities/date-preferences';
 /**
  * Plan & billing: prices, money, dates and card checks. Nothing here is sent anywhere; the
  * billing service doesn't exist yet, so the pages run on sample data (see billing-store).
@@ -98,7 +99,15 @@ const FORMATS = {
   month: { month: 'long', year: 'numeric' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
+/**
+ * A billing day in words, or in the date format chosen in Settings ("26/12/2026", "26/12",
+ * "2026-12-26"). Months ("November 2026") stay words.
+ */
 export function formatDay(day: string, style: keyof typeof FORMATS): string {
+  if (style !== 'month') {
+    const numeric = numericDay(isoDayParts(day), { withYear: style === 'long' });
+    if (numeric) return numeric;
+  }
   return new Intl.DateTimeFormat('en-GB', FORMATS[style]).format(fromDay(day));
 }
 

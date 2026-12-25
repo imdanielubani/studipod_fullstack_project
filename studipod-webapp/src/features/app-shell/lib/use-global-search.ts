@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { Route } from 'next';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useTimeZone, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
 import { useDebouncedValue } from '@/features/onboarding/components/profession/use-debounced-value';
@@ -21,6 +21,7 @@ import {
 import { SHELL_ROUTES } from './navigation';
 import { inSectionOrder, SAMPLE_SEARCH_RESULTS, searchResults, type SearchResult } from './search';
 import { useLocalSearchItems } from './search-local';
+import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
 /** Typing pauses this long before the server is asked. */
 export const SEARCH_DEBOUNCE_MS = 200;
@@ -151,22 +152,28 @@ export function mergeResults(...lists: readonly (readonly SearchResult[])[]): Se
 export function useRemoteLabels(): RemoteLabels {
   const t = useTranslations('Shell.Search.labels');
   const format = useFormatter();
+  const timeZone = useTimeZone();
   return useMemo(
     () => ({
       relation: (relation) => t(`relation.${relation}`),
       chat: (kind) => t(`chat.${kind}`),
       members: (count) => t('members', { count }),
-      date: (iso) =>
-        format.dateTime(new Date(iso), {
+      date: (iso) => {
+        const at = new Date(iso);
+        // A numeric date format ("26/11") keeps the time beside it, as the worded one does.
+        const day = numericDay(dayPartsAt(at, timeZone), { withYear: false });
+        if (day) return `${day}, ${format.dateTime(at, { hour: 'numeric', minute: '2-digit' })}`;
+        return format.dateTime(at, {
           day: 'numeric',
           month: 'short',
           hour: 'numeric',
           minute: '2-digit',
-        }),
+        });
+      },
       post: (kind) => t(`post.${kind}`),
       ago: (iso) => format.relativeTime(new Date(iso)),
     }),
-    [t, format],
+    [t, format, timeZone],
   );
 }
 

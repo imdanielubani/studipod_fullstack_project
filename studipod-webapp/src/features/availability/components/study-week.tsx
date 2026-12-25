@@ -14,9 +14,10 @@ import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import { weekDates } from '../lib/study-days';
+import { numericDay } from '@/lib/utilities/date-preferences';
 
 type StudyWeekProps = {
-  /** Monday of the week on screen. */
+  /** The first day of the week on screen (the week start chosen in Settings). */
   weekStart: string;
   today: string;
   days: readonly ExamDay[];
@@ -31,8 +32,8 @@ const NAV_BUTTON =
   'grid size-8 cursor-pointer place-items-center rounded-md border border-line bg-surface text-fg transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
- * Week view: Monday to Sunday with each study day's part of the day and times, so a weekly
- * pattern shows at a glance. Seven columns from 768px, one row per day below that. Selecting
+ * Week view: the seven days from the chosen first day of the week, with each study day's
+ * part of the day and times, so a weekly pattern shows at a glance. Seven columns from 768px, one row per day below that. Selecting
  * a day adds or removes it, as on the month calendar; past days can't be picked, and the
  * weeks before this one can't be opened.
  */
@@ -46,13 +47,19 @@ export function StudyWeek({ weekStart, today, days, onToggle, onWeekChange }: St
   const last = dateParts(dates[6]!);
   const isThisWeek = weekStart <= today;
 
+  const firstDay = { year: first.year, month: Number(first.month), day: first.day };
+  const lastDay = { year: last.year, month: Number(last.month), day: last.day };
   const range = t('weekRange', {
-    start: tDays('dayMonth', { day: first.day, month: tDays(`months.${first.month}`) }),
-    end: tDays('dayMonthYear', {
-      day: last.day,
-      month: tDays(`months.${last.month}`),
-      year: last.year,
-    }),
+    start:
+      numericDay(firstDay, { withYear: first.year !== last.year }) ??
+      tDays('dayMonth', { day: first.day, month: tDays(`months.${first.month}`) }),
+    end:
+      numericDay(lastDay) ??
+      tDays('dayMonthYear', {
+        day: last.day,
+        month: tDays(`months.${last.month}`),
+        year: last.year,
+      }),
   });
 
   return (

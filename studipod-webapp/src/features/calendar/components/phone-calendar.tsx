@@ -18,11 +18,12 @@ import { nowMinutes, SAMPLE_TODAY, today } from '../lib/calendar-clock';
 import {
   dayOfMonth,
   isSameMonth,
+  dayMonth,
+  dayMonthYear,
   longDate,
   monthLabel,
   preferredDate,
   shortDate,
-  shortDateWithYear,
   shortWeekday,
   weekOf,
   type IsoDate,
@@ -282,8 +283,8 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
 function examDaysLine(): string {
   const [first, second] = EXAM_DAYS;
   if (!first || !second) return '';
-  const firstDate = shortDateWithYear(first.date).split(' ').slice(1).join(' ');
-  const secondDate = shortDate(second.date).split(' ').slice(1).join(' ');
+  const firstDate = dayMonthYear(first.date);
+  const secondDate = dayMonth(second.date);
   return `${firstDate} (${examTimeWords(first.time)}) · ${secondDate} (${formatClock(second.time)})`;
 }
 

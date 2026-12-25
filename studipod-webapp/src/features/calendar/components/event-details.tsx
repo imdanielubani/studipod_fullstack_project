@@ -31,6 +31,7 @@ import { shortDate, toMinutes } from '../lib/calendar-dates';
 import { isUpcoming, type CalendarEvent } from '../lib/calendar-events';
 import { CALENDAR_ROUTES } from '../lib/sample-calendar';
 import { EventStatusBadge } from './calendar-bits';
+import { showDates } from '@/features/sessions/lib/session-dates';
 
 export type OpenEvent = { event: CalendarEvent; anchor: HTMLElement | null };
 
@@ -237,7 +238,7 @@ function EventDetails({ event, titleId, onClose, onAction, isSheet = false }: Ev
         {session?.proposedTime ? (
           <DetailLine icon="refresh">
             {t('newTime', {
-              date: session.proposedTime.date,
+              date: showDates(session.proposedTime.date),
               start: formatClock(session.proposedTime.start),
               firstName: partner.firstName,
             })}

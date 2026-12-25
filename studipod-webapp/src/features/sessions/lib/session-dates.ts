@@ -1,29 +1,41 @@
 import {
   addDays,
   daysBetween,
+  dayLabel,
   isIsoDate,
-  shortDate,
   startOfWeek,
   toMinutes,
   type IsoDate,
 } from '@/features/calendar/lib/calendar-dates';
 
-import { nowMinutes } from '@/features/calendar/lib/calendar-clock';
+import { nowMinutes, today as clockToday } from '@/features/calendar/lib/calendar-clock';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 import type { UpcomingGroup, UpcomingSession } from './sample-sessions';
 
 /**
  * Sessions keep dates as short labels ("Sat 12 Dec"). These helpers read them back as dates
  * and move them, so the sample sessions can follow the real date like the Calendar does.
+ * Screens show them with `showDates`, in the date format chosen in Settings.
  */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const LABEL =
   /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
 
-/** "Sat 12 Dec" for a date. */
+/** "Sat 12 Dec" for a date: the label kept, shown in the chosen format by `showDates`. */
 export function labelOf(date: IsoDate): string {
-  return shortDate(date);
+  return dayLabel(date);
+}
+
+/**
+ * A session label, or text holding some ("Wed 25 Nov, 8:22 PM", "today at 5:07 PM"), in the
+ * date format chosen in Settings: "25/11, 8:22 PM" or "2026-11-25, 8:22 PM". Unchanged with
+ * the default "weekday" format.
+ */
+export function showDates(text: string): string {
+  const [year = 1970, month = 1, day = 1] = clockToday().split('-').map(Number);
+  return formatDatesInText(text, { near: new Date(year, month - 1, day) });
 }
 
 /** The date a label means: the one with that day and month nearest to `near`. */

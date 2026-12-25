@@ -29,6 +29,7 @@ import { photoProblem } from '../sections/profile-photo';
 import { PhoneTitle, useAccountSummary } from '../settings-frame';
 import { Note, SettingsCard, useSettingsToast } from '../settings-ui';
 import { MyTickets } from './tickets/my-tickets';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 type Draft = { topic: SupportTopic; session: string; subject: string; message: string };
 const EMPTY: Draft = { topic: 'video', session: 'none', subject: '', message: '' };
@@ -182,7 +183,7 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
               closeLabel={tc('close')}
               options={RELATED_SESSIONS.map((session) => ({
                 value: session.id,
-                label: session.id === 'none' ? t('sessionNone') : session.label,
+                label: session.id === 'none' ? t('sessionNone') : formatDatesInText(session.label),
               }))}
               value={draft.session}
               onChange={(session) => set('session', session)}

@@ -24,6 +24,7 @@ import {
   type Reaction,
   type ThreadItem,
 } from '../lib/sample-messages';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 export const OVERLINE = 'text-[11px] leading-4 font-semibold tracking-[0.88px] uppercase';
 
@@ -32,8 +33,12 @@ export function nameOf(id: PersonId): string {
   return personOf(id).name;
 }
 
-/** Date between days, a line either side (design "Divider / date"). */
-export function DateDivider({ label }: { label: string }) {
+/**
+ * Date between days, a line either side (design "Divider / date"), in the date format chosen
+ * in Settings ("Wednesday 25 Nov" or "25/11"; Today and Yesterday stay words).
+ */
+export function DateDivider({ label: worded }: { label: string }) {
+  const label = formatDatesInText(worded);
   return (
     <div role="separator" aria-label={label} className="flex items-center gap-3 py-2">
       <span aria-hidden className="h-px flex-1 bg-line" />

@@ -3,6 +3,7 @@
 // time isn't known. Pure: the clock comes in as `now`.
 
 import { formatClockMinutes } from '@/lib/utilities/clock';
+import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 const LOCALE = 'en-GB';
 const DAY_MS = 86_400_000;
@@ -23,7 +24,7 @@ function startOfDay(ms: number): number {
 
 /**
  * "Last seen …" words: "just now", "12 min ago", "today at 2:05 PM", "yesterday at 9:30 AM",
- * "on Fri", then "on 4 Nov".
+ * "on Fri", then "on 4 Nov" ("on 04/11" in the numeric date formats).
  */
 export function lastSeenOf(ms: number, now: number = Date.now()): string {
   const ago = Math.max(0, now - ms);
@@ -33,7 +34,10 @@ export function lastSeenOf(ms: number, now: number = Date.now()): string {
   if (days <= 0) return `today at ${clockOf(ms)}`;
   if (days === 1) return `yesterday at ${clockOf(ms)}`;
   if (days < 7) return `on ${new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(ms)}`;
-  return `on ${new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms)}`;
+  const day =
+    numericDay(localDayParts(new Date(ms)), { withYear: false }) ??
+    new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms);
+  return `on ${day}`;
 }
 
 /** What the API says about someone's status, as the viewer may see it. */

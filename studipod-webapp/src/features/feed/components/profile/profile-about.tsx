@@ -9,6 +9,7 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import type { ExamSitting } from './profile-data';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 export type AboutRow = { id: string; label: string; value: string };
 
@@ -70,16 +71,18 @@ function Chips({ items, tone }: { items: readonly string[]; tone: 'neutral' | 'd
 
 function ExamCard({ exam }: { exam: NonNullable<AboutContent['exam']> }) {
   const t = useTranslations('Feed.PersonProfile.about');
+  // Sample sittings are written out ("Wed 15 Sep 2027"); shown in the chosen date format.
+  const sittingDate = formatDatesInText(exam.sitting.date);
   return (
     <AboutCard title={t('exam')}>
       <p className="text-body-sm text-fg md:hidden">
         {exam.sitting.time
           ? t('examLine', {
               name: exam.name,
-              date: exam.sitting.date,
+              date: sittingDate,
               time: t(`timeLower.${exam.sitting.time}`),
             })
-          : t('examLineOnly', { name: exam.name, date: exam.sitting.date })}
+          : t('examLineOnly', { name: exam.name, date: sittingDate })}
       </p>
       <div className="flex items-center gap-3 max-md:hidden">
         <span
@@ -95,8 +98,8 @@ function ExamCard({ exam }: { exam: NonNullable<AboutContent['exam']> }) {
           <p className="text-body-md font-medium text-fg">{exam.name}</p>
           <p className="text-body-sm text-fg-secondary">
             {exam.sitting.time
-              ? t('examDay', { date: exam.sitting.date, time: t(exam.sitting.time) })
-              : t('examDayOnly', { date: exam.sitting.date })}
+              ? t('examDay', { date: sittingDate, time: t(exam.sitting.time) })
+              : t('examDayOnly', { date: sittingDate })}
           </p>
         </div>
       </div>

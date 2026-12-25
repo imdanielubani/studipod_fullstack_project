@@ -10,6 +10,7 @@ import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../l
 import { useSessionsStore, type CancelDetails } from '../lib/sessions-store';
 import type { SessionAction } from './session-card';
 import { CancelSessionDialog, RescheduleDialog } from './session-dialogs';
+import { showDates } from '../lib/session-dates';
 
 type Options = {
   /** After a session is cancelled (the details page goes back to the list). */
@@ -55,7 +56,7 @@ export function useSessionActions({ onCancelled, onClosed }: Options = {}): {
         description: t('addedBody', {
           title: session.title,
           name: personOf(session.partnerId).name,
-          date: session.date,
+          date: showDates(session.date),
           start: formatClock(session.start),
           end: formatClock(session.end),
         }),
@@ -84,7 +85,7 @@ export function useSessionActions({ onCancelled, onClosed }: Options = {}): {
       title: t('rescheduledTitle'),
       description: t('rescheduledBody', {
         name: personOf(session.partnerId).name,
-        date: slot.date,
+        date: showDates(slot.date),
         start: formatClock(slot.start),
         oldDay: longWeekday(session.weekday),
       }),

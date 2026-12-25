@@ -21,6 +21,8 @@ import {
   type Conversation,
 } from '../lib/sample-messages';
 import { nameOf } from './thread-items';
+import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
+import { formatDatesInText } from '@/lib/utilities/date-text';
 
 /**
  * "Online · Medical doctor · Manchester", "Last seen 12 min ago · …", "Offline · …" (shared but
@@ -54,7 +56,11 @@ export function useConversationStatus(conversation: Conversation) {
   // Hidden by either of you, unknown, or one of you blocked the other.
   if (presenceOf(conversation) === null) {
     // Online status hidden (by either of you) or unknown: what they do and where.
-    return { isOnline: false, line: about, phoneLine: conversation.statusNote ?? about };
+    return {
+      isOnline: false,
+      line: about,
+      phoneLine: conversation.statusNote ? formatDatesInText(conversation.statusNote) : about,
+    };
   }
   const when = person.isOnline ? null : lastSeenWordsOf(person, now);
   let short = t('offlineShort');
@@ -70,7 +76,7 @@ export function useConversationStatus(conversation: Conversation) {
     isOnline: person.isOnline,
     line,
     phoneLine: conversation.statusNote
-      ? t('statusWithNote', { status: short, note: conversation.statusNote })
+      ? t('statusWithNote', { status: short, note: formatDatesInText(conversation.statusNote) })
       : short,
   };
 }
@@ -259,8 +265,10 @@ export function NewPartnerIntro({ conversation, onStarter }: NewPartnerIntroProp
   );
 }
 
-/** "Friday 19 December": restriction ends. */
+/** "Friday 19 December" (or "19/12"): restriction ends. */
 export function longDate(iso: string): string {
+  const numeric = numericDay(localDayParts(new Date(iso)), { withYear: false });
+  if (numeric) return numeric;
   return new Intl.DateTimeFormat('en-GB', {
     weekday: 'long',
     day: 'numeric',
