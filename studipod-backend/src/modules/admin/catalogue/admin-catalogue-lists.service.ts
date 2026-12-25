@@ -263,6 +263,12 @@ export class AdminCatalogueListsService {
         `${used.toLocaleString('en-GB')} candidates have chosen ${exam.name}. Hide it instead.`,
         { candidates: used },
       );
+    const resources = await this.prisma.resource.count({ where: { examId: id } });
+    if (resources > 0)
+      throw catalogueInUse(
+        `${exam.name} has ${resources.toLocaleString('en-GB')} resources in the Resource library. Hide it instead.`,
+        { resources },
+      );
     await this.prisma.catalogueExam.delete({ where: { id } });
     await this.changed(AUDIT.examDeleted, actor, context, { examId: id, name: exam.name });
   }
@@ -521,7 +527,7 @@ export class AdminCatalogueListsService {
   async deleteGroup(id: string, actor: Actor, context: RequestContext): Promise<void> {
     const g = await this.prisma.catalogueProfessionGroup.findUnique({
       where: { id },
-      include: { _count: { select: { professions: true, exams: true } } },
+      include: { _count: { select: { professions: true, exams: true, resources: true } } },
     });
     if (!g) throw catalogueNotFound('group');
     if (g._count.professions > 0)
@@ -533,6 +539,11 @@ export class AdminCatalogueListsService {
       throw catalogueInUse(
         `${g.name} is the category of ${g._count.exams} exams. Give them another category first.`,
         { exams: g._count.exams },
+      );
+    if (g._count.resources > 0)
+      throw catalogueInUse(
+        `${g.name} has ${g._count.resources} resources in the Resource library. Remove them first.`,
+        { resources: g._count.resources },
       );
     await this.prisma.catalogueProfessionGroup.delete({ where: { id } });
     await this.changed(AUDIT.groupDeleted, actor, context, { groupId: id, name: g.name });

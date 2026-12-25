@@ -133,6 +133,65 @@ function legalLine(action: string, metadata: Metadata): string | null {
   }
 }
 
+/** "Published the help article Cancel or reschedule (version 2)", "Added the help topic Exams". */
+function helpLine(action: string, metadata: Metadata): string | null {
+  const title = text(metadata, 'title');
+  const article = title ? `the help article ${title}` : 'a help article';
+  const topic = title ? `the help topic ${title}` : 'a help topic';
+  const version = metadata?.['version'];
+  switch (action) {
+    case 'admin.help.topic_created':
+      return `Added ${topic}`;
+    case 'admin.help.topic_updated':
+      return metadata?.['visible'] === false
+        ? `Hid ${topic}`
+        : metadata?.['visible'] === true
+          ? `Showed ${topic}`
+          : `Edited ${topic}`;
+    case 'admin.help.topic_deleted':
+      return `Deleted ${topic}`;
+    case 'admin.help.topics_reordered':
+      return 'Reordered the help topics';
+    case 'admin.help.articles_reordered':
+      return title ? `Reordered the articles in ${title}` : 'Reordered help articles';
+    case 'admin.help.article_created':
+      return `Added ${article}`;
+    case 'admin.help.article_updated':
+      return `Changed the settings of ${article}`;
+    case 'admin.help.article_deleted':
+      return `Deleted ${article}`;
+    case 'admin.help.draft_saved':
+      return `Edited the draft of ${article}`;
+    case 'admin.help.published':
+      return typeof version === 'number'
+        ? `Published ${article} (version ${version})`
+        : `Published ${article}`;
+    case 'admin.help.unpublished':
+      return `Unpublished ${article}`;
+    case 'admin.help.restored':
+      return typeof version === 'number'
+        ? `Restored version ${version} of ${article} into the draft`
+        : `Restored an earlier version of ${article} into the draft`;
+    default:
+      return null;
+  }
+}
+
+export const HELP_ACTIVITY_ACTIONS = [
+  'admin.help.topic_created',
+  'admin.help.topic_updated',
+  'admin.help.topic_deleted',
+  'admin.help.topics_reordered',
+  'admin.help.articles_reordered',
+  'admin.help.article_created',
+  'admin.help.article_updated',
+  'admin.help.article_deleted',
+  'admin.help.draft_saved',
+  'admin.help.published',
+  'admin.help.unpublished',
+  'admin.help.restored',
+] as const;
+
 /** "Blocked usr_2f81c0aa": candidates are named by reference, never by contact details. */
 function userLine(action: string, metadata: Metadata): string | null {
   const doing = USER_LINES[action];
@@ -215,6 +274,7 @@ export function describeActivity(
   if (action.startsWith('admin.users.')) return userLine(action, metadata);
   if (action.startsWith('admin.emails.')) return emailLine(action, metadata);
   if (action.startsWith('admin.legal.')) return legalLine(action, metadata);
+  if (action.startsWith('admin.help.')) return helpLine(action, metadata);
   if (action === 'admin.matching.settings_updated') return 'Changed the matching rules';
   const booking = BOOKING_LINES[action];
   if (booking) return booking;
@@ -238,6 +298,7 @@ export const ACTIVITY_ACTIONS = [
   'admin.legal.draft_saved',
   'admin.legal.published',
   'admin.legal.restored',
+  ...HELP_ACTIVITY_ACTIONS,
   'admin.matching.settings_updated',
   ...Object.keys(BOOKING_LINES),
   ...Object.keys(MODERATION_LINES),

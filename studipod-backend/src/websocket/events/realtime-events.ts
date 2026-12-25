@@ -74,6 +74,17 @@ export interface GroupsSummaryPayload {
   readonly openReports: number;
 }
 
+/** A new notice in an administrator's header bell, with their unread count. */
+export interface AdminNotificationCreatedPayload {
+  readonly id: string;
+  readonly unreadCount: number;
+}
+
+/** The administrator read notices in another tab: the bell's unread count now. */
+export interface AdminNotificationReadPayload {
+  readonly unreadCount: number;
+}
+
 /** Every server-to-client event, by namespace. */
 export interface ChatEvents {
   'message:created': MessageEventPayload;
@@ -99,6 +110,9 @@ export interface AdminEvents {
   'moderation:summary': ModerationSummaryPayload;
   'notifications:failed': NotificationFailedPayload;
   'groups:summary': GroupsSummaryPayload;
+  /** To the administrator's own room (admin:<id>). */
+  'admin-notifications:new': AdminNotificationCreatedPayload;
+  'admin-notifications:read': AdminNotificationReadPayload;
 }
 
 /** The message a bad or expired token gets as connect_error. */

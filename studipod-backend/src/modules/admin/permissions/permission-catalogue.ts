@@ -65,6 +65,16 @@ export const PERMISSION_CATALOGUE = [
   },
   { key: 'content.view', description: 'See resources and content' },
   { key: 'content.approve', description: 'Approve or reject content' },
+  {
+    key: 'resources.view',
+    description:
+      'See every resource in the Resource library, who downloaded it, its reports and new resource alerts',
+  },
+  {
+    key: 'resources.manage',
+    description:
+      'Add StudiPod team resources, edit, remove and restore any resource and resolve its reports',
+  },
   { key: 'tickets.view', description: 'See support tickets' },
   { key: 'tickets.assign', description: 'Assign support tickets' },
   {
@@ -72,7 +82,12 @@ export const PERMISSION_CATALOGUE = [
     description:
       'Reply to candidates on support tickets, add internal notes and change a ticket’s status, priority and category',
   },
-  { key: 'helpcentre.manage', description: 'Edit help centre articles' },
+  { key: 'help.view', description: 'See help centre topics, articles and their drafts' },
+  {
+    key: 'help.manage',
+    description:
+      'Add, edit, reorder, publish, unpublish and delete help centre topics and articles',
+  },
   {
     key: 'notifications.view',
     description: 'See notification wording, the delivery log and reminder rules',
@@ -133,6 +148,7 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'exams.import',
   'exams.manage',
   'content.approve',
+  'resources.manage',
   'billing.view',
   'plans.manage',
   'admins.view',

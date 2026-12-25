@@ -189,7 +189,7 @@ export class AdminCatalogueController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @change(
     'Delete an exam',
-    'Only when no candidate has chosen it; otherwise hide it.',
+    'Only when no candidate has chosen it and no resource in the Resource library is for it; otherwise hide it.',
     E.notFound,
     E.inUse,
   )

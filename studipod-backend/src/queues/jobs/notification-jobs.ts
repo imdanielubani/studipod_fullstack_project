@@ -34,6 +34,8 @@ export const NOTIFICATION_JOBS = {
   examDirectory: 'exam-directory',
   /** One person's daily or weekly study group digest email (queued by the hourly run). */
   groupDigest: 'group-digest',
+  /** A StudiPod team resource: tells one batch of candidates with its exam per job. */
+  resourceFanout: 'resource-fanout',
 } as const;
 export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
 
@@ -134,6 +136,16 @@ export interface AnnouncementStartJob {
 /** One start job per announcement and time, so a postponed start gets its own job. */
 export const announcementStartJobId = (announcementId: string, at: Date): string =>
   `${NOTIFICATION_JOBS.announcementStart}:${announcementId}:${at.getTime()}`;
+
+/** One batch of the candidates told about a new StudiPod team resource. */
+export interface ResourceFanoutJob {
+  readonly resourceId: string;
+  /** The last person of the previous batch (none for the first). */
+  readonly after?: string;
+}
+
+export const resourceFanoutJobId = (job: ResourceFanoutJob): string =>
+  `${NOTIFICATION_JOBS.resourceFanout}:${job.resourceId}:${job.after ?? 'start'}`;
 
 export type EmptyJob = Record<string, never>;
 

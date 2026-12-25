@@ -12,6 +12,10 @@ import { CalendarModule } from '../modules/calendar/calendar.module';
 import { MatchingModule } from '../modules/matching/matching.module';
 import { ModerationModule } from '../modules/moderation/moderation.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
+import { AdminBellModule } from '../modules/admin/bell/admin-bell.module';
+import { ResourcesModule } from '../modules/resources/resources.module';
+import { ResourcesController } from './resources/resources.controller';
+import { ResourcesService } from './resources/resources.service';
 import { UsersModule } from '../modules/users/users.module';
 import { AccountController } from './account/account.controller';
 import { CalendarController } from './calendar/calendar.controller';
@@ -126,8 +130,11 @@ import { TwoStepService } from './two-step/two-step.service';
     ModerationModule,
     NotificationsModule,
     CalendarModule,
+    ResourcesModule,
+    AdminBellModule,
   ],
   controllers: [
+    ResourcesController,
     CandidateAuthController,
     CalendarController,
     OnboardingController,
@@ -158,6 +165,7 @@ import { TwoStepService } from './two-step/two-step.service';
     SearchController,
   ],
   providers: [
+    ResourcesService,
     TwoStepService,
     TwoStepSignInService,
     CandidateSessionService,

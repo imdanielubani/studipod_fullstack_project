@@ -25,8 +25,11 @@ import { AdminUsersModule } from './modules/admin/users/admin-users.module';
 import { AdminAuditLogsModule } from './modules/admin/audit-logs/admin-audit-logs.module';
 import { AdminTeamModule } from './modules/admin/team/admin-team.module';
 import { AdminSupportModule } from './modules/admin/support/admin-support.module';
+import { AdminBellModule } from './modules/admin/bell/admin-bell.module';
+import { AdminResourcesModule } from './modules/admin/resources/admin-resources.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
+import { HelpModule } from './modules/help/help.module';
 import { LegalModule } from './modules/legal/legal.module';
 import { UsersModule } from './modules/users/users.module';
 import { CalendarQueueModule } from './queues/producers/calendar.producer';
@@ -76,10 +79,13 @@ const MS_PER_SECOND = 1000;
     AdminAuditLogsModule,
     AdminTeamModule,
     AdminSupportModule,
+    AdminBellModule,
+    AdminResourcesModule,
     AuthenticationModule,
     GatewayModule,
     HealthModule,
     LegalModule,
+    HelpModule,
     UsersModule,
   ],
   providers: [

@@ -186,6 +186,30 @@ export interface ExportRecords {
     readonly createdAt: Date;
     readonly group: { readonly name: string };
   }>;
+  readonly resourcesAdded: ReadonlyArray<{
+    readonly title: string;
+    readonly description: string;
+    readonly fileType: string;
+    readonly sizeBytes: number;
+    readonly originalFileName: string;
+    readonly status: string;
+    readonly downloadCount: number;
+    readonly createdAt: Date;
+    readonly editedAt: Date | null;
+    readonly exam: { readonly name: string } | null;
+    readonly category: { readonly name: string } | null;
+  }>;
+  readonly resourceDownloads: ReadonlyArray<{
+    readonly createdAt: Date;
+    readonly resource: { readonly title: string };
+  }>;
+  readonly resourceReportsMade: ReadonlyArray<{
+    readonly reason: string;
+    readonly details: string | null;
+    readonly status: string;
+    readonly createdAt: Date;
+    readonly resource: { readonly title: string };
+  }>;
   readonly appeals: ReadonlyArray<{
     readonly number: number;
     readonly message: string;
@@ -216,7 +240,7 @@ export function exportDocument(records: ExportRecords, now: Date): Record<string
     version: DATA_EXPORT_RULES.formatVersion,
     createdAt: now.toISOString(),
     about:
-      'Your StudiPod data: your account, profile answers, partners, sessions, the messages you sent, your groups, notifications, support tickets and reports you made. Other people appear only by the name you already saw.',
+      'Your StudiPod data: your account, profile answers, partners, sessions, the messages you sent, your groups, notifications, support tickets, resources you added and downloaded, and reports you made. Other people appear only by the name you already saw.',
     account: {
       id: user.id,
       email: user.email,
@@ -405,6 +429,31 @@ export function exportDocument(records: ExportRecords, now: Date): Record<string
         details: report.details,
         status: lower(report.status),
         sentAt: report.createdAt.toISOString(),
+      })),
+      resources: records.resourceReportsMade.map((report) => ({
+        resource: report.resource.title,
+        reason: lower(report.reason),
+        details: report.details,
+        status: lower(report.status),
+        sentAt: report.createdAt.toISOString(),
+      })),
+    },
+    resources: {
+      added: records.resourcesAdded.map((resource) => ({
+        title: resource.title,
+        description: resource.description,
+        for: resource.exam?.name ?? resource.category?.name ?? null,
+        fileType: lower(resource.fileType),
+        fileName: resource.originalFileName,
+        sizeBytes: resource.sizeBytes,
+        status: lower(resource.status),
+        downloads: resource.downloadCount,
+        addedAt: resource.createdAt.toISOString(),
+        editedAt: iso(resource.editedAt),
+      })),
+      downloads: records.resourceDownloads.map((download) => ({
+        resource: download.resource.title,
+        downloadedAt: download.createdAt.toISOString(),
       })),
     },
     appeals: records.appeals.map((appeal) => ({

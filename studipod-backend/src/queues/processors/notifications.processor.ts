@@ -18,6 +18,7 @@ import { NOTIFICATION_RULES as RULES } from '../../modules/notifications/notific
 import { NotificationsService } from '../../modules/notifications/notifications.service';
 import { EventNotifications } from '../../modules/notifications/event-notifications.service';
 import { ScheduledNoticesService } from '../../modules/notifications/scheduled-notices.service';
+import { ResourceFanout } from '../../modules/notifications/resource-fanout.service';
 import { feedbackStatus, othersWhoTookPart } from '../../modules/feedback/feedback-rules';
 import {
   EVENT_NOTICE_JOBS,
@@ -30,6 +31,7 @@ import {
   type JobRef,
   type MessageEmailJob,
   type PartnerWaitingJob,
+  type ResourceFanoutJob,
   type RoomOpenJob,
   type SessionFeedbackJob,
   type SessionReminderJob,
@@ -88,6 +90,7 @@ export class NotificationsProcessor {
     private readonly preferences: NotificationPreferencesService,
     private readonly groupDigests: GroupDigestService,
     @Optional() private readonly storySweeper?: FeedStorySweeper,
+    @Optional() private readonly resourceFanout?: ResourceFanout,
   ) {}
 
   async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
@@ -133,6 +136,11 @@ export class NotificationsProcessor {
         return this.scheduledNotices.runHourly(now);
       case NOTIFICATION_JOBS.examDirectory:
         return this.scheduledNotices.runDaily(now);
+      case NOTIFICATION_JOBS.resourceFanout: {
+        const fanout = job.data as ResourceFanoutJob;
+        if (!this.resourceFanout) return { status: 'skipped' };
+        return this.resourceFanout.sendBatch(fanout.resourceId, fanout.after);
+      }
       case NOTIFICATION_JOBS.groupDigest: {
         const digest = job.data as GroupDigestJob;
         return this.groupDigests.send(digest.userId, new Date(digest.until), digest.period);

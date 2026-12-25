@@ -13,6 +13,7 @@ import { NotificationEvents } from './notification-events.service';
 import { NotificationPreferencesService } from './notification-preferences.service';
 import { NotificationSettingsStore } from './notification-settings.store';
 import { NotificationsService } from './notifications.service';
+import { ResourceFanout } from './resource-fanout.service';
 import { DigestNoticesService } from './digest-notices.service';
 import { GroupDigestService } from './group-digest.service';
 import { ScheduledNoticeSender } from './scheduled-notice-sender';
@@ -38,6 +39,7 @@ import { SetupRemindersService } from './setup-reminders.service';
     NotificationDispatcher,
     GroupDigestService,
     AnnouncementSender,
+    ResourceFanout,
     ScheduledNoticeSender,
     SetupRemindersService,
     DigestNoticesService,
@@ -47,6 +49,7 @@ import { SetupRemindersService } from './setup-reminders.service';
   ],
   exports: [
     AnnouncementSender,
+    ResourceFanout,
     ScheduledNoticesService,
     NotificationSettingsStore,
     NotificationContentService,

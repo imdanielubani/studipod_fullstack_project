@@ -108,3 +108,19 @@ describe('support activity', () => {
     expect(ACTIVITY_ACTIONS).toContain('admin.support.status_changed');
   });
 });
+
+describe('help centre activity', () => {
+  it('names the article or topic, and the published version', () => {
+    expect(
+      describeActivity('admin.help.published', { title: 'Cancel or reschedule', version: 2 }, null),
+    ).toBe('Published the help article Cancel or reschedule (version 2)');
+    expect(describeActivity('admin.help.unpublished', {}, null)).toBe('Unpublished a help article');
+    expect(
+      describeActivity('admin.help.topic_updated', { title: 'Exams', visible: false }, null),
+    ).toBe('Hid the help topic Exams');
+    expect(describeActivity('admin.help.topics_reordered', null, null)).toBe(
+      'Reordered the help topics',
+    );
+    expect(ACTIVITY_ACTIONS).toContain('admin.help.draft_saved');
+  });
+});

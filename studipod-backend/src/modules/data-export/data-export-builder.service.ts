@@ -287,6 +287,35 @@ export class DataExportBuilder {
               group: { select: { name: true } },
             },
           },
+          resources: {
+            orderBy: { createdAt: 'asc' },
+            select: {
+              title: true,
+              description: true,
+              fileType: true,
+              sizeBytes: true,
+              originalFileName: true,
+              status: true,
+              downloadCount: true,
+              createdAt: true,
+              editedAt: true,
+              exam: { select: { name: true } },
+              category: { select: { name: true } },
+            },
+          },
+          resourceDownloads: {
+            orderBy: { createdAt: 'asc' },
+            select: { createdAt: true, resource: { select: { title: true } } },
+          },
+          resourceReports: {
+            select: {
+              reason: true,
+              details: true,
+              status: true,
+              createdAt: true,
+              resource: { select: { title: true } },
+            },
+          },
           moderationAppeals: {
             select: {
               number: true,
@@ -351,6 +380,9 @@ export class DataExportBuilder {
       supportTickets: user.supportTickets,
       reportsMade: user.reportsMade,
       groupReportsMade: user.groupReportsMade,
+      resourcesAdded: user.resources,
+      resourceDownloads: user.resourceDownloads,
+      resourceReportsMade: user.resourceReports,
       appeals: user.moderationAppeals,
       deactivationRequest: user.deactivationRequest,
     };

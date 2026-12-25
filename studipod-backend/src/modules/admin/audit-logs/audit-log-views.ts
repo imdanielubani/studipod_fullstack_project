@@ -19,10 +19,11 @@ export const AUDIT_AREAS = [
   { key: 'groups', label: 'Study groups', prefixes: ['admin.groups.'] },
   { key: 'moderation', label: 'Moderation', prefixes: ['admin.moderation.'] },
   { key: 'feed', label: 'Feed', prefixes: ['admin.feed.'] },
+  { key: 'resources', label: 'Resource library', prefixes: ['admin.resources.'] },
   { key: 'notifications', label: 'Notifications', prefixes: ['admin.notifications.'] },
   { key: 'emails', label: 'Emails', prefixes: ['admin.emails.'] },
   { key: 'legal', label: 'Legal documents', prefixes: ['admin.legal.'] },
-  { key: 'support', label: 'Support', prefixes: ['admin.support.', 'support.'] },
+  { key: 'support', label: 'Support', prefixes: ['admin.support.', 'support.', 'admin.help.'] },
   { key: 'audit', label: 'Audit log', prefixes: ['admin.audit.'] },
   { key: 'other', label: 'Other', prefixes: [] },
 ] as const;
@@ -93,6 +94,18 @@ export const AUDIT_TARGETS = [
     href: (id: string) => `/legal/${id}`,
   },
   {
+    key: 'help_article',
+    label: 'Help article',
+    metadataKeys: ['helpArticleId'],
+    href: (id: string) => `/support/help-centre/articles/${id}`,
+  },
+  {
+    key: 'resource',
+    label: 'Resource',
+    metadataKeys: ['resourceId'],
+    href: (id: string) => `/resources/${id}`,
+  },
+  {
     key: 'announcement',
     label: 'Announcement',
     metadataKeys: ['announcementId'],
@@ -136,6 +149,10 @@ function targetLabel(type: AuditTargetType, id: string, metadata: Metadata): str
       return text(metadata, 'title') ?? 'Announcement';
     case 'legal_document':
       return text(metadata, 'title') ?? 'Legal document';
+    case 'help_article':
+      return text(metadata, 'title') ?? 'Help article';
+    case 'resource':
+      return text(metadata, 'title') ?? 'Resource';
     default:
       return 'Study session';
   }

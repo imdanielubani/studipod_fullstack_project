@@ -14,6 +14,8 @@ export const NOTIFICATION_GROUPS = [
   'updates',
   /** Feed activity: likes, comments and replies on your posts, reels and comments. */
   'feed',
+  /** New StudiPod team resources in the Resource library for your exams. Email off by default. */
+  'resources',
   /**
    * Plan and payments: video minutes running low, renewals, plan changes, receipts and failed
    * payments. Nothing is sent in it until billing exists; a choice saved now applies then.

@@ -9,6 +9,7 @@ import {
   type GroupDigest,
 } from './notification-choices';
 import {
+  defaultEmail,
   LOCKED_GROUPS,
   quietHoursOf,
   resolveGroups,
@@ -91,7 +92,7 @@ export class NotificationPreferencesService {
           create: {
             userId,
             group: item.group,
-            email: item.email ?? true,
+            email: item.email ?? defaultEmail(item.group),
             push: item.push ?? true,
           },
           update: {

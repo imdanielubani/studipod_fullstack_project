@@ -5,7 +5,8 @@ import {
 } from './notifications.constants';
 
 // A candidate's notification preferences: email and push per group, and quiet hours.
-// Missing rows mean "on". The account group (safety messages) can't be turned off.
+// Missing rows mean "on" (email for the groups in EMAIL_OFF_BY_DEFAULT means "off"). The
+// account group (safety messages) can't be turned off.
 
 export interface GroupPreference {
   readonly group: NotificationGroup;
@@ -20,6 +21,14 @@ export interface QuietHours {
 }
 
 export const LOCKED_GROUPS: ReadonlySet<NotificationGroup> = new Set(['account']);
+
+/** Groups whose email is off until the person turns it on (everything else starts on). */
+export const EMAIL_OFF_BY_DEFAULT: ReadonlySet<NotificationGroup> = new Set(['resources']);
+
+/** Whether email is on for a group the person never changed. */
+export function defaultEmail(group: NotificationGroup): boolean {
+  return !EMAIL_OFF_BY_DEFAULT.has(group);
+}
 
 const HH_MM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -37,7 +46,7 @@ export function resolveGroups(
     const row = saved.get(group);
     return {
       group,
-      email: locked ? true : (row?.email ?? true),
+      email: locked ? true : (row?.email ?? defaultEmail(group)),
       push: locked ? true : (row?.push ?? true),
       canChange: !locked,
     };

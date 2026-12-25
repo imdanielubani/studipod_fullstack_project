@@ -41,7 +41,9 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
  && cp package.json pnpm-lock.yaml pnpm-workspace.yaml /out/ \
  && cd /out \
  && pnpm install --prod --frozen-lockfile \
- && cp -r /repo/studipod-backend/dist /out/dist
+ && cp -r /repo/studipod-backend/dist /out/dist \
+ && mkdir -p /out/prisma \
+ && cp -r /repo/studipod-backend/prisma/seed-assets /out/prisma/seed-assets
 
 # -----------------------------------------------------------------------------
 FROM build AS migrator
@@ -57,6 +59,8 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/dist ./dist
+# The Resource library's StudiPod team documents, uploaded to storage on first start.
+COPY --from=build --chown=node:node /out/prisma/seed-assets ./prisma/seed-assets
 
 # Never run as root.
 USER node

@@ -24,6 +24,7 @@ import {
   dataExportJobId,
   groupDigestJobId,
   reminderJobId,
+  resourceFanoutJobId,
   type AnnouncementJob,
   type AnnouncementStartJob,
   type DataExportJob,
@@ -31,6 +32,7 @@ import {
   type GroupDigestJob,
   type MessageEmailJob,
   type PartnerWaitingJob,
+  type ResourceFanoutJob,
   type RoomOpenJob,
   type SessionFeedbackJob,
   type SessionReminderJob,
@@ -127,6 +129,14 @@ export class NotificationsProducer {
     return this.add(NOTIFICATION_JOBS.announcement, job, {
       ...ONE_OFF_JOB_OPTIONS,
       jobId: announcementJobId(job),
+    });
+  }
+
+  /** The next batch of candidates to tell about a StudiPod team resource (one job per batch). */
+  resourceFanout(job: ResourceFanoutJob): Promise<boolean> {
+    return this.add(NOTIFICATION_JOBS.resourceFanout, job, {
+      ...ONE_OFF_JOB_OPTIONS,
+      jobId: resourceFanoutJobId(job),
     });
   }
 

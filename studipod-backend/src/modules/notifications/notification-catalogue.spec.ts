@@ -15,7 +15,23 @@ import { TEMPLATE_LIMITS } from './notifications.constants';
 describe('notification catalogue', () => {
   it('has the 21 contract keys, each once', () => {
     expect(NOTIFICATION_CATALOGUE.map((entry) => entry.key)).toEqual([...NOTIFICATION_KEYS]);
-    expect(new Set(NOTIFICATION_KEYS).size).toBe(60);
+    expect(new Set(NOTIFICATION_KEYS).size).toBe(61);
+  });
+
+  it('opens a new resource on its page in the Resource library, email off by default', () => {
+    expect(hrefFor('resource.added', { resourceId: 'r1' })).toBe('/resources/r1');
+    expect(hrefFor('resource.added', {})).toBe('/resources');
+    const entry = getEntry('resource.added');
+    expect(entry.group).toBe('resources');
+    expect(entry.emailTemplate).toBe('candidate.new-resource');
+    const copy = renderCopy(entry, entry.defaults.inApp ?? { title: '', body: '' }, {
+      examName: 'PLAB 1',
+      resourceTitle: 'PLAB 1 High Yield Revision Checklist',
+    });
+    expect(copy).toEqual({
+      title: 'New resource for PLAB 1',
+      body: 'PLAB 1 High Yield Revision Checklist is in the Resource library.',
+    });
   });
 
   it('opens group notifications on the group chat, the invitations or the group', () => {

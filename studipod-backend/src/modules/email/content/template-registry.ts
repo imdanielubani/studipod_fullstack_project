@@ -4,6 +4,7 @@ import { CANDIDATE_TEMPLATES } from './candidate-templates';
 import { EVENT_EMAIL_TEMPLATES } from './event-email-templates';
 import { FEED_EMAIL_TEMPLATES } from './feed-email-templates';
 import { NOTIFICATION_EMAIL_TEMPLATES } from './notification-email-templates';
+import { RESOURCE_EMAIL_TEMPLATES } from './resource-email-templates';
 import { SCHEDULED_EMAIL_TEMPLATES } from './scheduled-email-templates';
 import { STAFF_TEMPLATES } from './staff-templates';
 import { SUPPORT_EMAIL_TEMPLATES } from './support-email-templates';
@@ -24,6 +25,7 @@ export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...FEED_EMAIL_TEMPLATES,
   ...SUPPORT_EMAIL_TEMPLATES,
   ...CALENDAR_EMAIL_TEMPLATES,
+  ...RESOURCE_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
 
@@ -90,6 +92,7 @@ export type EmailTemplateKey =
   | 'candidate.feed-collection-removed'
   | 'candidate.support-reply'
   | 'candidate.calendar-sync-stopped'
+  | 'candidate.new-resource'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'

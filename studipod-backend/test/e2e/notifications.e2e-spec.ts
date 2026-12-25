@@ -349,7 +349,7 @@ describe('Deleting notifications', () => {
 });
 
 describe('Notification preferences', () => {
-  it('starts with everything on, account locked, no quiet hours and push not set up', async () => {
+  it('starts with everything on (but resource emails), account locked, no quiet hours and push not set up', async () => {
     const chiamaka = await candidate('Chiamaka', 'Eze');
     const response = await call('GET', '/notifications/preferences', chiamaka.token);
     expect(response.statusCode).toBe(200);
@@ -364,6 +364,8 @@ describe('Notification preferences', () => {
         { group: 'account', email: true, push: true, canChange: false },
         { group: 'updates', email: true, push: true, canChange: true },
         { group: 'feed', email: true, push: true, canChange: true },
+        // New resources for your exams: email starts off.
+        { group: 'resources', email: false, push: true, canChange: true },
         { group: 'billing', email: true, push: true, canChange: true },
       ],
       quietHours: null,

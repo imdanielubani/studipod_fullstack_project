@@ -117,9 +117,17 @@ model Administrator {
   legalDraftEdits          LegalDocument[]            @relation("LegalDraftEditor")
   legalVersionsPublished   LegalDocumentVersion[]     @relation("LegalVersionPublisher")
   legalChallenges          LegalChallenge[]           @relation("LegalChallengeOwner")
+  helpArticleDraftEdits    HelpArticle[]              @relation("HelpArticleDraftEditor")
+  helpArticlesPublished    HelpArticle[]              @relation("HelpArticlePublisher")
+  helpVersionsPublished    HelpArticleVersion[]       @relation("HelpVersionPublisher")
   groupEvents              StudyGroupEvent[]
   groupRemovals            GroupRemoval[]
   groupReportsResolved     GroupReport[]
+  resourcesAdded           Resource[]                 @relation("ResourceAdmin")
+  resourcesRemoved         Resource[]                 @relation("ResourceRemover")
+  resourceUploads          ResourceUpload[]           @relation("ResourceUploadAdmin")
+  resourceReportsResolved  ResourceReport[]
+  adminNotifications       AdminNotification[]
 
   @@index([invitedById])
   @@map("administrators")
@@ -522,6 +530,11 @@ model User {
   calendarConnections CalendarConnection[]
   preferences         UserPreferences?
   consentRecords      UserConsentRecord[]
+  resources           Resource[]                 @relation("ResourceUploader")
+  resourceUploads     ResourceUpload[]           @relation("ResourceUploadOwner")
+  resourceDownloads   ResourceDownload[]
+  resourceDownloaders ResourceDownloader[]
+  resourceReports     ResourceReport[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -895,6 +908,7 @@ model CatalogueExam {
   groups        StudyGroup[]
   feedPosts     FeedPost[]
   feedPostExams FeedPostExam[]            @relation("FeedPostExams")
+  resources     Resource[]
 
   @@unique([countryCode, name])
   @@index([countryCode, status])
@@ -912,6 +926,7 @@ model CatalogueProfessionGroup {
   professions CatalogueProfession[]
   exams       CatalogueExam[]
   requests    CatalogueRequest[]
+  resources   Resource[]
 
   @@map("catalogue_profession_groups")
 }
@@ -3466,4 +3481,278 @@ model LegalChallenge {
 
   @@index([administratorId, consumedAt])
   @@map("legal_challenges")
+}
+
+// -----------------------------------------------------------------------------
+// Help centre: the topics and articles candidates read in the webapp's Help & support,
+// edited in Support › Help centre. Candidates only ever read the published text.
+// -----------------------------------------------------------------------------
+
+/// A Help topic (a heading on the Help page), in the order candidates see them.
+model HelpTopic {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Used in the webapp's address, /help/topics/<key>. Never changes.
+  key         String   @unique @db.VarChar(60)
+  title       String   @db.VarChar(80)
+  description String   @default("") @db.VarChar(200)
+  /// One of the webapp's icon names (HELP_ICONS).
+  icon        String   @db.VarChar(30)
+  position    Int
+  /// Hidden topics, and every article in them, are not shown to candidates.
+  visible     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  articles HelpArticle[]
+
+  @@index([position])
+  @@map("help_topics")
+}
+
+/// A Help article: a draft that administrators edit and, once published, the text
+/// candidates read. Unpublishing takes the article away from candidates and keeps the draft.
+model HelpArticle {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  /// Used in the webapp's address, /help/articles/<slug>.
+  slug              String    @unique @db.VarChar(80)
+  topicId           String    @map("topic_id") @db.Uuid
+  position          Int
+  /// Listed under its topic on the Help page; unlisted articles are found by search and links.
+  isListed          Boolean   @default(true) @map("is_listed")
+  /// Slugs of up to 3 related articles (only published ones are shown).
+  relatedSlugs      String[]  @default([]) @map("related_slugs") @db.VarChar(80)
+  draftTitle        String    @map("draft_title") @db.VarChar(120)
+  draftSummary      String    @map("draft_summary") @db.VarChar(200)
+  /// Markdown: headings, paragraphs, lists, links, bold and italic.
+  draftBody         String    @map("draft_body") @db.Text
+  /// Goes up on every draft change, so nobody's changes are lost.
+  draftRevision     Int       @default(1) @map("draft_revision")
+  draftUpdatedAt    DateTime  @default(now()) @map("draft_updated_at") @db.Timestamptz(3)
+  draftUpdatedById  String?   @map("draft_updated_by_id") @db.Uuid
+  /// The version last restored into the draft, until it is published.
+  draftRestoredFrom Int?      @map("draft_restored_from")
+  /// What candidates read; all null while unpublished.
+  publishedVersion  Int?      @map("published_version")
+  publishedTitle    String?   @map("published_title") @db.VarChar(120)
+  publishedSummary  String?   @map("published_summary") @db.VarChar(200)
+  publishedBody     String?   @map("published_body") @db.Text
+  publishedAt       DateTime? @map("published_at") @db.Timestamptz(3)
+  publishedById     String?   @map("published_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  topic          HelpTopic            @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  draftUpdatedBy Administrator?       @relation("HelpArticleDraftEditor", fields: [draftUpdatedById], references: [id], onDelete: SetNull)
+  publishedBy    Administrator?       @relation("HelpArticlePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  versions       HelpArticleVersion[]
+
+  @@index([topicId, position])
+  @@index([draftUpdatedById])
+  @@index([publishedById])
+  @@map("help_articles")
+}
+
+/// Each publish of a Help article, kept for the history and restoring.
+model HelpArticleVersion {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  articleId     String   @map("article_id") @db.Uuid
+  version       Int
+  title         String   @db.VarChar(120)
+  summary       String   @db.VarChar(200)
+  body          String   @db.Text
+  publishedAt   DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+  /// Null for the articles StudiPod started with, and for removed administrators.
+  publishedById String?  @map("published_by_id") @db.Uuid
+
+  article     HelpArticle    @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  publishedBy Administrator? @relation("HelpVersionPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@unique([articleId, version])
+  @@index([publishedById])
+  @@map("help_article_versions")
+}
+
+// -----------------------------------------------------------------------------
+// Resource library: study documents (PDF, Word, PowerPoint) for an exam or a whole exam
+// category. Candidates and administrators add them; every signed-in candidate can see and
+// download them. Files live in the private bucket and are only reached by signed links.
+// -----------------------------------------------------------------------------
+
+enum ResourceFileType {
+  PDF
+  DOC
+  DOCX
+  PPT
+  PPTX
+}
+
+enum ResourceStatus {
+  LIVE
+  /// Removed by an administrator: hidden from candidates until restored. The uploader still
+  /// sees it in My uploads, marked removed.
+  REMOVED
+}
+
+/// A study document in the Resource library, for one exam or every exam in a category.
+model Resource {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  title            String           @db.VarChar(120)
+  description      String           @default("") @db.VarChar(1000)
+  /// For one exam; null when it is for a whole category.
+  examId           String?          @map("exam_id") @db.VarChar(120)
+  /// For every exam in a category; null when it is for one exam.
+  categoryId       String?          @map("category_id") @db.VarChar(60)
+  /// A subject from the exam's syllabus (`catalogue_exams.covers`), when it has one.
+  topic            String?          @db.VarChar(120)
+  /// The candidate who added it; null for StudiPod team resources.
+  uploaderId       String?          @map("uploader_id") @db.Uuid
+  /// The administrator who added a StudiPod team resource (kept for the audit trail).
+  addedById        String?          @map("added_by_id") @db.Uuid
+  fileKey          String           @unique @map("file_key") @db.VarChar(255)
+  fileType         ResourceFileType @map("file_type")
+  contentType      String           @map("content_type") @db.VarChar(120)
+  sizeBytes        Int              @map("size_bytes")
+  /// The name of the file as it was chosen (shown to administrators only).
+  originalFileName String           @map("original_file_name") @db.VarChar(255)
+  status           ResourceStatus   @default(LIVE)
+  removedAt        DateTime?        @map("removed_at") @db.Timestamptz(3)
+  removedById      String?          @map("removed_by_id") @db.Uuid
+  removedReason    String?          @map("removed_reason") @db.VarChar(1000)
+  /// Every download by a candidate (administrators' own downloads are not counted).
+  downloadCount    Int              @default(0) @map("download_count")
+  /// Seeded StudiPod team resources: a stable key, so seeding is idempotent.
+  seedKey          String?          @unique @map("seed_key") @db.VarChar(80)
+  editedAt         DateTime?        @map("edited_at") @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam        CatalogueExam?            @relation(fields: [examId], references: [id], onDelete: Restrict)
+  category    CatalogueProfessionGroup? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  uploader    User?                     @relation("ResourceUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  addedBy     Administrator?            @relation("ResourceAdmin", fields: [addedById], references: [id], onDelete: SetNull)
+  removedBy   Administrator?            @relation("ResourceRemover", fields: [removedById], references: [id], onDelete: SetNull)
+  downloads   ResourceDownload[]
+  downloaders ResourceDownloader[]
+  reports     ResourceReport[]
+
+  @@index([status, createdAt])
+  @@index([status, downloadCount])
+  @@index([examId])
+  @@index([categoryId])
+  @@index([uploaderId, createdAt])
+  @@index([addedById])
+  @@index([removedById])
+  @@map("resources")
+}
+
+/// A file the browser is sending straight to storage with a presigned PUT link, before it
+/// becomes a resource. Unfinished ones are deleted (with the object) after a few hours.
+model ResourceUpload {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  /// The candidate sending it; null when an administrator is.
+  ownerId     String?          @map("owner_id") @db.Uuid
+  adminId     String?          @map("admin_id") @db.Uuid
+  fileKey     String           @unique @map("file_key") @db.VarChar(255)
+  fileType    ResourceFileType @map("file_type")
+  contentType String           @map("content_type") @db.VarChar(120)
+  sizeBytes   Int              @map("size_bytes")
+  fileName    String           @map("file_name") @db.VarChar(255)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner User?          @relation("ResourceUploadOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  admin Administrator? @relation("ResourceUploadAdmin", fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([adminId, createdAt])
+  @@index([createdAt])
+  @@map("resource_uploads")
+}
+
+/// One download of a resource by a candidate.
+model ResourceDownload {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  resourceId String   @map("resource_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId, createdAt])
+  @@index([userId, createdAt])
+  @@map("resource_downloads")
+}
+
+/// Each candidate who downloaded a resource, once: how often and when (unique users).
+model ResourceDownloader {
+  resourceId        String   @map("resource_id") @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  downloads         Int      @default(1)
+  firstDownloadedAt DateTime @default(now()) @map("first_downloaded_at") @db.Timestamptz(3)
+  lastDownloadedAt  DateTime @default(now()) @map("last_downloaded_at") @db.Timestamptz(3)
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, userId])
+  @@index([resourceId, lastDownloadedAt])
+  @@index([userId])
+  @@map("resource_downloaders")
+}
+
+enum ResourceReportStatus {
+  OPEN
+  /// An administrator looked into it and wrote what was done.
+  RESOLVED
+}
+
+/// A candidate reporting a resource. Confidential: the uploader never learns who reported
+/// it. One open report per person per resource.
+model ResourceReport {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  resourceId     String               @map("resource_id") @db.Uuid
+  reporterId     String               @map("reporter_id") @db.Uuid
+  /// Spam, harassment, offensive or other only.
+  reason         UserReportReason
+  /// Required when the reason is "other".
+  details        String?              @db.VarChar(500)
+  status         ResourceReportStatus @default(OPEN)
+  resolvedById   String?              @map("resolved_by_id") @db.Uuid
+  resolvedAt     DateTime?            @map("resolved_at") @db.Timestamptz(3)
+  /// The administrator's note on what was done. Never shown to candidates.
+  resolutionNote String?              @map("resolution_note") @db.VarChar(500)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  resource   Resource       @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  reporter   User           @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy Administrator? @relation(fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([resourceId, status])
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@index([resolvedById])
+  // Raw SQL in 20261225120000_resources: a partial unique index allows one OPEN report per
+  // person per resource (resource_reports_open_key).
+  @@map("resource_reports")
+}
+
+/// The admin header bell: one notice for one administrator ("New resource from Amara
+/// Nwosu"). Generic, so any area can raise one with a title, a line and a console link.
+model AdminNotification {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  administratorId String    @map("administrator_id") @db.Uuid
+  /// What happened, for example "resource.added" or "resource.reported".
+  type            String    @db.VarChar(60)
+  title           String    @db.VarChar(120)
+  body            String    @default("") @db.VarChar(300)
+  /// A dashboard path to open, for example "/resources/<id>".
+  link            String?   @db.VarChar(300)
+  readAt          DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  administrator Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId, createdAt])
+  @@index([administratorId, readAt])
+  @@map("admin_notifications")
 }

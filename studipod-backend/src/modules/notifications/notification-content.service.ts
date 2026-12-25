@@ -8,6 +8,11 @@ import { feedFields, loadFeedLookups, type FeedLookups } from './feed-notice-fie
 import { hrefFor, messagePreview, type NotificationData } from './notification-catalogue';
 import { NOTIFICATION_RULES } from './notifications.constants';
 import {
+  loadResourceLookups,
+  resourceFields,
+  type ResourceLookups,
+} from './resource-notice-fields';
+import {
   loadScheduledLookups,
   scheduledFields,
   type ScheduledLookups,
@@ -63,6 +68,8 @@ export interface ContentLookups {
   readonly scheduled?: ScheduledLookups;
   /** Feed Activity entries and pauses on posting that feed notices refer to. */
   readonly feed?: FeedLookups;
+  /** Resource library titles and exam names for resource notices. */
+  readonly resources?: ResourceLookups;
 }
 
 const PERSON_SELECT = {
@@ -190,6 +197,7 @@ export class NotificationContentService {
       announcements: new Map(announcementRows.map((row) => [row.id, row])),
       scheduled: await loadScheduledLookups(this.prisma, items),
       feed: await loadFeedLookups(this.prisma, items),
+      resources: await loadResourceLookups(this.prisma, items),
     };
   }
 
@@ -248,6 +256,7 @@ export class NotificationContentService {
     }
     Object.assign(data, scheduledFields(item.key, item.data, lookups.scheduled));
     Object.assign(data, feedFields(item.key, item.data, lookups.feed, timeZone));
+    Object.assign(data, resourceFields(item, lookups.resources));
     return { data, actor };
   }
 

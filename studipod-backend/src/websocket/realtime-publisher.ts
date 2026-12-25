@@ -102,6 +102,21 @@ export class RealtimePublisher {
     this.send(NAMESPACES.admin, [ROOMS.adminGroups], 'groups:summary', { openReports });
   }
 
+  /** A new notice in the administrator's header bell. */
+  adminNotificationCreated(adminId: string, id: string, unreadCount: number): void {
+    this.send(NAMESPACES.admin, [ROOMS.admin(adminId)], 'admin-notifications:new', {
+      id,
+      unreadCount,
+    });
+  }
+
+  /** The administrator read notices: their other tabs update the badge. */
+  adminNotificationRead(adminId: string, unreadCount: number): void {
+    this.send(NAMESPACES.admin, [ROOMS.admin(adminId)], 'admin-notifications:read', {
+      unreadCount,
+    });
+  }
+
   notificationFailed(deliveryId: string): void {
     this.send(NAMESPACES.admin, [ROOMS.adminNotifications], 'notifications:failed', {
       deliveryId,

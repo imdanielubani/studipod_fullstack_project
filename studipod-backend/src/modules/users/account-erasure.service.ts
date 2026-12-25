@@ -29,7 +29,8 @@ const ERASE_TRANSACTION = { timeout: 30_000 };
  * signing in again: the account and its conversations go (both people's messages in them),
  * with their messages in study groups, the profile photo and the files of all those messages.
  * Study groups they own pass to the longest-standing moderator, else the longest-standing
- * member, or are deleted when nobody else is in them. Runs every hour;
+ * member, or are deleted when nobody else is in them. Resources they added to the Resource
+ * library are deleted with their files, and their downloads and reports go too. Runs every hour;
  * deleting is idempotent, so overlapping runs on several instances are harmless.
  */
 @Injectable()
@@ -71,10 +72,23 @@ export class AccountErasureService {
         where: { userId, objectKey: { not: null } },
         select: { objectKey: true },
       });
+      // Resource library uploads (and unfinished uploads) go with the account, like feed posts.
+      const resourceFiles = [
+        ...(await this.prisma.resource.findMany({
+          where: { uploaderId: userId },
+          select: { fileKey: true },
+        })),
+        ...(await this.prisma.resourceUpload.findMany({
+          where: { ownerId: userId },
+          select: { fileKey: true },
+        })),
+      ];
       if (!(await this.eraseWithGroups(userId, now))) continue;
       erased += 1;
       if (user.photoKey) await this.storage.deletePublicObjectSafely(user.photoKey);
       for (const file of files) await this.storage.deletePrivateObjectSafely(file.storageKey);
+      for (const { fileKey } of resourceFiles)
+        await this.storage.deletePrivateObjectSafely(fileKey);
       // Download your data files go with the account.
       for (const { objectKey } of exports) {
         if (objectKey) await this.storage.deletePrivateObjectSafely(objectKey);

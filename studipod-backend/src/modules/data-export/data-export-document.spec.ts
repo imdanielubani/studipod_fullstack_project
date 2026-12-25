@@ -146,6 +146,23 @@ function records(): ExportRecords {
       },
     ],
     groupReportsMade: [],
+    resourcesAdded: [
+      {
+        title: 'Sepsis First Hour Notes',
+        description: 'My notes.',
+        fileType: 'PDF',
+        sizeBytes: 2048,
+        originalFileName: 'sepsis.pdf',
+        status: 'LIVE',
+        downloadCount: 3,
+        createdAt: NOW,
+        editedAt: null,
+        exam: { name: 'PLAB 1' },
+        category: null,
+      },
+    ],
+    resourceDownloads: [{ createdAt: NOW, resource: { title: 'SQE1 Contract Law Essentials' } }],
+    resourceReportsMade: [],
     appeals: [],
     deactivationRequest: null,
   };
@@ -232,6 +249,29 @@ describe('exportDocument', () => {
         status: 'open',
         sentAt: NOW.toISOString(),
       },
+    ]);
+  });
+
+  it('holds the resources they added and the ones they downloaded', () => {
+    const document = exportDocument(records(), NOW) as {
+      resources: { added: unknown[]; downloads: unknown[] };
+    };
+    expect(document.resources.added).toEqual([
+      {
+        title: 'Sepsis First Hour Notes',
+        description: 'My notes.',
+        for: 'PLAB 1',
+        fileType: 'pdf',
+        fileName: 'sepsis.pdf',
+        sizeBytes: 2048,
+        status: 'live',
+        downloads: 3,
+        addedAt: NOW.toISOString(),
+        editedAt: null,
+      },
+    ]);
+    expect(document.resources.downloads).toEqual([
+      { resource: 'SQE1 Contract Law Essentials', downloadedAt: NOW.toISOString() },
     ]);
   });
 });
