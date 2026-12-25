@@ -10,27 +10,21 @@ import { CalendarProducer } from '../../src/queues/producers/calendar.producer';
 import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
 
 // Settings › Connected accounts › Calendars (src/gateway/calendar, src/modules/calendar):
-// connecting Google Calendar and Outlook with OAuth and PKCE, and the one-way sync of sessions
-// done by the worker's "calendar" jobs. Google and Microsoft are played by FakeProviders
-// behind CalendarHttp; the jobs are run directly instead of through Valkey.
+// connecting Google Calendar with OAuth and PKCE, and the one-way sync of sessions done by the
+// worker's "calendar" jobs. Google is played by FakeGoogle behind CalendarHttp; the jobs are
+// run directly instead of through Valkey.
 
 jest.setTimeout(120_000);
 
 Object.assign(process.env, {
   GOOGLE_CALENDAR_CLIENT_ID: 'e2e-google-calendar',
   GOOGLE_CALENDAR_CLIENT_SECRET: 'e2e-google-calendar-secret',
-  MICROSOFT_CALENDAR_CLIENT_ID: 'e2e-microsoft-calendar',
-  MICROSOFT_CALENDAR_CLIENT_SECRET: 'e2e-microsoft-calendar-secret',
-  MICROSOFT_CALENDAR_TENANT: 'common',
 });
 
 const API = '/api/v1';
 const COOKIE = 'studipod_calendar_oauth';
 const GOOGLE_EVENTS = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
-const GRAPH_EVENTS = 'https://graph.microsoft.com/v1.0/me/events';
 const GOOGLE_SCOPE = 'openid email https://www.googleapis.com/auth/calendar.events';
-const MICROSOFT_SCOPE =
-  'openid email offline_access https://graph.microsoft.com/Calendars.ReadWrite';
 
 const bodyText = (body: unknown): string => (typeof body === 'string' ? body : '');
 
@@ -41,10 +35,9 @@ interface FakeEvent {
   readonly body: Record<string, unknown>;
 }
 
-/** Google's and Microsoft's token endpoints and calendar APIs, in memory. */
-class FakeProviders {
+/** Google's token endpoint and Calendar API, in memory. */
+class FakeGoogle {
   readonly google = new Map<string, FakeEvent>();
-  readonly outlook = new Map<string, FakeEvent>();
   readonly validAccess = new Set<string>();
   readonly revokedRefresh = new Set<string>();
   readonly revokedAtGoogle: string[] = [];
@@ -60,11 +53,8 @@ class FakeProviders {
   private answer(url: string, init: RequestInit): Response {
     const method = init.method ?? 'GET';
     const target = new URL(url);
-    if (
-      url === 'https://oauth2.googleapis.com/token' ||
-      target.pathname.endsWith('/oauth2/v2.0/token')
-    ) {
-      return this.token(new URLSearchParams(bodyText(init.body)), target.host);
+    if (url === 'https://oauth2.googleapis.com/token') {
+      return this.token(new URLSearchParams(bodyText(init.body)));
     }
     if (url === 'https://oauth2.googleapis.com/revoke') {
       this.revokedAtGoogle.push(new URLSearchParams(bodyText(init.body)).get('token') ?? '');
@@ -74,17 +64,15 @@ class FakeProviders {
     if (!this.validAccess.has(bearer))
       return json(401, { error: { code: 'InvalidAuthenticationToken' } });
     const body = init.body ? (JSON.parse(bodyText(init.body)) as Record<string, unknown>) : {};
-    const google = url.startsWith(GOOGLE_EVENTS);
-    const store = google ? this.google : this.outlook;
-    const base = google ? GOOGLE_EVENTS : GRAPH_EVENTS;
-    const id = decodeURIComponent(target.pathname.slice(new URL(base).pathname.length + 1));
+    const store = this.google;
+    const id = decodeURIComponent(
+      target.pathname.slice(new URL(GOOGLE_EVENTS).pathname.length + 1),
+    );
     if (method === 'POST') {
-      const newId = google
-        ? String(body.id)
-        : `AAMk-${store.size + 1}-${String(body.transactionId).slice(-6)}`;
+      const newId = String(body.id);
       if (store.has(newId)) return json(409, {});
       store.set(newId, { body });
-      return json(google ? 200 : 201, { id: newId });
+      return json(200, { id: newId });
     }
     const existing = store.get(id);
     if (!existing) return json(404, {});
@@ -96,8 +84,8 @@ class FakeProviders {
     return new Response(null, { status: 204 });
   }
 
-  private token(form: URLSearchParams, host: string): Response {
-    const prefix = host.includes('google') ? 'g' : 'ms';
+  private token(form: URLSearchParams): Response {
+    const prefix = 'g';
     if (form.get('grant_type') === 'refresh_token') {
       const refresh = form.get('refresh_token') ?? '';
       if (this.revokedRefresh.has(refresh)) return json(400, { error: 'invalid_grant' });
@@ -125,7 +113,6 @@ class FakeProviders {
 
   reset(): void {
     this.google.clear();
-    this.outlook.clear();
     this.validAccess.clear();
     this.revokedRefresh.clear();
     this.revokedAtGoogle.length = 0;
@@ -138,7 +125,7 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 let t: TestApp;
-const fake = new FakeProviders();
+const fake = new FakeGoogle();
 let sync: CalendarSyncService;
 let producer: CalendarProducer;
 let app: ConfigType<typeof appConfig>;
@@ -233,19 +220,18 @@ async function confirmedSession(organiser: Person, invitee: Person, inHours = 48
 /** Connect through the API and the provider's redirect, as the browser does. */
 async function connect(
   person: Person,
-  provider: 'google' | 'microsoft',
   code: string,
   answer: { scope: string; email: string } | null,
 ) {
   if (answer) fake.codes.set(code, answer);
-  const started = await call('POST', `/calendar/${provider}/connect`, person.token, {});
+  const started = await call('POST', '/calendar/google/connect', person.token, {});
   expect(started.statusCode).toBe(200);
   const { authorizeUrl } = data<{ authorizeUrl: string }>(started);
   const cookie = started.cookies.find((item) => item.name === COOKIE);
   const authorize = new URL(authorizeUrl);
   const state = authorize.searchParams.get('state') ?? '';
   const callbackUrl = (extra: Record<string, string>) =>
-    `/calendar/${provider}/callback?${new URLSearchParams({ state, ...extra }).toString()}`;
+    `/calendar/google/callback?${new URLSearchParams({ state, ...extra }).toString()}`;
   const back = await call(
     'GET',
     callbackUrl({ code }),
@@ -288,7 +274,7 @@ beforeEach(async () => {
   fake.reset();
   queued.sessions.length = 0;
   queued.backfills.length = 0;
-  calendars.microsoft.clientId = 'e2e-microsoft-calendar';
+  calendars.google.clientId = 'e2e-google-calendar';
 });
 
 describe('Calendars › connect, sync and disconnect', () => {
@@ -302,10 +288,9 @@ describe('Calendars › connect, sync and disconnect', () => {
     );
     expect(before).toEqual([
       expect.objectContaining({ provider: 'google', available: true, status: 'not_connected' }),
-      expect.objectContaining({ provider: 'microsoft', available: true, status: 'not_connected' }),
     ]);
 
-    const { cookie, authorize, back, callbackUrl } = await connect(amara, 'google', 'good', {
+    const { cookie, authorize, back, callbackUrl } = await connect(amara, 'good', {
       scope: GOOGLE_SCOPE,
       email: 'amara.okafor@gmail.com',
     });
@@ -407,32 +392,31 @@ describe('Calendars › connect, sync and disconnect', () => {
     expect((await call('DELETE', '/calendar/google', amara.token)).statusCode).toBe(200);
   });
 
-  it('connects Outlook, can keep the events on disconnect, and stops cleanly when access is removed', async () => {
+  it('stops cleanly when access is removed, reconnects, and can keep the events on disconnect', async () => {
     const amara = await candidate('Amara', 'Okafor');
     const daniel = await candidate('Daniel', 'Ubani');
     const session = await confirmedSession(amara, daniel);
-    const { back, authorize } = await connect(daniel, 'microsoft', 'ms-good', {
-      scope: MICROSOFT_SCOPE,
-      email: 'daniel.ubani@outlook.com',
+    const { back } = await connect(daniel, 'first', {
+      scope: GOOGLE_SCOPE,
+      email: 'daniel.ubani@gmail.com',
     });
-    expect(authorize.host).toBe('login.microsoftonline.com');
-    expect(back.headers.location).toContain('calendar=microsoft&status=connected');
+    expect(back.headers.location).toContain('calendar=google&status=connected');
     const connection = await t.prisma.calendarConnection.findFirstOrThrow();
     await sync.backfill(connection.id);
-    expect([...fake.outlook.values()][0]?.body).toMatchObject({
-      subject: 'StudiPod session with Amara Okafor',
+    expect([...fake.google.values()][0]?.body).toMatchObject({
+      summary: 'StudiPod session with Amara Okafor',
       start: { timeZone: 'UTC' },
     });
 
-    // Access removed at Microsoft: the next write breaks the connection, once.
+    // Access removed at Google: the next write breaks the connection, once.
     fake.validAccess.clear();
-    fake.revokedRefresh.add('ms-refresh-ms-good');
+    fake.revokedRefresh.add('g-refresh-first');
     await t.prisma.studySession.update({ where: { id: session.id }, data: { title: 'Renamed' } });
     await sync.syncSession(session.id);
     await sync.syncSession(session.id);
     const broken = data<{ status: string; problem: string | null }[]>(
       await call('GET', '/calendar/connections', daniel.token),
-    )[1];
+    )[0];
     expect(broken).toMatchObject({ status: 'broken', problem: 'revoked' });
     expect(
       await t.prisma.notification.count({
@@ -443,27 +427,28 @@ describe('Calendars › connect, sync and disconnect', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     expect(t.email.to(daniel.email).map((message) => message.subject)).toEqual([
-      'Your sessions are no longer going to Outlook',
+      'Your sessions are no longer going to Google Calendar',
     ]);
 
     // A broken calendar can be connected again; the session is written again.
-    const again = await connect(daniel, 'microsoft', 'ms-again', {
-      scope: MICROSOFT_SCOPE,
-      email: 'daniel.ubani@outlook.com',
+    const again = await connect(daniel, 'again', {
+      scope: GOOGLE_SCOPE,
+      email: 'daniel.ubani@gmail.com',
     });
     expect(again.back.headers.location).toContain('status=connected');
     await sync.syncSession(session.id);
     expect(
-      data<{ status: string }[]>(await call('GET', '/calendar/connections', daniel.token))[1]
+      data<{ status: string }[]>(await call('GET', '/calendar/connections', daniel.token))[0]
         ?.status,
     ).toBe('connected');
-    const kept = fake.outlook.size;
+    const kept = fake.google.size;
     expect(kept).toBeGreaterThan(0);
 
     // Disconnect but keep the sessions in the calendar.
-    const off = await call('DELETE', '/calendar/microsoft?removeEvents=false', daniel.token);
+    const off = await call('DELETE', '/calendar/google?removeEvents=false', daniel.token);
     expect(off.statusCode).toBe(200);
-    expect(fake.outlook.size).toBe(kept);
+    expect(fake.google.size).toBe(kept);
+    expect(fake.revokedAtGoogle).toEqual(['g-refresh-again']);
     expect(await t.prisma.calendarEvent.count()).toBe(0);
   });
 
@@ -471,7 +456,7 @@ describe('Calendars › connect, sync and disconnect', () => {
     const amara = await candidate('Amara', 'Okafor');
     const daniel = await candidate('Daniel', 'Ubani');
     const session = await confirmedSession(amara, daniel);
-    await connect(daniel, 'google', 'good', { scope: GOOGLE_SCOPE, email: 'daniel@gmail.com' });
+    await connect(daniel, 'good', { scope: GOOGLE_SCOPE, email: 'daniel@gmail.com' });
     await sync.backfill((await t.prisma.calendarConnection.findFirstOrThrow()).id);
     expect(fake.google.size).toBe(1);
     await t.prisma.studySession.delete({ where: { id: session.id } });
@@ -485,7 +470,7 @@ describe('Calendars › refused and unavailable', () => {
   it('sends the reason back to the webapp when the connect doesn’t finish', async () => {
     const amara = await candidate('Amara', 'Okafor');
     // They said no at Google.
-    const denied = await connect(amara, 'google', 'unused', null);
+    const denied = await connect(amara, 'unused', null);
     const deniedAgain = await call('POST', '/calendar/google/connect', amara.token, {
       returnTo: 'calendar',
     });
@@ -522,7 +507,7 @@ describe('Calendars › refused and unavailable', () => {
     expect(elsewhere.headers.location).toContain('reason=expired');
 
     // The calendar permission left unticked: permission, and nothing is saved.
-    const noScope = await connect(amara, 'google', 'no-scope', {
+    const noScope = await connect(amara, 'no-scope', {
       scope: 'openid email',
       email: 'a@gmail.com',
     });
@@ -532,28 +517,25 @@ describe('Calendars › refused and unavailable', () => {
 
   it('refuses a second connect while connected', async () => {
     const amara = await candidate('Amara', 'Okafor');
-    await connect(amara, 'google', 'good', { scope: GOOGLE_SCOPE, email: 'a@gmail.com' });
+    await connect(amara, 'good', { scope: GOOGLE_SCOPE, email: 'a@gmail.com' });
     const again = await call('POST', '/calendar/google/connect', amara.token, {});
     expect(again.statusCode).toBe(409);
     expect(errorOf(again).code).toBe('CALENDAR_ALREADY_CONNECTED');
   });
 
-  it('reports a provider without OAuth settings as not available', async () => {
+  it('reports Google Calendar without OAuth settings as not available', async () => {
     const amara = await candidate('Amara', 'Okafor');
-    calendars.microsoft.clientId = '';
+    calendars.google.clientId = '';
     const list = data<{ provider: string; available: boolean }[]>(
       await call('GET', '/calendar/connections', amara.token),
     );
-    expect(list.map((item) => [item.provider, item.available])).toEqual([
-      ['google', true],
-      ['microsoft', false],
-    ]);
-    const refused = await call('POST', '/calendar/microsoft/connect', amara.token, {});
+    expect(list.map((item) => [item.provider, item.available])).toEqual([['google', false]]);
+    const refused = await call('POST', '/calendar/google/connect', amara.token, {});
     expect(refused.statusCode).toBe(503);
     expect(errorOf(refused).code).toBe('CALENDAR_UNAVAILABLE');
   });
 
-  it('needs the candidate token and a trusted origin, and knows only two providers', async () => {
+  it('needs the candidate token and a trusted origin, and knows only Google', async () => {
     const amara = await candidate('Amara', 'Okafor');
     expect((await call('GET', '/calendar/connections')).statusCode).toBe(401);
     const untrusted = await t.app.inject({

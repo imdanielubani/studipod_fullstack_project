@@ -1,7 +1,7 @@
 import type { CatalogueEntry } from './notification-catalogue';
 
 // Settings › Connected accounts › Calendars: StudiPod could no longer add sessions to a
-// connected Google Calendar or Outlook (access was removed or expired). Part of
+// connected Google Calendar (access was removed or expired). Part of
 // NOTIFICATION_CATALOGUE; kept here so the main catalogue stays readable. Type-only imports:
 // no import cycle at runtime. The email (`candidate.calendar-sync-stopped`) is sent straight
 // away by CalendarNotices.
@@ -14,7 +14,7 @@ export const CALENDAR_NOTIFICATIONS: readonly CatalogueEntry[] = [
     isAlwaysOn: true,
     name: 'Calendar sync stopped',
     sentWhen:
-      'StudiPod can no longer add your sessions to a connected Google Calendar or Outlook, because access was removed or expired. Sent once each time it stops; emailed too.',
+      'StudiPod can no longer add your sessions to a connected Google Calendar, because access was removed or expired. Sent once each time it stops; emailed too.',
     emailTemplate: null,
     defaults: {
       inApp: {

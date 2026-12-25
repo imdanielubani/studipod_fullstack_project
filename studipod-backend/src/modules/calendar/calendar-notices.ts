@@ -6,7 +6,7 @@ import { UserStatus } from '../../database/prisma/generated/client';
 import { EmailContentService } from '../email/email-content.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { CALENDAR_NAMES, type CalendarProviderName } from './calendar.constants';
+import type { CalendarProviderName } from './calendar.constants';
 
 /**
  * Tells a candidate their calendar stopped syncing: the in-app `calendar.sync-stopped` and the
@@ -38,7 +38,6 @@ export class CalendarNotices {
       await this.notifications.create(userId, 'calendar.sync-stopped', { provider });
       const rendered = await this.content.compose('candidate.calendar-sync-stopped', person.email, {
         firstName: person.firstName,
-        calendarName: CALENDAR_NAMES[provider],
         link: `${this.webappUrl}/settings/connected-accounts`,
       });
       this.mailer.sendInBackground(rendered);

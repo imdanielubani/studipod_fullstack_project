@@ -161,6 +161,22 @@ export class DataExportBuilder {
           },
           notificationPrefs: { select: { group: true, email: true, push: true } },
           notificationSetting: { select: { quietStart: true, quietEnd: true } },
+          preferences: {
+            select: {
+              language: true,
+              timeFormat: true,
+              dateFormat: true,
+              weekStart: true,
+              cookiePreferences: true,
+              cookieAnalytics: true,
+              consentUpdatedAt: true,
+              updatedAt: true,
+            },
+          },
+          consentRecords: {
+            orderBy: { createdAt: 'asc' },
+            select: { preferences: true, analytics: true, source: true, createdAt: true },
+          },
           deactivationRequest: {
             select: {
               reason: true,
@@ -320,6 +336,8 @@ export class DataExportBuilder {
       identities: user.identities,
       notificationPreferences: user.notificationPrefs,
       quietHours: user.notificationSetting,
+      preferences: user.preferences,
+      consentRecords: user.consentRecords,
       partnerships,
       requestsSent: user.requestsSent,
       requestsReceived: user.requestsReceived,

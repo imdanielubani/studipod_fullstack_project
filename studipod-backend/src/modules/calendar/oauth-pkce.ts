@@ -33,10 +33,10 @@ export function emailFromIdToken(idToken: string | undefined): string | null {
       string,
       unknown
     >;
-    const email = [claims.email, claims.preferred_username].find(
-      (value): value is string => typeof value === 'string' && value.includes('@'),
-    );
-    return email ? email.toLowerCase().slice(0, 320) : null;
+    const email = claims.email;
+    return typeof email === 'string' && email.includes('@')
+      ? email.toLowerCase().slice(0, 320)
+      : null;
   } catch {
     return null;
   }

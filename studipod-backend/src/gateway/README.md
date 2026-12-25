@@ -57,10 +57,10 @@ people using the link from their email. Since they can't log in to reach Help, t
 (`EMAIL_SUPPORT_ADDRESS`). Rules: `src/modules/moderation/README.md`.
 
 Calendars (`calendar/`): `GET /api/v1/calendar/connections`, `POST
-/api/v1/calendar/{google|microsoft}/connect`, `DELETE /api/v1/calendar/{provider}` (candidate
+/api/v1/calendar/google/connect`, `DELETE /api/v1/calendar/{provider}` (candidate
 access token; changes need a trusted origin) and `GET /api/v1/calendar/{provider}/callback`
 (the OAuth redirect URI, answers with a redirect to the webapp). One-way sync of sessions into
-Google Calendar and Outlook: `src/modules/calendar/README.md`.
+Google Calendar: `src/modules/calendar/README.md`.
 
 Account deactivation (`account-deactivation/`): `GET`, `POST` and `DELETE
 /api/v1/account/deactivation-request` (candidate access token). Candidates can't delete their
@@ -73,15 +73,17 @@ Account settings (`account/`): Settings › Personal information, Password & sec
 Connected accounts (Swagger tag "Account settings"), and Download your data (tag "Download
 your data"). Every route needs the candidate access token except opening the emailed link.
 
-| Route                                                                       | What it does                                                                                                                                                                  |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`, `PATCH /api/v1/account`                                              | Names (sign-up rules) and an optional mobile number (`users.mobile_number`, E.164; without +code it is read with the onboarding home country).                                |
-| `POST /account/email-change`, `…/resend`, `DELETE …`                        | Needs the password. A single-use link (24 hours, HMAC digest in `user_email_changes`) to the new address, a notice to the old one. Resend once a minute, 5 times.             |
-| `POST /account/email-change/confirm`                                        | Public, strict rate limit. Changes the email (stays verified), voids reset links, logs out every other session (the caller's stays if it sends its token).                    |
-| `POST /account/password`                                                    | Current password (5-try pause), sign-up rules, not the same. Logs out the other sessions and emails "password changed".                                                       |
-| `GET /account/sessions`, `DELETE …/{id}`, `POST …/sign-out-others`          | Live sessions with the device read from the User-Agent and the approximate city. Never the IP address.                                                                        |
-| `GET /account/sign-in-methods`, `POST …/google`, `…/apple`, `DELETE …/{id}` | Connect with the same proofs as log in (one per provider; one used by another account is refused); the owner is emailed. Disconnect only while another way to log in remains. |
-| `GET`, `POST /account/data-export`                                          | Once a day. The worker (`data-export` job, hourly `data-export-sweep`) builds one JSON file into the private bucket under a random key and emails a 7-day signed link.        |
+| Route                                                                       | What it does                                                                                                                                                                                    |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`, `PATCH /api/v1/account`                                              | Names (sign-up rules) and an optional mobile number (`users.mobile_number`, E.164; without +code it is read with the onboarding home country).                                                  |
+| `POST /account/email-change`, `…/resend`, `DELETE …`                        | Needs the password. A single-use link (24 hours, HMAC digest in `user_email_changes`) to the new address, a notice to the old one. Resend once a minute, 5 times.                               |
+| `POST /account/email-change/confirm`                                        | Public, strict rate limit. Changes the email (stays verified), voids reset links, logs out every other session (the caller's stays if it sends its token).                                      |
+| `POST /account/password`                                                    | Current password (5-try pause), sign-up rules, not the same. Logs out the other sessions and emails "password changed".                                                                         |
+| `GET /account/sessions`, `DELETE …/{id}`, `POST …/sign-out-others`          | Live sessions with the device read from the User-Agent and the approximate city. Never the IP address.                                                                                          |
+| `GET /account/sign-in-methods`, `POST …/google`, `…/apple`, `DELETE …/{id}` | Connect with the same proofs as log in (one per provider; one used by another account is refused); the owner is emailed. Disconnect only while another way to log in remains.                   |
+| `GET`, `POST /account/data-export`                                          | Once a day. The worker (`data-export` job, hourly `data-export-sweep`) builds one JSON file into the private bucket under a random key and emails a 7-day signed link.                          |
+| `GET`, `PATCH /account/preferences`                                         | Language & region: language (en-GB), 12h or 24h, date format, week start. Defaults until saved; PATCH needs a trusted origin.                                                                   |
+| `PUT /account/preferences/consent`                                          | Cookie choices (preferences, analytics; essential always on) from the banner, Settings or log in. Each save is added to the consent history and included in Download your data. Trusted origin. |
 
 Decisions: accounts that only log in with Google or Apple can't change their email until they
 set a password (`POST /auth/password/forgot` emails the link to the current address, proving

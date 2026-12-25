@@ -10,10 +10,9 @@ import { CalendarOAuthStateStore } from './calendar-oauth-state.store';
 import { CalendarProviders } from './calendar-providers';
 import { CalendarSyncService } from './calendar-sync.service';
 import { GoogleCalendarClient } from './providers/google-calendar.client';
-import { MicrosoftCalendarClient } from './providers/microsoft-calendar.client';
 
 /**
- * Calendars: connecting Google Calendar and Outlook (the API) and writing sessions to them
+ * Calendars: connecting Google Calendar (the API) and writing sessions to them
  * (the worker). Needs CalendarQueueModule and RedisModule (both global). See README.md.
  */
 @Module({
@@ -21,7 +20,6 @@ import { MicrosoftCalendarClient } from './providers/microsoft-calendar.client';
   providers: [
     CalendarHttp,
     GoogleCalendarClient,
-    MicrosoftCalendarClient,
     CalendarProviders,
     CalendarNotices,
     CalendarAccess,

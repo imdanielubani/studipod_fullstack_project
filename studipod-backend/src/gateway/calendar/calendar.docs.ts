@@ -14,7 +14,7 @@ export const CALENDAR_DOC_ERRORS = {
     status: HttpStatus.NOT_FOUND,
     code: 'NOT_FOUND',
     message: 'That calendar isn’t one StudiPod can connect.',
-    when: 'The provider in the path is not `google` or `microsoft`.',
+    when: 'The provider in the path is not `google`.',
   },
   alreadyConnected: {
     status: HttpStatus.CONFLICT,

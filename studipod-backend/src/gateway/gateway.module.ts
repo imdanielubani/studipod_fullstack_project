@@ -18,6 +18,8 @@ import { CalendarController } from './calendar/calendar.controller';
 import { AccountDetailsService } from './account/account-details.service';
 import { AccountPasswordCheck } from './account/account-password-check';
 import { AccountPasswordService } from './account/account-password.service';
+import { AccountPreferencesController } from './account/account-preferences.controller';
+import { AccountPreferencesService } from './account/account-preferences.service';
 import { AccountSecurityController } from './account/account-security.controller';
 import { AccountSessionsService } from './account/account-sessions.service';
 import { AccountSettingsEmails } from './account/account-settings.emails';
@@ -136,6 +138,7 @@ import { TwoStepService } from './two-step/two-step.service';
     SupportContactController,
     AccountDeactivationController,
     AccountController,
+    AccountPreferencesController,
     AccountSecurityController,
     TwoStepController,
     EmailChangeLinkController,
@@ -171,6 +174,7 @@ import { TwoStepService } from './two-step/two-step.service';
     AccountDetailsService,
     AccountPasswordCheck,
     AccountPasswordService,
+    AccountPreferencesService,
     AccountSessionsService,
     AccountSettingsEmails,
     DataExportService,

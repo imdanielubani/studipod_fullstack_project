@@ -2,15 +2,14 @@ import { Injectable } from '@nestjs/common';
 import type { CalendarProviderName } from './calendar.constants';
 import type { CalendarProviderClient } from './providers/calendar-provider';
 import { GoogleCalendarClient } from './providers/google-calendar.client';
-import { MicrosoftCalendarClient } from './providers/microsoft-calendar.client';
 
 /** The client for each provider. */
 @Injectable()
 export class CalendarProviders {
   private readonly clients: Readonly<Record<CalendarProviderName, CalendarProviderClient>>;
 
-  constructor(google: GoogleCalendarClient, microsoft: MicrosoftCalendarClient) {
-    this.clients = { google, microsoft };
+  constructor(google: GoogleCalendarClient) {
+    this.clients = { google };
   }
 
   get(name: CalendarProviderName): CalendarProviderClient {

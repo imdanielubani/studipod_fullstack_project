@@ -609,7 +609,7 @@ describe('OpenAPI document', () => {
     type Op = { tags?: string[]; security?: unknown[]; responses: Record<string, unknown> };
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
     const routes: ReadonlyArray<
-      readonly [string, 'get' | 'post' | 'patch' | 'delete', string, string]
+      readonly [string, 'get' | 'post' | 'patch' | 'put' | 'delete', string, string]
     > = [
       ['account', 'get', '200', 'Account settings'],
       ['account', 'patch', '200', 'Account settings'],
@@ -625,6 +625,9 @@ describe('OpenAPI document', () => {
       ['account/sign-in-methods/google', 'post', '200', 'Account settings'],
       ['account/sign-in-methods/apple', 'post', '200', 'Account settings'],
       ['account/sign-in-methods/{identityId}', 'delete', '200', 'Account settings'],
+      ['account/preferences', 'get', '200', 'Account settings'],
+      ['account/preferences', 'patch', '200', 'Account settings'],
+      ['account/preferences/consent', 'put', '200', 'Account settings'],
       ['account/data-export', 'get', '200', 'Download your data'],
       ['account/data-export', 'post', '202', 'Download your data'],
     ];

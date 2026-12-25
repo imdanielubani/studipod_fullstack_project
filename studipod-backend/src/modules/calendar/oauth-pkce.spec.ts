@@ -26,17 +26,14 @@ describe('PKCE and state', () => {
 });
 
 describe('emailFromIdToken', () => {
-  it('reads the email, or Microsoft’s preferred_username', () => {
+  it('reads the email', () => {
     expect(emailFromIdToken(idToken({ email: 'Amara@Gmail.com' }))).toBe('amara@gmail.com');
-    expect(emailFromIdToken(idToken({ preferred_username: 'amara@outlook.com' }))).toBe(
-      'amara@outlook.com',
-    );
   });
 
   it('gives null without a usable email', () => {
     expect(emailFromIdToken(undefined)).toBeNull();
     expect(emailFromIdToken('not-a-jwt')).toBeNull();
     expect(emailFromIdToken('a.%%%.c')).toBeNull();
-    expect(emailFromIdToken(idToken({ preferred_username: '+44 7700 900123' }))).toBeNull();
+    expect(emailFromIdToken(idToken({ email: '+44 7700 900123' }))).toBeNull();
   });
 });

@@ -47,7 +47,7 @@ export interface AuthorizeRequest {
   readonly redirectUri: string;
 }
 
-/** Google Calendar or Microsoft Graph, through CalendarHttp. */
+/** Google Calendar, through CalendarHttp. */
 export interface CalendarProviderClient {
   readonly name: CalendarProviderName;
   isConfigured(): boolean;

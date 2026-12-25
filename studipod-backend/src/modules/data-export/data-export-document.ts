@@ -50,6 +50,24 @@ export interface ExportRecords {
     readonly quietStart: string | null;
     readonly quietEnd: string | null;
   } | null;
+  /** Settings › Language & region; null while the account uses the defaults. */
+  readonly preferences: {
+    readonly language: string;
+    readonly timeFormat: string;
+    readonly dateFormat: string;
+    readonly weekStart: string;
+    readonly cookiePreferences: boolean | null;
+    readonly cookieAnalytics: boolean | null;
+    readonly consentUpdatedAt: Date | null;
+    readonly updatedAt: Date;
+  } | null;
+  /** Every cookie choice saved, oldest first. */
+  readonly consentRecords: ReadonlyArray<{
+    readonly preferences: boolean;
+    readonly analytics: boolean;
+    readonly source: string;
+    readonly createdAt: Date;
+  }>;
   readonly partnerships: ReadonlyArray<{
     readonly createdAt: Date;
     readonly endedAt: Date | null;
@@ -239,6 +257,31 @@ export function exportDocument(records: ExportRecords, now: Date): Record<string
       quietHours: records.quietHours
         ? { start: records.quietHours.quietStart, end: records.quietHours.quietEnd }
         : null,
+      languageAndRegion: records.preferences
+        ? {
+            language: records.preferences.language,
+            timeFormat: records.preferences.timeFormat,
+            dateFormat: records.preferences.dateFormat,
+            weekStart: records.preferences.weekStart,
+            updatedAt: records.preferences.updatedAt.toISOString(),
+          }
+        : null,
+      cookies:
+        records.preferences?.cookiePreferences != null &&
+        records.preferences.cookieAnalytics != null
+          ? {
+              essential: true,
+              preferences: records.preferences.cookiePreferences,
+              analytics: records.preferences.cookieAnalytics,
+              savedAt: iso(records.preferences.consentUpdatedAt),
+            }
+          : null,
+      cookieChoiceHistory: records.consentRecords.map((record) => ({
+        preferences: record.preferences,
+        analytics: record.analytics,
+        from: lower(record.source),
+        savedAt: record.createdAt.toISOString(),
+      })),
     },
     partners: records.partnerships.map((partnership) => ({
       partner: nameOf(partnership.userAId === user.id ? partnership.userB : partnership.userA),

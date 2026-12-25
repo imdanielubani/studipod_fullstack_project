@@ -31,7 +31,7 @@ function setup({ status = 'CONFIRMED', mapping = null as null | Record<string, s
   };
   const connections = [
     { id: 'c-amara', userId: 'amara', provider: 'GOOGLE', status: 'CONNECTED' },
-    { id: 'c-daniel', userId: 'daniel', provider: 'MICROSOFT', status: 'CONNECTED' },
+    { id: 'c-daniel', userId: 'daniel', provider: 'GOOGLE', status: 'CONNECTED' },
   ];
   const prisma = {
     studySession: { findUnique: jest.fn(() => Promise.resolve(session)) },

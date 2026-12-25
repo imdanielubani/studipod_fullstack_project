@@ -52,7 +52,7 @@ import { CalendarConnectionDoc, CalendarConnectStartDoc } from './dto/calendar.r
 const PROVIDER_PARAM = {
   name: 'provider',
   enum: [...CALENDAR_PROVIDERS],
-  description: '`google` (Google Calendar) or `microsoft` (Outlook).',
+  description: '`google` (Google Calendar), the only calendar StudiPod connects.',
 } as const;
 
 function providerOf(value: string): CalendarProviderName {
@@ -65,9 +65,9 @@ function providerOf(value: string): CalendarProviderName {
 }
 
 /**
- * Settings › Connected accounts › Calendars: Google Calendar and Outlook. One-way: StudiPod
- * adds each confirmed session to the calendar, updates it when it moves and removes it when
- * it is cancelled; it never reads the calendar. Connecting is OAuth 2.0 (authorization code
+ * Settings › Connected accounts › Calendars: Google Calendar. One-way: StudiPod adds each
+ * confirmed session to the calendar, updates it when it moves and removes it when it is
+ * cancelled; it never reads the calendar. Connecting is OAuth 2.0 (authorization code
  * with PKCE) through `POST …/connect` and the provider's redirect to `GET …/callback`.
  */
 @ApiTags('Calendars')
@@ -90,9 +90,9 @@ export class CalendarController {
   @ApiOperation({
     summary: 'My calendars',
     description:
-      'Google Calendar then Outlook: whether the server offers it (`available`), connected, broken (access removed or expired, reconnect) or not connected, the calendar account’s email and the last successful write. Tokens are never returned.',
+      'Google Calendar: whether the server offers it (`available`), connected, broken (access removed or expired, reconnect) or not connected, the calendar account’s email and the last successful write. Tokens are never returned.',
   })
-  @ApiDataListResponse(HttpStatus.OK, CalendarConnectionDoc, 'Both calendars.')
+  @ApiDataListResponse(HttpStatus.OK, CalendarConnectionDoc, 'Google Calendar.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
   list(@CurrentCandidate() candidate: AuthenticatedCandidate): Promise<CalendarConnectionView[]> {
     return this.calendars.list(candidate.id);
@@ -108,7 +108,7 @@ export class CalendarController {
   @ApiOperation({
     summary: 'Start connecting a calendar',
     description:
-      'Returns the provider’s sign-in page for a full-page redirect, asking only to write events (Google: `calendar.events`; Microsoft: `Calendars.ReadWrite` and `offline_access`; both also `openid email` for the account’s email). Sets an HttpOnly cookie (`studipod_calendar_oauth`, 10 minutes, this path only) that ties the provider’s answer to this browser. A broken connection can be connected again; a working one answers CALENDAR_ALREADY_CONNECTED.',
+      'Returns the provider’s sign-in page for a full-page redirect, asking only to write events (`calendar.events`, plus `openid email` for the account’s email). Sets an HttpOnly cookie (`studipod_calendar_oauth`, 10 minutes, this path only) that ties the provider’s answer to this browser. A broken connection can be connected again; a working one answers CALENDAR_ALREADY_CONNECTED.',
   })
   @ApiDataResponse(HttpStatus.OK, CalendarConnectStartDoc, 'The page to open.')
   @ApiErrorResponses(
@@ -143,8 +143,8 @@ export class CalendarController {
   }
 
   /**
-   * The redirect URI registered with Google and Microsoft. Not called by the webapp, so it is
-   * left out of the OpenAPI document; see src/modules/calendar/README.md.
+   * The redirect URI registered with Google. Not called by the webapp, so it is left out of
+   * the OpenAPI document; see src/modules/calendar/README.md.
    */
   @Get(':provider/callback')
   @ApiExcludeEndpoint()
@@ -180,7 +180,7 @@ export class CalendarController {
   @ApiOperation({
     summary: 'Disconnect a calendar',
     description:
-      'Stops adding sessions. With `removeEvents` (the default) the StudiPod sessions already added are removed from the calendar first (best effort). Google is asked to forget StudiPod’s access; Microsoft has no such call for one app, so the person can remove it in their Microsoft account. The tokens are deleted. Disconnecting a calendar that isn’t connected changes nothing. Audited.',
+      'Stops adding sessions. With `removeEvents` (the default) the StudiPod sessions already added are removed from the calendar first (best effort). Google is asked to forget StudiPod’s access. The tokens are deleted. Disconnecting a calendar that isn’t connected changes nothing. Audited.',
   })
   @ApiDataResponse(HttpStatus.OK, CalendarConnectionDoc, 'Now not connected.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.forbiddenOrigin, E.notFound, E.rateLimited)

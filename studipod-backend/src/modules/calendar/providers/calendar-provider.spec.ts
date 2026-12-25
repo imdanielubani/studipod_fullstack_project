@@ -3,11 +3,9 @@ import type { calendarConfig } from '../../../config/calendar.config';
 import type { CalendarHttp } from '../calendar-http';
 import { CalendarProviderError, failureOf, postTokenForm } from './calendar-provider';
 import { GoogleCalendarClient } from './google-calendar.client';
-import { MicrosoftCalendarClient } from './microsoft-calendar.client';
 
 const CONFIG = {
   google: { clientId: 'google-id', clientSecret: 'google-secret' },
-  microsoft: { clientId: 'ms-id', clientSecret: 'ms-secret', tenant: 'common' },
 } satisfies ConfigType<typeof calendarConfig>;
 
 const EVENT = {
@@ -119,41 +117,5 @@ describe('GoogleCalendarClient', () => {
     expect(new GoogleCalendarClient(CONFIG, http).isConfigured()).toBe(true);
     const empty = { ...CONFIG, google: { clientId: '', clientSecret: '' } };
     expect(new GoogleCalendarClient(empty, http).isConfigured()).toBe(false);
-  });
-});
-
-describe('MicrosoftCalendarClient', () => {
-  it('asks for calendar write and offline access only, on the configured tenant', () => {
-    const { http } = fakeHttp();
-    const url = new URL(
-      new MicrosoftCalendarClient(CONFIG, http).authorizeUrl({
-        state: 'st',
-        codeChallenge: 'ch',
-        redirectUri: 'https://apidev.studipod.com/api/v1/calendar/microsoft/callback',
-      }),
-    );
-    expect(url.pathname).toBe('/common/oauth2/v2.0/authorize');
-    expect(url.searchParams.get('scope')).toBe('openid email offline_access Calendars.ReadWrite');
-    expect(url.searchParams.get('scope')).not.toContain('User.Read');
-  });
-
-  it('knows whether the granted scopes let it write', () => {
-    const client = new MicrosoftCalendarClient(CONFIG, fakeHttp().http);
-    expect(client.canWriteEvents('https://graph.microsoft.com/Calendars.ReadWrite openid')).toBe(
-      true,
-    );
-    expect(client.canWriteEvents('openid email')).toBe(false);
-  });
-
-  it('creates with a transaction id, in UTC, and returns Graph’s id', async () => {
-    const { http, calls } = fakeHttp(json(201, { id: 'AAMkAD' }));
-    const id = await new MicrosoftCalendarClient(CONFIG, http).createEvent('token', EVENT);
-    expect(id).toBe('AAMkAD');
-    const body = JSON.parse(bodyText(calls[0]?.init.body)) as Record<string, unknown>;
-    expect(body).toMatchObject({
-      subject: EVENT.title,
-      transactionId: EVENT.key,
-      start: { dateTime: '2026-12-21T18:00:00.000', timeZone: 'UTC' },
-    });
   });
 });

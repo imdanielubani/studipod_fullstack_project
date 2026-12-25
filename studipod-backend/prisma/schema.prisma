@@ -517,6 +517,8 @@ model User {
   twoStep             UserTwoStep?
   recoveryCodes       UserRecoveryCode[]
   calendarConnections CalendarConnection[]
+  preferences         UserPreferences?
+  consentRecords      UserConsentRecord[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -632,15 +634,68 @@ model UserRecoveryCode {
   @@map("user_recovery_codes")
 }
 
+/// Settings › Language & region, saved to the account so every device shows dates and times
+/// the same way. No row = the defaults (en-GB, 12-hour, "Thu 26 Nov 2026", weeks from Monday).
+/// The allowed values live in src/gateway/account/account-preferences.constants.ts and are
+/// also checked by the database.
+model UserPreferences {
+  userId            String    @id @map("user_id") @db.Uuid
+  /// App language. Only "en-GB" for now.
+  language          String    @default("en-GB") @db.VarChar(10)
+  /// "12h" or "24h".
+  timeFormat        String    @default("12h") @map("time_format") @db.VarChar(3)
+  /// "weekday" (Thu 26 Nov 2026), "numeric" (26/11/2026) or "iso" (2026-11-26).
+  dateFormat        String    @default("weekday") @map("date_format") @db.VarChar(10)
+  /// The first day of calendar weeks: "monday", "sunday" or "saturday".
+  weekStart         String    @default("monday") @map("week_start") @db.VarChar(10)
+  /// Cookie choices (Terms & privacy › Cookie settings, the cookie banner, Privacy ›
+  /// analytics). Null until the candidate chooses; strictly necessary cookies are always on.
+  cookiePreferences Boolean?  @map("cookie_preferences")
+  cookieAnalytics   Boolean?  @map("cookie_analytics")
+  /// When the cookie choices were last saved.
+  consentUpdatedAt  DateTime? @map("consent_updated_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+/// Where a cookie choice was made.
+enum ConsentSource {
+  /// The cookie banner shown until a choice exists.
+  BANNER
+  /// Terms & privacy › Cookie settings, or Privacy › analytics.
+  SETTINGS
+  /// A choice made on this device before logging in, adopted by an account without one.
+  SIGN_IN
+}
+
+/// Every cookie choice a candidate saved, newest last, kept for compliance. Never changed;
+/// removed with the account.
+model UserConsentRecord {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  preferences Boolean
+  analytics   Boolean
+  source      ConsentSource
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("user_consent_records")
+}
+
 // -----------------------------------------------------------------------------
 // Calendars: Settings › Connected accounts › Calendars. One-way: confirmed sessions are
-// written to the candidate's Google Calendar or Outlook; StudiPod never reads the calendar.
+// written to the candidate's Google Calendar; StudiPod never reads the calendar.
 // See src/modules/calendar/README.md.
 // -----------------------------------------------------------------------------
 
 enum CalendarProvider {
   GOOGLE
-  MICROSOFT
 }
 
 enum CalendarConnectionStatus {
@@ -650,7 +705,7 @@ enum CalendarConnectionStatus {
   BROKEN
 }
 
-/// A candidate's Google Calendar or Outlook, connected with OAuth (authorization code and
+/// A candidate's Google Calendar, connected with OAuth (authorization code and
 /// PKCE). Both tokens are encrypted with AES-256-GCM under a key derived from
 /// TWO_STEP_ENCRYPTION_KEY, bound to the candidate and provider, and never returned.
 model CalendarConnection {

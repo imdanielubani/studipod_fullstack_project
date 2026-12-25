@@ -254,6 +254,34 @@ describe('OpenAPI document', () => {
     ).toEqual(['TWO_STEP_SETUP_EXPIRED']);
   });
 
+  it('documents Language & region in Settings behind the candidate token', () => {
+    type Documented = Operation & {
+      tags?: string[];
+      security?: unknown[];
+      parameters?: { name: string; in: string }[];
+    };
+    const path = document.paths['/api/v1/account/preferences'] as
+      Record<string, Documented> | undefined;
+    for (const method of ['get', 'patch'] as const) {
+      const op = path?.[method];
+      if (!op) throw new Error(`${method.toUpperCase()} account/preferences is not documented`);
+      expect(op.tags).toEqual(['Account settings']);
+      expect(Object.keys(op.responses)).toContain('200');
+      expect(op.security).toEqual([{ candidateAccessToken: [] }]);
+    }
+    const patch = path?.patch;
+    expect(Object.keys(patch?.responses ?? {})).toEqual(expect.arrayContaining(['400', '403']));
+    expect(patch?.parameters?.map((parameter) => parameter.name)).toContain('X-Request-Id');
+    const consent = (
+      document.paths['/api/v1/account/preferences/consent'] as
+        Record<string, Documented> | undefined
+    )?.put;
+    if (!consent) throw new Error('PUT account/preferences/consent is not documented');
+    expect(consent.tags).toEqual(['Account settings']);
+    expect(Object.keys(consent.responses)).toEqual(expect.arrayContaining(['200', '400', '403']));
+    expect(consent.security).toEqual([{ candidateAccessToken: [] }]);
+  });
+
   it('documents the calendar connections behind the candidate token, but not the callback', () => {
     type Documented = Operation & { tags?: string[]; security?: unknown[] };
     const routes: ReadonlyArray<readonly [string, 'get' | 'post' | 'delete', string]> = [

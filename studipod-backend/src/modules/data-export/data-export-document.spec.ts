@@ -34,6 +34,17 @@ function records(): ExportRecords {
     identities: [{ provider: 'GOOGLE', email: 'amara@gmail.com', createdAt: NOW, lastUsedAt: NOW }],
     notificationPreferences: [{ group: 'messages', email: false, push: true }],
     quietHours: null,
+    preferences: {
+      language: 'en-GB',
+      timeFormat: '24h',
+      dateFormat: 'iso',
+      weekStart: 'sunday',
+      cookiePreferences: true,
+      cookieAnalytics: false,
+      consentUpdatedAt: NOW,
+      updatedAt: NOW,
+    },
+    consentRecords: [{ preferences: true, analytics: false, source: 'SIGN_IN', createdAt: NOW }],
     partnerships: [
       {
         createdAt: NOW,
@@ -155,6 +166,35 @@ describe('exportDocument', () => {
       signInMethods: [{ provider: 'google', email: 'amara@gmail.com' }],
     });
     expect(JSON.stringify(document)).not.toContain('argon2');
+  });
+
+  it('holds the language and region choices, or null while they are the defaults', () => {
+    const saved = exportDocument(records(), NOW) as { settings: Record<string, unknown> };
+    expect(saved.settings.languageAndRegion).toEqual({
+      language: 'en-GB',
+      timeFormat: '24h',
+      dateFormat: 'iso',
+      weekStart: 'sunday',
+      updatedAt: NOW.toISOString(),
+    });
+    const defaults = exportDocument({ ...records(), preferences: null }, NOW) as {
+      settings: Record<string, unknown>;
+    };
+    expect(defaults.settings.languageAndRegion).toBeNull();
+    expect(defaults.settings.cookies).toBeNull();
+  });
+
+  it('holds the cookie choices and every one saved', () => {
+    const document = exportDocument(records(), NOW) as { settings: Record<string, unknown> };
+    expect(document.settings.cookies).toEqual({
+      essential: true,
+      preferences: true,
+      analytics: false,
+      savedAt: NOW.toISOString(),
+    });
+    expect(document.settings.cookieChoiceHistory).toEqual([
+      { preferences: true, analytics: false, from: 'sign-in', savedAt: NOW.toISOString() },
+    ]);
   });
 
   it('names the other person in partnerships, sessions and conversations, never them', () => {

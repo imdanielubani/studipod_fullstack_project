@@ -75,15 +75,12 @@ In staging and production the API refuses to start if an admin secret is missing
 
 ### Calendars (`calendar`)
 
-Settings › Connected accounts › Calendars (`src/modules/calendar/README.md`). All optional: a provider without a client ID and secret is listed with `available: false` (the webapp shows Not available yet) and the API starts as usual. Tokens are encrypted with a key derived from `TWO_STEP_ENCRYPTION_KEY`, so there is no separate key to set. Redirect URIs to register: `<APP_PUBLIC_URL>/api/v1/calendar/google/callback` and `<APP_PUBLIC_URL>/api/v1/calendar/microsoft/callback`.
+Settings › Connected accounts › Calendars (`src/modules/calendar/README.md`). All optional: Google Calendar is the only calendar StudiPod connects; without a client ID and secret it is listed with `available: false` (the webapp shows Not available yet) and the API starts as usual. Tokens are encrypted with a key derived from `TWO_STEP_ENCRYPTION_KEY`, so there is no separate key to set. Redirect URI to register: `<APP_PUBLIC_URL>/api/v1/calendar/google/callback`.
 
-| Variable                                 | Description                                                                                                                                                                                                |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GOOGLE_CALENDAR_CLIENT_ID`              | Google Cloud OAuth client (Web application) for Google Calendar. Empty: the sign-in client (`GOOGLE_CLIENT_ID`) is used, which needs the calendar redirect URI and the `calendar.events` scope added to it |
-| `GOOGLE_CALENDAR_CLIENT_SECRET` **S**    | That client's secret. Empty: `GOOGLE_CLIENT_SECRET`                                                                                                                                                        |
-| `MICROSOFT_CALENDAR_CLIENT_ID`           | Microsoft Entra app registration (Web platform) for Outlook. Delegated Microsoft Graph permission `Calendars.ReadWrite` (plus `offline_access`, `openid`, `email`)                                         |
-| `MICROSOFT_CALENDAR_CLIENT_SECRET` **S** | That app's client secret (it expires: rotate it before its end date)                                                                                                                                       |
-| `MICROSOFT_CALENDAR_TENANT`              | Which accounts can connect (default `common`: work, school and personal Microsoft accounts)                                                                                                                |
+| Variable                              | Description                                                                                                                                                                                                |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CALENDAR_CLIENT_ID`           | Google Cloud OAuth client (Web application) for Google Calendar. Empty: the sign-in client (`GOOGLE_CLIENT_ID`) is used, which needs the calendar redirect URI and the `calendar.events` scope added to it |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` **S** | That client's secret. Empty: `GOOGLE_CLIENT_SECRET`                                                                                                                                                        |
 
 ### Storage (`storage`)
 

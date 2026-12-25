@@ -57,7 +57,7 @@ export interface CallbackQuery {
 }
 
 /**
- * Connecting, listing and disconnecting Google Calendar and Outlook (OAuth 2.0 authorization
+ * Connecting, listing and disconnecting Google Calendar (OAuth 2.0 authorization
  * code with PKCE). The state is random, kept in Valkey for 10 minutes, used once, tied to the
  * candidate who pressed Connect and to their browser (an HttpOnly cookie), so a link someone
  * else started can't attach their calendar to this account or the other way round.
@@ -76,7 +76,7 @@ export class CalendarConnectionsService {
     private readonly audit: AuditLogService,
   ) {}
 
-  /** The redirect URI registered with Google and Microsoft. */
+  /** The redirect URI registered with Google. */
   redirectUri(provider: CalendarProviderName): string {
     const base = this.app.publicUrl.replace(/\/+$/, '');
     return `${base}/${this.app.apiPrefix}/v${this.app.apiVersion}/calendar/${provider}/callback`;

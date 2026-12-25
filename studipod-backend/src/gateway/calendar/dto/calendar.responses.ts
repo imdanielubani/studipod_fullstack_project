@@ -3,8 +3,8 @@ import { ApiProperty } from '@nestjs/swagger';
 // Swagger shapes of the calendar responses. Tokens are never returned.
 
 export class CalendarConnectionDoc {
-  @ApiProperty({ enum: ['google', 'microsoft'], example: 'google' })
-  provider!: 'google' | 'microsoft';
+  @ApiProperty({ enum: ['google'], example: 'google' })
+  provider!: 'google';
 
   @ApiProperty({
     example: true,

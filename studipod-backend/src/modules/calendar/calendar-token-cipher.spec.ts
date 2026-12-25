@@ -16,10 +16,9 @@ describe('CalendarTokenCipher', () => {
     expect(cipher.decrypt(first, owner)).toBe('ya29.refresh');
   });
 
-  it('refuses a token copied to another candidate or provider, or changed', () => {
+  it('refuses a token copied to another candidate, or changed', () => {
     const stored = cipher.encrypt('secret-token', owner);
     expect(() => cipher.decrypt(stored, tokenOwner('user-2', 'google'))).toThrow();
-    expect(() => cipher.decrypt(stored, tokenOwner('user-1', 'microsoft'))).toThrow();
     const [version, iv, tag, body] = stored.split('.');
     const flipped = `${version}.${iv}.${tag}.${(body ?? '').replace(/^./, (c) => (c === 'A' ? 'B' : 'A'))}`;
     expect(() => cipher.decrypt(flipped, owner)).toThrow();

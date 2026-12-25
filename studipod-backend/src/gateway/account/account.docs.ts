@@ -16,6 +16,7 @@ export const ACCOUNT_DOC_ERRORS = {
     when: 'No valid candidate access token (`Authorization: Bearer`): logged out, session ended or account suspended.',
   },
   rateLimited: AUTH.rateLimited,
+  forbiddenOrigin: AUTH.forbiddenOrigin,
   passwordIncorrect: {
     ...AUTH.passwordIncorrect,
     when: 'The current password is missing or wrong (counts toward the 5-try pause).',
