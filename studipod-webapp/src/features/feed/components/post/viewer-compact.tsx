@@ -7,7 +7,7 @@ import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { useKeyboardInset, useVisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedPost } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { ON_DARK_FOCUS, SoundButton } from '../reels/reel-controls';

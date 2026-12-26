@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import { FeedAvatar } from '../feed-avatar';
 import { useAudienceCopy } from './audience-copy';
 import { AudiencePicker } from './audience-picker';

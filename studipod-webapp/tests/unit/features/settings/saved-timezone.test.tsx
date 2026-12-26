@@ -83,8 +83,6 @@ afterEach(() => {
 
 describe('timezone in Quiet hours and Language & region', () => {
   describe('with an API', () => {
-    beforeEach(() => vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true'));
-
     it('shows the timezone of the saved region, not the sample London', async () => {
       api.getProgress.mockResolvedValue(LAGOS);
       renderBoth();
@@ -111,29 +109,6 @@ describe('timezone in Quiet hours and Language & region', () => {
       renderBoth();
 
       expect(screen.getByText(quietLine('America/New_York'))).toBeTruthy();
-      expect(screen.getByText(languageLine('America/New_York'))).toBeTruthy();
-    });
-  });
-
-  describe('with the built-in sample', () => {
-    beforeEach(() => {
-      vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', '');
-      vi.stubEnv('NEXT_PUBLIC_API_URL', '');
-    });
-
-    it("keeps the sample region's timezone and asks no API", () => {
-      stubDeviceZone('Asia/Tokyo');
-      renderBoth();
-
-      expect(screen.getByText(quietLine('Europe/London'))).toBeTruthy();
-      expect(screen.getByText(languageLine('Europe/London'))).toBeTruthy();
-      expect(api.getProgress).not.toHaveBeenCalled();
-    });
-
-    it('follows a region changed in the sample', () => {
-      useSettingsStore.getState().update('location', { countryCode: 'US', regionId: 'new-york' });
-      renderBoth();
-
       expect(screen.getByText(languageLine('America/New_York'))).toBeTruthy();
     });
   });

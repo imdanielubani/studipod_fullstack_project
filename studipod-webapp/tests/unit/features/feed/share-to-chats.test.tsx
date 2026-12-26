@@ -23,7 +23,7 @@ const { LiveSharedPostCard, LiveSharedProfileCard, TextBodyWithPost } =
   await import('@/features/messaging/components/feed-chat-parts');
 const { useSessionStore } = await import('@/stores/session-store');
 const { mapMessages, mapConversations } = await import('@/features/messaging/lib/message-mapper');
-const { previewOf } = await import('@/features/messaging/lib/sample-messages');
+const { previewOf } = await import('@/features/messaging/lib/message-model');
 
 const AT = '2026-12-18T10:00:00.000Z';
 

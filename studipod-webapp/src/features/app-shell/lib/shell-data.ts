@@ -25,18 +25,7 @@ export type ShellData = {
   billing: ShellBilling | null;
 };
 
-/**
- * Example badge counts from the design, until their stores answer. The plan and its usage
- * always come from the billing API (see `useShellData`), never from here.
- */
-export const SAMPLE_SHELL_DATA: Omit<ShellData, 'user'> = {
-  counts: { sessionRequests: 2, unreadMessages: 3 },
-  hasUnreadNotifications: false,
-  plan: 'free',
-  billing: null,
-};
-
-/** "Daniel Ubani" → "DU"; one name gives one letter. */
+/** "Ada Obi" → "AO"; one name gives one letter. */
 export function initialsOf(firstName: string, lastName: string): string {
   return `${firstName.trim().charAt(0)}${lastName.trim().charAt(0)}`.toUpperCase();
 }
@@ -62,17 +51,13 @@ export function useShellData(): ShellData {
   const hasUnreadNotifications = useHasUnreadNotifications();
   // The plan in force from the billing API (BillingSync), so an upgrade shows straight away.
   const billing = useBillingSummaryStore((state) => (candidate ? state.summary : null));
-  const sessionPlan = candidate?.plan ?? SAMPLE_SHELL_DATA.plan;
+  const sessionPlan: PlanId = candidate?.plan ?? 'free';
   return {
-    ...SAMPLE_SHELL_DATA,
     plan: billing ? (billing.isPaid ? 'plus' : 'free') : sessionPlan,
     billing,
     hasUnreadNotifications,
-    counts: {
-      ...SAMPLE_SHELL_DATA.counts,
-      sessionRequests,
-      unreadMessages: liveUnread ?? SAMPLE_SHELL_DATA.counts.unreadMessages,
-    },
+    // No count until the stores answer: the badges stay hidden rather than guess.
+    counts: { sessionRequests, unreadMessages: liveUnread ?? 0 },
     user,
   };
 }

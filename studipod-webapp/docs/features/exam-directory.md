@@ -24,7 +24,7 @@ usual months are managed in the admin console (Examination management → Exam c
 Hidden exams aren't listed; a candidate who already has one still sees its page. After
 adding or removing, the grid, the exam's page, My exams and the onboarding answers refresh.
 
-With `NEXT_PUBLIC_AUTH_MOCK=true` in development, `api/mock-exams-api.ts` stands in (Final
+Unit tests use the in-memory `tests/support/mocks/examinations/mock-exams-api.ts` (Final
 FRCA and FFICM Final in My exams; requesting an exam named "…fail…" fails).
 
 ## Rules from the design

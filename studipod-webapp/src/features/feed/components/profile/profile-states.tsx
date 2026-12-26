@@ -9,7 +9,7 @@ import { Bone } from '@/features/app-shell/components/page-states';
 import { cn } from '@/lib/utilities/cn';
 
 import type { FeedPerson } from '../../lib/types';
-import { firstNameOf } from './profile-data';
+import { firstNameOf } from './profile-links';
 
 /** Tiles in the loading grid: two rows on every screen. */
 const SKELETON_TILES = 6;

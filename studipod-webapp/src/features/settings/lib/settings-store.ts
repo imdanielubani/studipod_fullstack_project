@@ -13,8 +13,6 @@ import {
   type LanguageChoices,
 } from './language-preferences';
 
-import type { PartnerLevel } from './sample-settings';
-
 /**
  * The name and email the menu's profile card shows. Personal information itself reads and
  * saves the account (`useAccount`), and copies a saved name here.
@@ -23,19 +21,6 @@ export type Personal = {
   firstName: string;
   lastName: string;
   email: string;
-};
-
-export type Profile = {
-  /** A local preview (object URL) only: nothing is uploaded. */
-  photoUrl: string | null;
-  categoryId: string;
-  professionId: string | null;
-  educationId: string;
-  about: string;
-  sessionLength: number;
-  isCustomLength: boolean;
-  studyLanguage: string;
-  partnerLevel: PartnerLevel;
 };
 
 export type Visibility = 'same-exam' | 'everyone' | 'invite-only';
@@ -59,8 +44,6 @@ export type TimeFormat = ClockFormat;
 
 export type SettingsState = {
   personal: Personal;
-  profile: Profile;
-  location: { countryCode: string; regionId: string };
   /** Saved to the account (`useLanguagePreferences`); applied to every date and time shown. */
   language: LanguageChoices;
   privacy: Privacy;
@@ -69,24 +52,8 @@ export type SettingsState = {
 };
 
 export const INITIAL_SETTINGS: SettingsState = {
-  personal: {
-    firstName: 'Daniel',
-    lastName: 'Ubani',
-    email: 'daniel.ubani@nhs.net',
-  },
-  profile: {
-    photoUrl: null,
-    categoryId: 'medical',
-    professionId: 'medical-doctor',
-    educationId: 'postgraduate',
-    about:
-      'Medical doctor in London. Happy to be the examiner. I like running pharmacology and physiology mock questions.',
-    sessionLength: 60,
-    isCustomLength: false,
-    studyLanguage: 'en',
-    partnerLevel: 'similar',
-  },
-  location: { countryCode: 'GB', regionId: 'london' },
+  // Empty until the signed-in candidate's name and email arrive (seedFromSession).
+  personal: { firstName: '', lastName: '', email: '' },
   language: DEFAULT_LANGUAGE,
   privacy: {
     visibility: 'same-exam',
@@ -137,11 +104,10 @@ type SettingsStore = SettingsState & {
 };
 
 /**
- * The candidate's settings for this visit (sample data, kept in memory only): a change on
- * one page shows on the others, and a reload starts from the sample again. Exceptions:
- * cookie choices are kept in this browser, and with an API Privacy & visibility reads and
- * saves its choices there (`useProfileVisibility`, `useMessagingSettings`), and so does
- * Language & region (`useLanguagePreferences`; this slice mirrors the account's choices).
+ * The candidate's settings shared across Settings pages for this visit: a change on one page
+ * shows on the others. Cookie choices are also kept in this browser; Privacy & visibility
+ * reads and saves its choices on the account (`useProfileVisibility`, `useMessagingSettings`),
+ * and so does Language & region (`useLanguagePreferences`; this slice mirrors the account's).
  */
 export const useSettingsStore = create<SettingsStore>((set) => ({
   ...INITIAL_SETTINGS,
@@ -209,8 +175,3 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     });
   },
 }));
-
-/** Profile completeness: everything but the photo is filled in the sample (90%). */
-export function profileCompletion(profile: Profile): number {
-  return profile.photoUrl ? 100 : 90;
-}

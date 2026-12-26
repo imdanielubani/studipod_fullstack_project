@@ -85,7 +85,7 @@ function PhotoView({ attachment, isPending }: { attachment: Attachment; isPendin
             {attachment.name}
           </h2>
           {/* The API's download link saves it under its name; a photo still on this device
-              (or the sample) is saved with the `download` attribute. */}
+              is saved with the `download` attribute. */}
           <a
             href={attachment.downloadUrl ?? attachment.url}
             download={attachment.downloadUrl ? undefined : attachment.name}
@@ -169,8 +169,8 @@ function PdfCard({
       >
         {content}
       </a>
-      {/* The API's download link saves it under its name; a PDF still on this device (or the
-          sample) is saved with the `download` attribute. */}
+      {/* The API's download link saves it under its name; a PDF still on this device is
+          saved with the `download` attribute. */}
       <a
         href={attachment.downloadUrl ?? attachment.url}
         download={attachment.downloadUrl ? undefined : attachment.name}

@@ -9,16 +9,9 @@ import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { cn } from '@/lib/utilities/cn';
 import { replaceUrlInPlace } from '@/hooks/use-route-search-params';
 
-import { isFeedLive } from '../../api';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
-import {
-  SEARCH_PANEL_ID,
-  searchFeed,
-  searchTabId,
-  SEARCH_TABS,
-  type SearchTab,
-} from './people-logic';
+import { SEARCH_PANEL_ID, searchTabId, SEARCH_TABS, type SearchTab } from './people-logic';
 import { RecentSearches } from './search-recent';
 import { NoResults, SearchResultsPanel } from './search-results';
 import { useLivePeopleSearch } from './use-live-people';
@@ -38,7 +31,7 @@ function writeUrl(query: string, tab: SearchTab) {
 /**
  * Feed search (design 20B · Feed, "Search and people"): results as you type, on Top, People
  * and Posts tabs; nothing typed shows your recent searches. Matches stand out in captions.
- * With the API, people come from Discover and posts from the server's search (every post you
+ * People come from Discover and posts from the server's search (every post you
  * could open, not only those on screen).
  */
 export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
@@ -48,31 +41,17 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
   const [tab, setTab] = useState<SearchTab>(initialTab);
   const inputRef = useRef<HTMLInputElement>(null);
   const addRecentSearch = useFeedStore((state) => state.addRecentSearch);
-  const myPosts = useFeedStore((state) => state.myPosts);
-  const blocked = useFeedStore((state) => state.blocked);
-  const hidden = useFeedStore((state) => state.hidden);
-  const deleted = useFeedStore((state) => state.deleted);
-  const isLive = isFeedLive();
-  const live = useLivePeopleSearch(query, isLive);
-  const livePosts = useLivePostSearch(query, isLive);
-  const sampleResults = useMemo(
-    () => (isLive ? null : searchFeed({ query, myPosts, blocked, hidden, deleted })),
-    [isLive, query, myPosts, blocked, hidden, deleted],
-  );
+  const live = useLivePeopleSearch(query, true);
+  const livePosts = useLivePostSearch(query, true);
   const results = useMemo(
-    () =>
-      sampleResults ?? {
-        people: live.people,
-        posts: [],
-        postAuthorIds: new Set<string>(),
-      },
-    [sampleResults, live.people],
+    () => ({ people: live.people, posts: [], postAuthorIds: new Set<string>() }),
+    [live.people],
   );
-  const postCount = isLive ? livePosts.posts.length : results.posts.length;
+  const postCount = livePosts.posts.length;
   const hasQuery = query.trim().length > 0;
   const hasResults = results.people.length > 0 || postCount > 0;
-  const isSearching = isLive && (live.isLoading || livePosts.isLoading);
-  const isFailed = isLive && (live.isError || livePosts.isError);
+  const isSearching = live.isLoading || livePosts.isLoading;
+  const isFailed = live.isError || livePosts.isError;
   const retry = () => {
     if (live.isError) live.retry();
     if (livePosts.isError) livePosts.retry();
@@ -121,7 +100,7 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
               results={results}
               onSeeAllPeople={() => change(query, 'people')}
               onOpenResult={() => addRecentSearch(query)}
-              {...(isLive ? { livePosts } : {})}
+              livePosts={livePosts}
             />
           ) : isSearching ? (
             <p role="status" className="py-10 text-center text-body-sm text-fg-secondary">

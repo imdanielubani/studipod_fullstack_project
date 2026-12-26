@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { getApiBaseUrl } from '@/config/env';
 import { homeSummaryOptions } from '@/features/dashboard/hooks/use-home';
 import { examFiltersOptions, myExamsOptions } from '@/features/examinations/hooks/use-exams';
-import { isFeedLive } from '@/features/feed/api';
 import {
   commentsOptions,
   feedPostOptions,
@@ -12,7 +12,7 @@ import {
   profileOptions,
 } from '@/features/feed/hooks/use-feed-queries';
 import { useFeedCache } from '@/features/feed/lib/feed-cache';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '@/features/feed/lib/feed-people';
 import {
   groupOptions,
   homeGroupsOptions,
@@ -29,7 +29,6 @@ import {
   preferencesOptions,
 } from '@/features/notifications/hooks/use-notifications';
 import { onboardingProgressOptions } from '@/features/onboarding/hooks/use-onboarding';
-import { sessionsSource } from '@/features/sessions/api';
 import { sessionsOverviewOptions } from '@/features/sessions/hooks/use-sessions';
 
 /*
@@ -42,10 +41,14 @@ import { sessionsOverviewOptions } from '@/features/sessions/hooks/use-sessions'
 type RouteParams = Readonly<Record<string, string>>;
 type Prefetch = (queryClient: QueryClient, params: RouteParams) => void;
 
-/** Only with an API (or its development mock): the built-in sample has nothing to load. */
+/** Only with an API: a build without one has nothing to load. */
 export function canPrefetchData(): boolean {
-  const source = sessionsSource();
-  return source === 'http' || source === 'mock';
+  try {
+    return Boolean(getApiBaseUrl());
+  } catch {
+    // A malformed API URL is a build mistake (next build also refuses it).
+    return false;
+  }
 }
 
 const sessions: Prefetch = (queryClient) =>
@@ -60,14 +63,13 @@ const home: Prefetch = (queryClient) => {
 };
 
 const feed: Prefetch = (queryClient) => {
-  if (!isFeedLive()) return;
   void queryClient.prefetchInfiniteQuery(homeFeedOptions());
   void queryClient.prefetchQuery(postingStatusOptions());
 };
 
 /** A post's page: the post itself when the Feed hasn't loaded it, and its comments. */
 const post: Prefetch = (queryClient, { postId = '' }) => {
-  if (!isFeedLive() || !postId) return;
+  if (!postId) return;
   if (!useFeedCache.getState().posts[postId])
     void queryClient.prefetchQuery(feedPostOptions(postId));
   void queryClient.prefetchQuery(commentsOptions(postId));
@@ -75,7 +77,6 @@ const post: Prefetch = (queryClient, { postId = '' }) => {
 
 /** A profile's header and its grid of posts. */
 const person: Prefetch = (queryClient, { personId = ME_ID }) => {
-  if (!isFeedLive()) return;
   void queryClient.prefetchQuery(profileOptions(personId));
   void queryClient.prefetchInfiniteQuery(personPostsOptions(personId));
 };

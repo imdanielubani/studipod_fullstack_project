@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HelpApi, HelpArticle, HelpFeedbackInput, HelpTopic } from '@/features/help/api';
 import { createHttpHelpApi, HELP_ENDPOINTS } from '@/features/help/api/http-help-api';
-import { createMockHelpApi } from '@/features/help/api/mock-help-api';
+import { createMockHelpApi } from '../../../support/mocks/help/mock-help-api';
 import {
   HelpArticleView,
   HelpHome,

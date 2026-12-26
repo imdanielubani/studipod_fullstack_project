@@ -9,7 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { profileHref } from '../../lib/feed-routes';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { FeedComment } from '../../lib/types';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { COMMENT_HIGHLIGHT_TRANSITION, useCommentFocus } from '../comment-focus';
@@ -40,7 +40,7 @@ type CommentItemProps = {
   focusId?: string | null;
 };
 
-/** A comment's replies: the sample ones and yours, minus deleted, reported or blocked. */
+/** A comment's replies, loaded and yours, minus deleted, reported or blocked. */
 function useReplies(postId: string, comment: FeedComment): FeedComment[] {
   const added = useFeedStore((state) => state.addedComments[repliesKey(postId, comment.id)]);
   const deleted = useFeedStore((state) => state.deletedComments);
@@ -132,7 +132,7 @@ export function CommentItem({
     comment.isLikedByYou,
   );
   const isMine = comment.authorId === ME_ID;
-  // Yours, or anyone's on your post (the API says so); on the sample only yours.
+  // Yours, or anyone's on your post (the API says so).
   const canDelete = isMine || comment.canDelete === true;
   const showThread =
     isThreadOpen ||

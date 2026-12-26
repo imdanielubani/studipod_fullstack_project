@@ -7,20 +7,16 @@ import {
   shortDateWithYear,
   shortWeekday,
 } from '@/features/calendar/lib/calendar-dates';
-import { formatClock } from '@/lib/utilities/clock';
 
 import type { BookingRules, NewSessionInput } from '../../api/contract';
 import {
   hasPerson,
-  PEOPLE,
   personOf,
   type Person,
   type TimeSlot,
-  type UpcomingGroup,
   type UpcomingSession,
   type Visibility,
-} from '../../lib/sample-sessions';
-import { groupFor } from '../../lib/session-dates';
+} from '../../lib/session-model';
 import { useSessionsStore } from '../../lib/sessions-store';
 
 /**
@@ -37,19 +33,6 @@ export type SessionType = 'scheduled' | 'now';
 
 export const NEW_SESSION_STEPS = ['details', 'whoWhen', 'review'] as const;
 export type NewSessionStep = (typeof NEW_SESSION_STEPS)[number];
-
-export const EXAM = 'Final FRCA';
-/** The candidate's study group for the exam ("My group"). */
-export const EXAM_GROUP = 'Final FRCA, Sep 2027';
-export const EXAM_OPTIONS = [EXAM] as const;
-
-export const SUBJECTS = [
-  'Pharmacology',
-  'Physiology',
-  'Physics & clinical measurement',
-  'Clinical anaesthesia',
-  'Exam practice',
-] as const;
 
 export const VISIBILITIES: readonly Visibility[] = ['private', 'group', 'open'];
 
@@ -134,20 +117,18 @@ export function isPresetLength(minutes: number): boolean {
   return rules().sessionLengths.includes(minutes);
 }
 
-/** Your connected partners: from the API, or the sample's. */
+/** Your connected partners from the API (none until they load). */
 export function connectedPartners(): Person[] {
-  const partners = useSessionsStore.getState().partners;
-  if (partners) return partners.filter(hasPerson).map(personOf);
-  return Object.values(PEOPLE).filter((person) => person.isConnected);
+  const partners = useSessionsStore.getState().partners ?? [];
+  return partners.filter(hasPerson).map(personOf);
 }
 
 /**
- * Partners shown for Practise now: connected and online. The API doesn't say who's online
- * yet, so with it every connected partner is offered.
+ * Partners shown for Practise now. The API doesn't say who's online yet, so every connected
+ * partner is offered.
  */
 export function onlinePartners(): Person[] {
-  const partners = connectedPartners();
-  return useSessionsStore.getState().partners ? partners : partners.filter((p) => p.isOnline);
+  return connectedPartners();
 }
 
 export type NewSessionDraft = {
@@ -211,15 +192,15 @@ export function initialDraft(
   preferredMinutes: number | null = null,
 ): NewSessionDraft {
   const isChosen = Boolean(startingTime.date || startingTime.start);
-  const { status, exams } = useSessionsStore.getState();
+  const { exams } = useSessionsStore.getState();
   return {
     type,
-    exam: exams?.[0]?.name ?? EXAM,
+    exam: exams?.[0]?.name ?? '',
     subject: null,
     minutes: startingMinutes(preferredMinutes),
     visibility: 'private',
     // Partners from the API may still be loading: keep the id, it shows once they arrive.
-    invitees: inviteeId && (hasPerson(inviteeId) || status !== 'sample') ? [inviteeId] : [],
+    invitees: inviteeId ? [inviteeId] : [],
     nowPartnerId: null,
     slotId: isChosen ? null : (freeTimes()[0]?.id ?? null),
     customDate: startingTime.date,
@@ -265,57 +246,6 @@ export function findClash(
 ): UpcomingSession | null {
   if (!time) return null;
   return upcoming.find((entry) => entry.date === time.date && entry.start === time.start) ?? null;
-}
-
-function groupOf(offset: number): UpcomingGroup {
-  return groupFor(addDays(today(), offset), today());
-}
-
-let sentCount = 0;
-
-/** The Proposed sessions a sent invitation adds to Upcoming: one per invitee. */
-export function buildProposedSessions(draft: NewSessionDraft): UpcomingSession[] {
-  const time = chosenTime(draft);
-  if (!time || !draft.subject) return [];
-  const day = dayOf(time.date);
-  const offset = day?.offset ?? DAYS_OFFERED;
-  const isNow = draft.type === 'now';
-  const { practiseNowExpirySeconds, requestExpiryDays, joinOpensMinutes } = rules();
-  const expires = isNow
-    ? `today at ${formatClock(addMinutes(nowClock(), Math.ceil(practiseNowExpirySeconds / 60)))}`
-    : calendarDay(requestExpiryDays).label;
-  sentCount += 1;
-  return inviteesOf(draft).map((person) => ({
-    id: `new-${sentCount}-${person.id}`,
-    title: draft.subject ?? '',
-    subject: draft.subject ?? '',
-    exam: draft.exam,
-    partnerId: person.id,
-    status: 'proposed',
-    group: groupOf(offset),
-    weekday: day?.weekday ?? time.date.split(' ')[0] ?? '',
-    dayOfMonth: day?.dayOfMonth ?? 0,
-    date: time.date,
-    start: time.start,
-    end: time.end,
-    minutes: draft.minutes,
-    isToday: offset === 0,
-    visibility: draft.visibility,
-    expires,
-    joinOpensAt: addMinutes(time.start, -joinOpensMinutes),
-    timeline: [
-      { kind: 'proposed', by: 'you', at: 'Just now' },
-      { kind: 'partnerAnswers' },
-      {
-        kind: 'inProgress',
-        startsAt:
-          offset === 0
-            ? `today at ${formatClock(time.start)}`
-            : `${time.date} at ${formatClock(time.start)}`,
-      },
-      { kind: 'completed' },
-    ],
-  }));
 }
 
 /** The exact start of the chosen time, for the API (now for Practise now). */

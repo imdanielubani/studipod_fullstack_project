@@ -15,13 +15,8 @@ import {
   usePageHeaderStore,
   usePhonePageHeader,
 } from '@/features/app-shell/lib/page-header';
-import { searchResults } from '@/features/app-shell/lib/search';
-import {
-  initialsOf,
-  SAMPLE_SHELL_DATA,
-  useShellData,
-  type ShellData,
-} from '@/features/app-shell/lib/shell-data';
+import { searchResults, type SearchResult } from '@/features/app-shell/lib/search';
+import { initialsOf, useShellData, type ShellData } from '@/features/app-shell/lib/shell-data';
 import {
   resetSidebarPreferenceCache,
   setSidebarPreference,
@@ -29,6 +24,10 @@ import {
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
+
+import { SAMPLE_SHELL_DATA } from '../../../support/fixtures/shell-data';
+import { seedSampleSessions } from '../../../support/fixtures/sessions';
+import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 
 let pathname = '/home';
 const push = vi.fn();
@@ -91,8 +90,41 @@ describe('navigation helpers', () => {
 });
 
 describe('search', () => {
+  // What the search's sources answered, out of order.
+  const ROWS: readonly SearchResult[] = [
+    {
+      id: 'a-book',
+      section: 'actions',
+      label: 'Book a pharmacology session',
+      href: '/sessions/new',
+    },
+    {
+      id: 'p-sk',
+      section: 'people',
+      label: 'Sarah Kelly',
+      subtitle: 'Pharmacology',
+      href: '/people/sarah',
+    },
+    { id: 'r-soe', section: 'resources', label: 'Pharmacology SOE bank', href: '/resources' },
+    { id: 'g-pharm', section: 'groups', label: 'Pharmacology circle', href: '/groups' },
+    {
+      id: 'p-mt',
+      section: 'people',
+      label: 'Maya Thompson',
+      subtitle: 'Pharmacology',
+      href: '/people/maya',
+    },
+    {
+      id: 'p-ce',
+      section: 'people',
+      label: 'Chidi Okafor',
+      subtitle: 'Physiology',
+      href: '/people/chidi',
+    },
+  ] as SearchResult[];
+
   it('finds results containing every word, grouped in section order', () => {
-    const results = searchResults('pharm');
+    const results = searchResults('pharm', ROWS);
     expect(results.map((result) => result.section)).toEqual([
       'people',
       'people',
@@ -100,18 +132,33 @@ describe('search', () => {
       'resources',
       'actions',
     ]);
-    expect(searchResults('maya pharm').map((result) => result.label)).toEqual([
-      'Maya Thompson · Pharmacology',
-    ]);
-    expect(searchResults('zzz')).toEqual([]);
+    expect(searchResults('maya pharm', ROWS).map((result) => result.id)).toEqual(['p-mt']);
+    expect(searchResults('zzz', ROWS)).toEqual([]);
+    expect(searchResults('  ', ROWS)).toEqual([]);
   });
 });
 
 describe('shell data', () => {
   it('counts the session requests waiting for your answer, not a fixed number', () => {
+    seedSampleSessions();
+    useSessionStore.setState({
+      session: {
+        accessToken: 'token',
+        accessTokenExpiresAt: '2099-01-01T00:00:00.000Z',
+        candidate: {
+          id: 'u-daniel',
+          email: 'daniel@example.com',
+          firstName: 'Daniel',
+          lastName: 'Ubani',
+          emailVerified: true,
+          onboardingCompleted: true,
+          homeIntroSeen: true,
+        },
+      },
+    } as never);
     const initial = useSessionsStore.getState().requests;
     const [first] = initial;
-    if (!first) throw new Error('The sample store has no requests');
+    if (!first) throw new Error('The test store has no requests');
 
     useSessionsStore.setState({ requests: [] });
     expect(renderHook(() => useShellData()).result.current.counts.sessionRequests).toBe(0);
@@ -328,6 +375,8 @@ describe('AppShell', () => {
 
   it('on phones shows the tab bar and opens the More sheet', () => {
     globalThis.__mediaMatches = false;
+    // MessagesBadgeSync keeps this count from the API.
+    useMessagesStore.setState({ unreadTotal: 3 });
     renderWithProviders(
       <AppShell>
         <p>Page</p>

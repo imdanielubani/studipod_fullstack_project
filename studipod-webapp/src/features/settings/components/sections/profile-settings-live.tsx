@@ -82,8 +82,8 @@ function useProfileCatalogue(savedProfessionId: string | null) {
 /**
  * Settings › Profile with an API: the photo (`PUT`/`DELETE /onboarding/photo`), profession,
  * education level and About you (`PUT /onboarding/steps/profession`), and session length,
- * study language and partner level (`PUT /onboarding/steps/study-style`). Nothing here is
- * sample data: while the answers load a skeleton shows, and if they can't, Try again.
+ * study language and partner level (`PUT /onboarding/steps/study-style`). While the answers
+ * load a skeleton shows, and if they can't, Try again.
  */
 export function LiveProfileSettings() {
   const progress = useOwnProgress();

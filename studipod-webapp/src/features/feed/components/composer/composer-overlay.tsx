@@ -1,16 +1,9 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import { useFeedOverlay, useFeedUi, type FeedOverlay } from '../../lib/feed-ui-store';
-import {
-  BLOCKED_STATES,
-  isComposerState,
-  REEL_STATES,
-  type ComposerState,
-} from './composer-states';
 import { usePostingStatus } from './composer-exams';
-import { ComposerPreviewOpener } from './composer-preview';
 import { PostComposer } from './post-composer';
 import { ReelComposer } from './reel-composer';
 import { BlockedDialog } from './small-dialogs';
@@ -38,9 +31,6 @@ export function ComposerOverlay() {
 
   return (
     <>
-      <Suspense fallback={null}>
-        <ComposerPreviewOpener />
-      </Suspense>
       {session ? (
         <ComposerContent
           key={session.key}
@@ -78,28 +68,17 @@ function useLiveBlock(isNew: boolean): 'verifyEmail' | 'cantPost' | null {
 }
 
 function ComposerContent({ overlay, open, onClose, onClosed }: ContentProps) {
-  const preview: ComposerState | undefined = isComposerState(overlay.preview)
-    ? overlay.preview
-    : undefined;
   const liveBlock = useLiveBlock(!overlay.editPostId);
-  if (liveBlock || (preview && BLOCKED_STATES.includes(preview))) {
-    return (
-      <BlockedDialog
-        open={open}
-        reason={liveBlock ?? (preview === 'verifyEmail' ? 'verifyEmail' : 'cantPost')}
-        onClose={onClose}
-        onClosed={onClosed}
-      />
-    );
+  if (liveBlock) {
+    return <BlockedDialog open={open} reason={liveBlock} onClose={onClose} onClosed={onClosed} />;
   }
-  if (overlay.mode === 'reel' || (preview && REEL_STATES.includes(preview))) {
-    return <ReelComposer open={open} preview={preview} onClose={onClose} onClosed={onClosed} />;
+  if (overlay.mode === 'reel') {
+    return <ReelComposer open={open} onClose={onClose} onClosed={onClosed} />;
   }
   return (
     <PostComposer
       open={open}
       editPostId={overlay.editPostId}
-      preview={preview}
       onClose={onClose}
       onClosed={onClosed}
     />

@@ -9,7 +9,7 @@ import { shortDate } from '@/features/calendar/lib/calendar-dates';
 import { usePartnersList, usePartnersOverview } from '@/features/matching/hooks/use-partners';
 import { useRealtime, useRealtimeRestored } from '@/lib/realtime';
 
-import { sessionsSource, type SessionsApi } from '../api';
+import type { SessionsApi } from '../api';
 import {
   problemOf,
   SESSIONS_BADGE_REFRESH_MS,
@@ -18,12 +18,9 @@ import {
   useSessionsOverview,
   type SessionsProblem,
 } from '../hooks/use-sessions';
-import { registerPeople, type Person } from '../lib/sample-sessions';
+import { registerPeople, type Person } from '../lib/session-model';
 import { toneFor, zoned } from '../lib/session-mapper';
 import { useSessionsStore, type RemoteChange } from '../lib/sessions-store';
-
-/** With the built-in sample there is nothing to load: the sync does nothing. */
-const IS_SAMPLE = sessionsSource() === 'sample';
 
 /** "Sat 12 Dec" for a date from the API, in the candidate's time zone. */
 function dayOf(iso: string | null): string | null {
@@ -90,7 +87,7 @@ function send(api: SessionsApi, change: RemoteChange): Promise<unknown> {
  * New session. Screens that show sessions render it once.
  */
 export function SessionsSync() {
-  return IS_SAMPLE ? null : <LiveSessionsSync />;
+  return <LiveSessionsSync />;
 }
 
 /**
@@ -100,7 +97,7 @@ export function SessionsSync() {
  * loads them straight away.
  */
 export function SessionsBadgeSync() {
-  return IS_SAMPLE ? null : <LiveSessionsBadgeSync />;
+  return <LiveSessionsBadgeSync />;
 }
 
 /** Any change to one of your sessions (or events missed while offline): load them again. */

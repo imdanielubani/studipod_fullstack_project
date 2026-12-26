@@ -14,7 +14,7 @@ import {
   useResendEmailChange,
   useUpdateAccount,
 } from '../../hooks/use-account';
-import { NAME_MAX, SAVE_ERROR_REFERENCE, type SettingsPreview } from '../../lib/sample-settings';
+import { NAME_MAX } from '../../lib/settings-model';
 import { ChangeEmailDialog } from '../dialogs/change-email-dialog';
 import {
   FormActions,
@@ -61,14 +61,14 @@ export function accountChange(draft: Draft, saved: Account): AccountChange {
  * is never shown to other candidates.
  * Saved to the account; a new name shows across the app straight away.
  */
-export function PersonalInformation({ preview }: { preview: SettingsPreview }) {
+export function PersonalInformation() {
   const account = useAccount();
   if (account.isPending) return <SettingsSkeleton />;
   if (account.isError) return <LoadFailed onRetry={() => void account.refetch()} />;
-  return <PersonalForm account={account.data} preview={preview} />;
+  return <PersonalForm account={account.data} />;
 }
 
-function PersonalForm({ account, preview }: { account: Account; preview: SettingsPreview }) {
+function PersonalForm({ account }: { account: Account }) {
   const t = useTranslations('Settings.Personal');
   const tc = useTranslations('Settings.Common');
   const toast = useSettingsToast();
@@ -78,8 +78,7 @@ function PersonalForm({ account, preview }: { account: Account; preview: Setting
   const [hasTriedSave, setHasTriedSave] = useState(false);
   const [isEmailOpen, setIsEmailOpen] = useState(false);
   const [mobileError, setMobileError] = useState<string | null>(null);
-  const [failure, setFailure] = useState<'preview' | 'real' | null>(null);
-  const [hasFailedPreview, setHasFailedPreview] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
 
   const tooLong = t('nameTooLong', { max: NAME_MAX });
   const firstError = hasTriedSave
@@ -96,15 +95,9 @@ function PersonalForm({ account, preview }: { account: Account; preview: Setting
     .join(' ');
 
   const save = () => {
-    // The `error` preview fails the first save, as designed.
-    if (preview === 'error' && !hasFailedPreview) {
-      setHasFailedPreview(true);
-      setFailure('preview');
-      return;
-    }
     update.mutate(change, {
       onSuccess: (saved) => {
-        setFailure(null);
+        setHasFailed(false);
         setMobileError(null);
         setHasTriedSave(false);
         setDraft(draftOf(saved));
@@ -112,12 +105,12 @@ function PersonalForm({ account, preview }: { account: Account; preview: Setting
       },
       onError: (error) => {
         if (isApiError(error) && error.code === ACCOUNT_ERROR_CODES.mobileInvalid) {
-          setFailure(null);
+          setHasFailed(false);
           setMobileError(t('mobileInvalid'));
           focusWithoutKeyboard(document.querySelector<HTMLInputElement>('[data-mobile-field]'));
           return;
         }
-        setFailure('real');
+        setHasFailed(true);
       },
     });
   };
@@ -144,13 +137,7 @@ function PersonalForm({ account, preview }: { account: Account; preview: Setting
 
   return (
     <div className="flex flex-col gap-4 xl:flex-1">
-      {failure ? (
-        <SaveErrorBanner
-          onRetry={save}
-          isRetrying={update.isPending}
-          reference={failure === 'preview' ? SAVE_ERROR_REFERENCE : null}
-        />
-      ) : null}
+      {hasFailed ? <SaveErrorBanner onRetry={save} isRetrying={update.isPending} /> : null}
       <SettingsCard
         title={t('title')}
         subtitle={t('subtitle')}

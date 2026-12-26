@@ -10,7 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { profileHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { FeedComment } from '../../lib/types';
 import { COMMENT_HIGHLIGHT_TRANSITION, useCommentFocus } from '../comment-focus';
 import { FeedAvatar } from '../feed-avatar';
@@ -18,7 +18,7 @@ import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { CommentMenu, type CommentMenuItem } from './reel-comment-menu';
 import { commentLikeKey, parseAgo } from './reel-data';
 
-/** "2 hours ago", "45 mins ago", "Just now" from the sample's short times. */
+/** "2 hours ago", "45 mins ago", "Just now" from a comment's short time label. */
 export function useAgoLabel(): (ago: string) => string {
   const t = useTranslations('Feed.ReelComments');
   return (ago) => {

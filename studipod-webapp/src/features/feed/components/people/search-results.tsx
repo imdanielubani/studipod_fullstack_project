@@ -9,11 +9,10 @@ import { useId } from 'react';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { postHref } from '../../lib/feed-routes';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedMedia, FeedPerson, FeedPost } from '../../lib/types';
 import { ActionButton, LikeButton } from '../post/post-actions';
 import { LikedByLine, PostHeader } from '../post/post-card';
@@ -23,7 +22,6 @@ import {
   SEARCH_PANEL_ID,
   searchTabId,
   splitMatches,
-  suggestTerms,
   type SearchResults,
   type SearchTab,
 } from './people-logic';
@@ -381,8 +379,8 @@ export function NoResults({
   onSearch: (term: string) => void;
 }) {
   const t = useTranslations('Feed.Search');
-  // The suggested words come from the sample; with the API there are none to offer.
-  const terms = isFeedLive() ? [] : suggestTerms(query);
+  // The API offers no close spellings, so there are none to suggest.
+  const terms: readonly string[] = [];
   return (
     <div
       role="status"

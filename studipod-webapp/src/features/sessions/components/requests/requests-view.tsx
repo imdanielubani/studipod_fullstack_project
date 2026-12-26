@@ -11,7 +11,7 @@ import {
   type IncomingRequest,
   type TimeSlot,
   type UpcomingSession,
-} from '../../lib/sample-sessions';
+} from '../../lib/session-model';
 import { sentRequestsOf, useBookingRules, useSessionsStore } from '../../lib/sessions-store';
 import {
   AcceptRequestDialog,

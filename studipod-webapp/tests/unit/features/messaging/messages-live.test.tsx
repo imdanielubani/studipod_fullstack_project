@@ -9,7 +9,10 @@ import { toApiPersonReason } from '@/features/messaging/components/conversation-
 import { MessagesFrame } from '@/features/messaging/components/messages-frame';
 import { MessagesBadgeSync } from '@/features/messaging/components/messages-sync';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
-import { SAMPLE_CONVERSATIONS } from '@/features/messaging/lib/sample-messages';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/api-error';
 import { dispatchRealtime } from '@/lib/realtime';
@@ -102,6 +105,7 @@ function messageAfter(element: Element): string | undefined {
 const thread = () => screen.getByRole('region', { name: 'Conversation with Sarah Kingsley' });
 
 beforeEach(() => {
+  registerSampleMessagePeople();
   for (const fn of Object.values(api)) fn.mockReset();
   partners.listBlocks.mockReset().mockResolvedValue([]);
   partners.block.mockReset().mockResolvedValue(undefined);
@@ -127,7 +131,6 @@ beforeEach(() => {
   api.unread.mockResolvedValue(1);
   api.update.mockResolvedValue(conversationView());
   useMessagesStore.setState({
-    mode: 'sample',
     seed: null,
     conversations: SAMPLE_CONVERSATIONS,
     restriction: null,

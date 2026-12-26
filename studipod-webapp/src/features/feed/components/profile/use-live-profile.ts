@@ -12,18 +12,17 @@ import { apiId } from '../../api/adapt';
 import { usePersonPostsQuery, useProfileQuery, useSavedQuery } from '../../hooks/use-feed-queries';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { FeedPerson, FeedPost } from '../../lib/types';
 import type { AboutContent, AboutRow } from './profile-about';
-import { firstNameOf, type ExamSitting } from './profile-data';
+import { firstNameOf, type ExamSitting } from './profile-links';
 import type { GridItem } from './profile-grid';
 import type { ProfileStatus } from './use-profile-status';
 import { monthYear } from './use-person-about';
 
 /**
  * Profiles with the API (features/feed/api): the header from /feed/people/:id, the grid from
- * /feed/people/:id/posts and the About tab from Find partners' profile. The sample versions
- * stay in profile-data.ts for development and tests without the API.
+ * /feed/people/:id/posts and the About tab from Find partners' profile.
  */
 
 export type LiveProfile = {

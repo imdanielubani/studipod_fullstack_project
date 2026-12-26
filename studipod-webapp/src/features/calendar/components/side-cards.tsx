@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
-import { personOf } from '@/features/sessions/lib/sample-sessions';
+import { personOf } from '@/features/sessions/lib/session-model';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
@@ -30,8 +30,7 @@ const LINK_BUTTON =
   '-mx-1 cursor-pointer self-start rounded-sm px-1 text-left text-body-md font-medium text-link transition-colors duration-150 hover:underline focus-visible:shadow-focus focus-visible:outline-none';
 
 /**
- * "Your exam days": the main exam's days (the sample's two Final FRCA days), and a way to the
- * exam month and back.
+ * "Your exam days": the main exam's days, and a way to the exam month and back.
  */
 export function ExamDaysCard({
   exams,
@@ -233,8 +232,8 @@ export function SyncCard({
 }
 
 /**
- * Your timezone (the saved region's), and a second one shown beside it in Week and Day:
- * saved to the account with the API, the sample's New York switch otherwise.
+ * Your timezone (the saved region's), and a second one shown beside it in Week and Day,
+ * saved to the account.
  */
 export function TimezoneCard() {
   const t = useTranslations('Calendar.timezone');
@@ -247,10 +246,7 @@ export function TimezoneCard() {
       <p className="text-body-sm font-medium text-fg">
         {t('current', { name: zones.home.name, offset: zones.home.offset })}
       </p>
-      <SecondTimezoneControl
-        zones={zones}
-        labelClassName="text-body-sm font-normal text-fg-secondary"
-      />
+      <SecondTimezoneControl zones={zones} />
     </section>
   );
 }

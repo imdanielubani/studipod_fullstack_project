@@ -7,21 +7,25 @@ import { CalendarPage } from '@/features/calendar/components/calendar-page';
 import { SyncPage } from '@/features/calendar/components/sync-page';
 import { providerPage } from '@/features/settings/hooks/use-account';
 import { monthGrid, weekRangeLabel } from '@/features/calendar/lib/calendar-dates';
-import { groupFor, isoOfLabel, shiftLabels } from '@/features/sessions/lib/session-dates';
+import { groupFor, isoOfLabel } from '@/features/sessions/lib/session-dates';
 import { buildEvents, comingUpAndRecent } from '@/features/calendar/lib/calendar-events';
 import { stepDate } from '@/features/calendar/lib/calendar-nav';
-import { useCalendarStore } from '@/features/calendar/lib/calendar-store';
 import type { AccountApi } from '@/features/settings/api/account';
-import { createMockAccountApi } from '@/features/settings/api/account/mock-account-api';
+import { createMockAccountApi } from '../../../support/mocks/settings/mock-account-api';
 import {
-  initialDateFor,
   parseCalendarDate,
   parseCalendarView,
-  type CalendarPreview,
   type CalendarView,
-} from '@/features/calendar/lib/sample-calendar';
-import { SAMPLE_HISTORY } from '@/features/sessions/lib/sample-history';
-import { UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
+} from '@/features/calendar/lib/calendar-config';
+import type { ExamsApi, MyExam } from '@/features/examinations/api';
+import type { OnboardingProgress } from '@/features/onboarding/api';
+import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
+import {
+  MY_FINAL_FRCA,
+  SAMPLE_HISTORY,
+  seedSampleSessions,
+  UPCOMING_SESSIONS,
+} from '../../../support/fixtures/sessions';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { ConnectedAccounts } from '@/features/settings/components/sections/connected-accounts';
 import {
@@ -57,17 +61,49 @@ vi.mock('@/features/settings/api/account', async (importOriginal) => {
   return { ...actual, loadAccountApi: () => Promise.resolve(api) };
 });
 
-function renderCalendar(
-  preview: CalendarPreview = 'default',
-  view: CalendarView | null = null,
-  date: string | null = null,
-) {
+// The session lists come from the seeded Sessions store; loading them is sessions-live's job.
+vi.mock('@/features/sessions/components/sessions-sync', () => ({ SessionsSync: () => null }));
+
+/** The candidate's exam in My exams: Final FRCA, September 2027, on two days. */
+const FINAL_FRCA: MyExam = { ...MY_FINAL_FRCA, examDays: ['2027-09-15', '2027-09-16'] } as MyExam;
+const examsApi = { listMyExams: vi.fn<ExamsApi['listMyExams']>() };
+vi.mock('@/features/examinations/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadExamsApi: () => Promise.resolve(examsApi),
+}));
+
+/** Saved in onboarding: London, a 9:00 start on day 1 and a 13:30 start on day 2. */
+const PROGRESS = {
+  currentStep: 'visibility',
+  completedSteps: ['welcome', 'location', 'exam', 'exam-days'],
+  summaries: {},
+  completion: 80,
+  isFinished: false,
+  hasPhoto: false,
+  photoUrl: null,
+  answers: {
+    location: {
+      countries: ['GB'],
+      homeCountry: 'GB',
+      regionId: 'london',
+      timezone: 'Europe/London',
+    },
+    'exam-days': {
+      days: [
+        { date: '2027-09-15', slot: 'morning', start: '09:00', end: '12:00' },
+        { date: '2027-09-16', slot: 'afternoon', start: '13:30', end: '16:30' },
+      ],
+    },
+  },
+} as OnboardingProgress;
+
+function renderCalendar(view: CalendarView | null = null, date: string | null = null) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(onboardingKeys.progress, PROGRESS);
   return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <NextIntlClientProvider locale="en-GB" messages={messages}>
-        <CalendarPage preview={preview} initialView={view} initialDate={date} />
+        <CalendarPage initialView={view} initialDate={date} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
@@ -84,7 +120,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
-  useCalendarStore.getState().reset();
+  seedSampleSessions();
+  examsApi.listMyExams.mockReset().mockResolvedValue([FINAL_FRCA]);
   api = createMockAccountApi({ latencyMs: 0, popupMs: 0 });
   notifySuccess.mockClear();
   notifyInfo.mockClear();
@@ -119,13 +156,6 @@ describe('calendar dates', () => {
     expect(isoOfLabel('nonsense', '2026-11-26')).toBeNull();
   });
 
-  it('moves the date labels in a piece of text', () => {
-    expect(shiftLabels('Due Wed 2 Dec, sent Tue 24 Nov', '2026-11-26', 16)).toBe(
-      'Due Fri 18 Dec, sent Thu 10 Dec',
-    );
-    expect(shiftLabels('today at 19:00', '2026-11-26', 16)).toBe('today at 19:00');
-  });
-
   it('groups by today, the rest of this week, next week and later', () => {
     expect(groupFor('2026-12-12', '2026-12-12')).toBe('today');
     expect(groupFor('2026-12-13', '2026-12-12')).toBe('thisWeek');
@@ -146,7 +176,6 @@ describe('calendar dates', () => {
     expect(parseCalendarDate('2026-12-14')).toBe('2026-12-14');
     expect(parseCalendarDate('2026-02-30')).toBeNull();
     expect(parseCalendarDate('9999-01-01')).toBeNull();
-    expect(initialDateFor('empty', null)).toBe('2026-12-14');
   });
 });
 
@@ -174,12 +203,12 @@ describe('calendar events', () => {
 });
 
 describe('Calendar on tablet and desktop', () => {
-  it('opens on this week with today’s session and the side cards', () => {
+  it('opens on this week with today’s session and the side cards', async () => {
     renderCalendar();
     expect(screen.getByRole('heading', { level: 1, name: 'Calendar' })).toBeTruthy();
     expect(screen.getByText('23 – 29 November 2026')).toBeTruthy();
     expect(pharmacology()).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Your exam days' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Your exam days' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'See September 2027 · 293 days to go' }),
     ).toBeTruthy();
@@ -252,7 +281,8 @@ describe('Calendar on tablet and desktop', () => {
   });
 
   it('shows the empty week with Find a partner and New session', () => {
-    renderCalendar('empty');
+    useSessionsStore.setState({ upcoming: [], history: [] });
+    renderCalendar(null, '2026-12-14');
     expect(screen.getByText('14 – 20 December 2026')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Nothing booked this week' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Find a partner' }).getAttribute('href')).toBe(
@@ -263,19 +293,22 @@ describe('Calendar on tablet and desktop', () => {
     );
   });
 
-  it('shows the error with a reference, and loads again on Try again', () => {
-    renderCalendar('error');
+  it('shows the error, and loads again on Try again', () => {
+    const retry = vi.fn();
+    useSessionsStore.setState({ status: 'error', retry });
+    renderCalendar();
     expect(screen.getByRole('heading', { name: 'We couldn’t load your calendar' })).toBeTruthy();
-    expect(screen.getByText('Error reference: 3CL9-18')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(screen.getByRole('status', { name: 'Loading your calendar' })).toBeTruthy();
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('goes to the exam month and back', () => {
+  it('goes to the exam month and back', async () => {
     renderCalendar();
-    fireEvent.click(screen.getByRole('button', { name: 'See September 2027 · 293 days to go' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'See September 2027 · 293 days to go' }),
+    );
     expect(screen.getAllByText('September 2027').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Final FRCA · Morning').length).toBe(1);
+    expect(screen.getAllByText('Final FRCA · 9:00 AM').length).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Back to November 2026' }));
     expect(screen.getAllByText('November 2026').length).toBeGreaterThan(0);
   });
@@ -294,13 +327,6 @@ describe('Calendar on tablet and desktop', () => {
     expect(await screen.findByRole('heading', { name: 'Calendar sync' })).toBeTruthy();
     expect(screen.getByText(/^Last synced today/)).toBeTruthy();
     expect((await api.calendarConnections())[0]?.status).toBe('connected');
-  });
-
-  it('shows the sync stopped banner and status', async () => {
-    renderCalendar('sync-stopped');
-    expect(screen.getByText('Google Calendar sync stopped')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
-    expect(screen.getByRole('dialog', { name: 'Reconnect Google Calendar' })).toBeTruthy();
   });
 
   it('follows a broken connection from the API, and disconnects with sessions removed', async () => {
@@ -358,18 +384,6 @@ describe('Calendar on tablet and desktop', () => {
     ]);
     expect(hours[0]?.className).toContain('whitespace-nowrap');
   });
-
-  it('adds New York beside your own time', () => {
-    renderCalendar();
-    fireEvent.click(screen.getByRole('switch', { name: 'Show a second timezone' }));
-    expect(
-      screen.getByText(
-        'Left column: New York (GMT−5). Right column: your time, Europe/London (GMT+0).',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText('2:00 AM')).toBeTruthy();
-    expect(screen.getByText('Also showing New York (GMT−5)')).toBeTruthy();
-  });
 });
 
 describe('Calendar on phones', () => {
@@ -377,13 +391,13 @@ describe('Calendar on phones', () => {
     globalThis.__mediaMatches = false;
   });
 
-  it('opens on the month with exam days, today and Coming up & recent', () => {
+  it('opens on the month with exam days, today and Coming up & recent', async () => {
     renderCalendar();
     expect(screen.getByRole('radio', { name: 'Month' }).matches(':checked')).toBe(true);
-    expect(screen.getByRole('heading', { name: 'Your exam days' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Your exam days' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Thursday 26 November' })).toBeTruthy();
     expect(screen.getByText('Final FRCA · exam days')).toBeTruthy();
-    expect(screen.getByText('15 Sep 2027 (morning) · 16 Sep (1:30 PM)')).toBeTruthy();
+    expect(screen.getByText('15 Sep 2027 (9:00 AM) · 16 Sep (1:30 PM)')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sync calendar' }).getAttribute('href')).toBe(
       '/calendar/sync',
     );
@@ -397,9 +411,9 @@ describe('Calendar on phones', () => {
     expect(screen.getByRole('dialog', { name: 'Pharmacology practice' })).toBeTruthy();
   });
 
-  it('shows the exam month from the exam days card', () => {
+  it('shows the exam month from the exam days card', async () => {
     renderCalendar();
-    fireEvent.click(screen.getByRole('button', { name: /Final FRCA · exam days/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Final FRCA · exam days/ }));
     expect(screen.getByRole('heading', { name: 'Exam days · Final FRCA' })).toBeTruthy();
     expect(screen.getByText('Exam day 2 · 1:30 PM')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back to November 2026' }));
@@ -420,8 +434,13 @@ describe('Calendar on phones', () => {
 });
 
 describe('Calendar follows the device clock', () => {
-  it('opens on the real week, with the sample sessions moved onto it', () => {
+  it('opens on the real week, with that week’s sessions', () => {
     vi.setSystemTime(new Date(2026, 11, 12, 10, 0));
+    const [first] = UPCOMING_SESSIONS;
+    if (!first) throw new Error('test session missing');
+    useSessionsStore.setState({
+      upcoming: [{ ...first, date: 'Sat 12 Dec', weekday: 'Sat', dayOfMonth: 12 }],
+    });
     renderCalendar();
     expect(screen.getByText('7 – 13 December 2026')).toBeTruthy();
     expect(

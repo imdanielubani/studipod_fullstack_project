@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessagesApi } from '@/features/messaging/api';
 import { useMessagingSettings } from '@/features/messaging/hooks/use-messaging-settings';
 import type { OnboardingApi, OnboardingProgress } from '@/features/onboarding/api';
-import { createMockOnboardingApi } from '@/features/onboarding/api/mock-onboarding-api';
+import { createMockOnboardingApi } from '../../../support/mocks/onboarding/mock-onboarding-api';
 import { PrivacySettings } from '@/features/settings/components/sections/privacy-settings';
 import {
   answerOf,

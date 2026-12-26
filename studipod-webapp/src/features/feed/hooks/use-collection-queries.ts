@@ -10,7 +10,6 @@ import {
 
 import { isApiError } from '@/lib/api/api-error';
 
-import { isFeedLive } from '../api';
 import { apiId } from '../api/adapt';
 import {
   getCollectionsApi,
@@ -19,16 +18,14 @@ import {
   type CollectionReport,
   type NewCollectionInput,
 } from '../api/collections';
-import { findOwnSamplePost } from '../api/sample-collections-api';
-import { ME_ID } from '../lib/sample-feed';
+import { ME_ID } from '../lib/feed-people';
 import type { ApiPost } from '../api/contract';
 import type { FeedCollection, FeedPost } from '../lib/types';
 import { rememberPosts } from './use-feed-queries';
 
 /**
  * Profile collections: the row on a profile, one collection's page, and New, Edit and Delete
- * on your own. From studipod-backend, or on the sample from the in-memory store over your
- * own sample posts (other people's sample collections are built in profile-data instead).
+ * on your own. From studipod-backend.
  */
 
 export const collectionKeys = {
@@ -70,20 +67,14 @@ export function useCollectionsQuery(personId: string, enabled = true) {
         personId === ME_ID ? await api.mine() : await api.personCollections(apiId(personId));
       return data.items;
     },
-    // On the sample the store only holds your own.
-    enabled: (isFeedLive() || personId === ME_ID) && enabled,
+    enabled,
     staleTime: STALE_MS,
   });
 }
 
-/** The page's posts: the API's are remembered like any others; the sample's are already known. */
+/** The page's posts, remembered like any others. */
 function postsOf(items: readonly ApiPost[]): { posts: FeedPost[] } {
-  if (isFeedLive()) return rememberPosts(items);
-  return {
-    posts: items
-      .map((item) => findOwnSamplePost(item.id))
-      .filter((post): post is FeedPost => post !== undefined),
-  };
+  return rememberPosts(items);
 }
 
 /** One collection and its posts, 30 at a time in the owner's order. */

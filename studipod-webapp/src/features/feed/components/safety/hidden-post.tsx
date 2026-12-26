@@ -8,7 +8,7 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedPost } from '../../lib/types';
 import { useSafetyToasts } from './use-safety-toasts';
 

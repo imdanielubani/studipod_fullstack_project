@@ -171,7 +171,7 @@ describe('a profile with the API', () => {
       .mockResolvedValueOnce({ items: [post('a1'), post('a2')], nextCursor: 'next' })
       .mockResolvedValueOnce({ items: [post('a3')], nextCursor: null });
 
-    renderWith(<PersonProfilePage personId="p-chidi" preview="none" />);
+    renderWith(<PersonProfilePage personId="p-chidi" />);
 
     expect(await screen.findAllByRole('heading', { name: 'Chidi Okafor' })).not.toHaveLength(0);
     expect(api.profile).toHaveBeenCalledWith('p-chidi');
@@ -193,7 +193,7 @@ describe('a profile with the API', () => {
     );
     api.personPosts.mockResolvedValue({ items: [], nextCursor: null });
 
-    renderWith(<PersonProfilePage personId="p-gone" preview="none" />);
+    renderWith(<PersonProfilePage personId="p-gone" />);
 
     expect(await screen.findByText('This profile isn’t available')).toBeTruthy();
   });
@@ -204,7 +204,7 @@ describe('a profile with the API', () => {
       .mockResolvedValueOnce(profile());
     api.personPosts.mockResolvedValue({ items: [], nextCursor: null });
 
-    renderWith(<PersonProfilePage personId="p-chidi" preview="none" />);
+    renderWith(<PersonProfilePage personId="p-chidi" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findAllByRole('heading', { name: 'Chidi Okafor' })).not.toHaveLength(0);
@@ -227,7 +227,7 @@ describe('a profile with the API', () => {
       countryLabel: 'United Kingdom',
     });
 
-    renderWith(<PersonProfilePage personId="p-chidi" preview="none" />);
+    renderWith(<PersonProfilePage personId="p-chidi" />);
     fireEvent.click(await screen.findByRole('tab', { name: /About/ }));
 
     expect(await screen.findByText('Pharmacology')).toBeTruthy();
@@ -250,7 +250,7 @@ describe('followers with the API', () => {
       pageSize: 20,
     }));
 
-    renderWith(<ConnectionsPage personId="p-chidi" list="followers" preview="none" />);
+    renderWith(<ConnectionsPage personId="p-chidi" list="followers" />);
 
     expect(await screen.findByText('Follower Number0')).toBeTruthy();
     expect(screen.queryByText('Follower Number6')).toBeNull();
@@ -269,7 +269,7 @@ describe('muted people with the API', () => {
       items: [{ ...person('p-ben', 'Ben Turner'), mutedAt: '2026-11-03T10:00:00.000Z' }],
     });
 
-    renderWith(<MutedAndBlocked preview="default" />);
+    renderWith(<MutedAndBlocked />);
 
     expect(await screen.findByText('Ben Turner')).toBeTruthy();
     expect(screen.getByText('Muted 3 Nov 2026')).toBeTruthy();

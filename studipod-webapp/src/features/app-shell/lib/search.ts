@@ -2,12 +2,11 @@ import type { Route } from 'next';
 
 import type { AvatarTone } from '../components/avatar';
 import type { ShellIconName } from '../components/shell-icon';
-import { SHELL_ROUTES } from './navigation';
 
 /**
  * Search sections in the order they show. People, posts, exams, groups, sessions and chats
- * come from the server; pages, help and actions are found on the device; resources exist only in
- * the built-in examples.
+ * come from the server, Help articles from the Help centre's search; pages and actions are found
+ * on the device.
  */
 export const SEARCH_SECTIONS = [
   'people',
@@ -37,55 +36,6 @@ export type SearchResult = {
   thumbnailUrl?: string | null;
 };
 
-/**
- * Example results for development and tests without an API: the pop-up and the Search page
- * filter these on the device. With the API, people, groups and the rest come from the server.
- */
-export const SAMPLE_SEARCH_RESULTS: readonly SearchResult[] = [
-  {
-    id: 'p-sk',
-    section: 'people',
-    label: 'Sarah Kelly · Pharmacology, Physiology',
-    href: SHELL_ROUTES.partners,
-    avatar: { initials: 'SK', tone: 'rose' },
-  },
-  {
-    id: 'p-mt',
-    section: 'people',
-    label: 'Maya Thompson · Pharmacology',
-    href: SHELL_ROUTES.partners,
-    avatar: { initials: 'MT', tone: 'green' },
-  },
-  {
-    id: 'g-pharm',
-    section: 'groups',
-    label: 'Final FRCA Pharmacology circle',
-    href: SHELL_ROUTES.groups,
-    icon: 'groups',
-  },
-  {
-    id: 'r-soe',
-    section: 'resources',
-    label: 'Pharmacology SOE question list',
-    href: SHELL_ROUTES.resources,
-    icon: 'folder',
-  },
-  {
-    id: 'a-book',
-    section: 'actions',
-    label: 'Book a Pharmacology session',
-    href: SHELL_ROUTES.sessions,
-    icon: 'calendar',
-  },
-  {
-    id: 'a-availability',
-    section: 'actions',
-    label: 'Add availability',
-    href: SHELL_ROUTES.availability,
-    icon: 'clock',
-  },
-];
-
 /** Lower case without accents, so "chloe" finds "Chloé". */
 export function normaliseSearch(text: string): string {
   return text
@@ -114,7 +64,7 @@ export function inSectionOrder(results: readonly SearchResult[]): SearchResult[]
 /** Results whose label (or detail) contains every word of the query, in section order. */
 export function searchResults(
   query: string,
-  results: readonly SearchResult[] = SAMPLE_SEARCH_RESULTS,
+  results: readonly SearchResult[],
 ): readonly SearchResult[] {
   if (searchWords(query).length === 0) return [];
   return inSectionOrder(

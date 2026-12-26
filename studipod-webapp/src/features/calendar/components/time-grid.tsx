@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { personOf } from '@/features/sessions/lib/sample-sessions';
+import { personOf } from '@/features/sessions/lib/session-model';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock, formatClockMinutes } from '@/lib/utilities/clock';
 
@@ -18,7 +18,7 @@ import { nowMinutes, today } from '../lib/calendar-clock';
 import { dayOfMonth, shortDate, shortWeekday, toClock, type IsoDate } from '../lib/calendar-dates';
 import { eventsOn, isUpcoming, type CalendarEvent } from '../lib/calendar-events';
 import { examDayOn, type CalendarExams } from '../lib/calendar-exams';
-import { CALENDAR_ROUTES } from '../lib/sample-calendar';
+import { CALENDAR_ROUTES } from '../lib/calendar-config';
 import { useCalendarExams } from '../lib/use-calendar-exams';
 import { eventBlockClass, EventTitle, useEventLabel } from './calendar-bits';
 

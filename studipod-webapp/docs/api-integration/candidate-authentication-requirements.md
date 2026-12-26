@@ -4,8 +4,8 @@
 (studipod-backend `src/gateway/candidate-auth`, Swagger tag "Candidate authentication").
 Code: `src/features/authentication/api/contract.ts` and `http-auth-api.ts`.
 
-With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, every screen uses the real
-API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
+Every screen uses the real API at `NEXT_PUBLIC_API_URL`; there is no built-in mock. The
+in-memory auth API used by unit tests lives in `tests/support/mocks/authentication/`.
 
 | Operation              | Route (`POST <API_URL>/…`)                                    | Auth                    |
 | ---------------------- | ------------------------------------------------------------- | ----------------------- |

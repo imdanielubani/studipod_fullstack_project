@@ -5,12 +5,12 @@ import { create } from 'zustand';
 import { notify } from '@/components/ui/toast';
 import { isApiError } from '@/lib/api/api-error';
 
-import { getFeedApi, isFeedLive } from '../../api';
+import { getFeedApi } from '../../api';
 import { peopleInComments, toComment } from '../../api/adapt';
 import { useCommentsQuery } from '../../hooks/use-feed-queries';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
-import { findPost } from '../../lib/sample-feed';
+import { findPost } from '../../lib/feed-people';
 import type { FeedComment } from '../../lib/types';
 import { findReel } from './post-lookup';
 
@@ -49,7 +49,6 @@ export function useLivePendingCount(parentId: string): number {
 
 /** After you delete a comment: one fewer on the post (the server already has it gone). */
 export function countDeleted(parentId: string): void {
-  if (!isFeedLive()) return;
   changeCount(parentId, -1);
 }
 
@@ -101,7 +100,7 @@ function changeCount(parentId: string, by: number): void {
 
 /**
  * Sends a comment you just added (`pending`, kept under `addedKey`) on post or reel
- * `parentId`. Does nothing on the sample.
+ * `parentId`.
  */
 export function sendComment(
   parentId: string,
@@ -109,7 +108,6 @@ export function sendComment(
   pending: FeedComment,
   parentCommentId: string | null,
 ): void {
-  if (!isFeedLive()) return;
   getFeedApi()
     .addComment(parentId, pending.text, parentCommentId ?? undefined)
     .then((view) => {
@@ -137,9 +135,9 @@ export function sendComment(
 
 /** With the API: loads every comment on a post or reel into feed-cache, and its total. */
 export function useLiveComments(parentId: string): { isLoading: boolean; total: number | null } {
-  const query = useCommentsQuery(parentId, isFeedLive());
+  const query = useCommentsQuery(parentId, true);
   return {
-    isLoading: isFeedLive() && query.isPending && query.fetchStatus !== 'idle',
+    isLoading: query.isPending && query.fetchStatus !== 'idle',
     total: query.data?.total ?? null,
   };
 }

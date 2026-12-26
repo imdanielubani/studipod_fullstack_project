@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessagesApi } from '@/features/messaging/api';
 import { useFindMessage } from '@/features/messaging/hooks/use-find-message';
 import type { LiveMessages } from '@/features/messaging/hooks/use-live-messages';
-import type { Conversation } from '@/features/messaging/lib/sample-messages';
+import type { Conversation } from '@/features/messaging/lib/message-model';
 import { PrivacySettings } from '@/features/settings/components/sections/privacy-settings';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
@@ -195,7 +195,7 @@ describe('Finding an older search result', () => {
     const loadOlder = vi.fn(() => Promise.resolve(true));
     const live = { loadOlder } as unknown as LiveMessages;
     const { result, rerender } = renderHook(
-      ({ conversation }) => useFindMessage(conversation, 'm-1', live, true),
+      ({ conversation }) => useFindMessage(conversation, 'm-1', live),
       { initialProps: { conversation: thread(['m-90'], true) } },
     );
     await waitFor(() => expect(loadOlder).toHaveBeenCalledTimes(1));
@@ -210,12 +210,7 @@ describe('Finding an older search result', () => {
   it('stops when there is nothing older', () => {
     const loadOlder = vi.fn(() => Promise.resolve(true));
     renderHook(() =>
-      useFindMessage(
-        thread(['m-90'], false),
-        'm-1',
-        { loadOlder } as unknown as LiveMessages,
-        true,
-      ),
+      useFindMessage(thread(['m-90'], false), 'm-1', { loadOlder } as unknown as LiveMessages),
     );
     expect(loadOlder).not.toHaveBeenCalled();
   });

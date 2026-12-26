@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTypingSignal, TYPING_SIGNAL_MS } from '@/features/messaging/hooks/use-typing-signal';
 import { lastSeenOf, toMessagesPerson } from '@/features/messaging/lib/message-mapper';
 import { TYPING_SHOWN_MS, useMessagesStore } from '@/features/messaging/lib/messages-store';
-import type { Conversation } from '@/features/messaging/lib/sample-messages';
+import type { Conversation } from '@/features/messaging/lib/message-model';
 
 const sendRealtime = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/realtime', async (importOriginal) => ({

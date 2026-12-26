@@ -1,50 +1,35 @@
 import { create } from 'zustand';
 
-import { nowMinutes, SAMPLE_TODAY } from '@/features/calendar/lib/calendar-clock';
-import {
-  daysBetween,
-  toClock,
-  toMinutes,
-  type IsoDate,
-} from '@/features/calendar/lib/calendar-dates';
+import { nowMinutes, HYDRATION_TODAY } from '@/features/calendar/lib/calendar-clock';
+import { toClock, toMinutes, type IsoDate } from '@/features/calendar/lib/calendar-dates';
 import { formatClock, formatClockMinutes } from '@/lib/utilities/clock';
 
 import {
   DEFAULT_BOOKING_RULES,
-  sessionsSource,
   type BookingRules,
   type CandidateCancelReason,
   type SessionsOverview,
   type WeeklyAllowance,
 } from '../api';
-import { SAMPLE_HISTORY } from './sample-history';
 import {
-  INCOMING_REQUESTS,
-  longWeekday,
   registerPeople,
-  SHARED_FREE_TIMES,
-  UPCOMING_SESSIONS,
   type IncomingRequest,
   type PastFeedback,
   type PastSession,
   type TimeSlot,
   type UpcomingSession,
-} from './sample-sessions';
+} from './session-model';
 import { mapOverview } from './session-mapper';
-import { groupFor, isoOfLabel, shiftRecord } from './session-dates';
+import { groupFor, isoOfLabel } from './session-dates';
 
 /**
  * The candidate's sessions, shared by Sessions, Calendar and Home so a change made in one
  * place shows everywhere (accepting a request adds it to Upcoming).
  *
- * Live (`source` other than "sample"): the sessions come from the API (see SessionsSync),
- * each action updates the screen at once and is sent to the API through `remote`, and the
- * answer replaces the screen's copy.
- *
- * Sample (development and tests without an API): the built-in sample, written for Thursday
- * 26 November and moved onto the real date (moveTo) the same way the Calendar moves it.
+ * The sessions come from the API (see SessionsSync): each action updates the screen at once
+ * and is sent to the API through `remote`, and the answer replaces the screen's copy.
  */
-export type SessionsStatus = 'sample' | 'loading' | 'ready' | 'error';
+export type SessionsStatus = 'loading' | 'ready' | 'error';
 
 /** A change to send to the API once the screen shows it. */
 export type RemoteChange =
@@ -65,15 +50,15 @@ type SessionsState = {
   status: SessionsStatus;
   /** Booking rules from the admin dashboard (today's values until the API answers). */
   rules: BookingRules;
-  /** Sessions you can still propose this week; null with the sample. */
+  /** Sessions you can still propose this week; null until the API answers. */
   weekly: WeeklyAllowance | null;
   /** The last answer from the API, mapped again when the date changes. */
   overview: SessionsOverview | null;
-  /** Connected partners from the API (New session's picker); null with the sample. */
+  /** Connected partners from the API (New session's picker); null until it answers. */
   partners: readonly string[] | null;
-  /** Your exams from the API; null with the sample. */
+  /** Your exams from the API; null until it answers. */
   exams: readonly ExamChoice[] | null;
-  /** Sends a change to the API; null with the sample. */
+  /** Sends a change to the API; null until SessionsSync connects. */
   remote: ((change: RemoteChange) => void) | null;
   /** Loads the sessions again (Try again). */
   retry: (() => void) | null;
@@ -102,8 +87,6 @@ type SessionsActions = {
   suggestTime: (id: string, slot: TimeSlot) => void;
   /** Withdraws a session you proposed that hasn't been answered yet. */
   withdrawRequest: (sessionId: string) => void;
-  /** A new invitation from New session: shows in Upcoming as Proposed. */
-  addProposedSession: (session: UpcomingSession) => void;
   /** Moves every date onto a new today, keeping each one's distance from today. */
   moveTo: (today: IsoDate) => void;
   /** The API's answer: replaces every session and the rules. */
@@ -116,9 +99,9 @@ type SessionsActions = {
   reset: () => void;
 };
 
-/** The built-in sample: what development and tests without an API show. */
-export const SAMPLE_STATE: SessionsState = {
-  status: 'sample',
+/** Nothing to show until the API answers. */
+const INITIAL_STATE: SessionsState = {
+  status: 'loading',
   rules: DEFAULT_BOOKING_RULES,
   weekly: null,
   overview: null,
@@ -126,32 +109,13 @@ export const SAMPLE_STATE: SessionsState = {
   exams: null,
   remote: null,
   retry: null,
-  upcoming: UPCOMING_SESSIONS,
-  requests: INCOMING_REQUESTS,
-  history: SAMPLE_HISTORY,
-  inCalendar: [],
-  freeTimes: SHARED_FREE_TIMES,
-  today: SAMPLE_TODAY,
-};
-
-/** With an API: nothing to show until it answers. */
-const LIVE_START: SessionsState = {
-  ...SAMPLE_STATE,
-  status: 'loading',
   upcoming: [],
   requests: [],
   history: [],
+  inCalendar: [],
   freeTimes: [],
+  today: HYDRATION_TODAY,
 };
-
-function initialState(): SessionsState {
-  return sessionsSource() === 'sample' ? SAMPLE_STATE : LIVE_START;
-}
-
-/** Whether the store shows sessions from the API rather than the sample. */
-export function isLive(): boolean {
-  return useSessionsStore.getState().status !== 'sample';
-}
 
 /** "Today, 5:05 PM" for timeline steps that happen now. */
 function nowStep(): string {
@@ -186,30 +150,9 @@ function liveState(overview: SessionsOverview, today: IsoDate): Partial<Sessions
 }
 
 function moveState(state: SessionsState, today: IsoDate): Partial<SessionsState> {
-  // Live sessions carry real dates: map them again for the new day instead of moving them.
-  if (state.status !== 'sample') {
-    if (state.today === today) return {};
-    return state.overview ? liveState(state.overview, today) : { today };
-  }
-  const days = daysBetween(state.today, today);
-  if (days === 0) return {};
-  const near = state.today;
-  return {
-    today,
-    upcoming: state.upcoming.map((session) => {
-      const moved = shiftRecord(session, near, days);
-      return { ...moved, ...datedFields(moved.date, today) };
-    }),
-    requests: state.requests.map((request) => {
-      const moved = shiftRecord(request, near, days);
-      const { weekday, dayOfMonth } = datedFields(moved.date, today);
-      // "Fits your Monday 18:00–22:00": the weekday follows the date.
-      const fit = moved.fit.replace(longWeekday(request.weekday), longWeekday(weekday));
-      return { ...moved, weekday, dayOfMonth, fit };
-    }),
-    history: shiftRecord(state.history, near, days),
-    freeTimes: shiftRecord(state.freeTimes, near, days),
-  };
+  // Sessions carry real dates: map them again for the new day instead of moving them.
+  if (state.today === today) return {};
+  return state.overview ? liveState(state.overview, today) : { today };
 }
 
 function toHistory(
@@ -230,7 +173,7 @@ function toHistory(
 }
 
 export const useSessionsStore = create<SessionsState & SessionsActions>((set, get) => ({
-  ...initialState(),
+  ...INITIAL_STATE,
 
   addToCalendar: (id) =>
     set((state) =>
@@ -363,8 +306,6 @@ export const useSessionsStore = create<SessionsState & SessionsActions>((set, ge
     get().remote?.({ kind: 'withdraw', id: sessionId });
   },
 
-  addProposedSession: (session) => set((state) => ({ upcoming: [...state.upcoming, session] })),
-
   moveTo: (today) => set((state) => moveState(state, today)),
 
   hydrate: (overview, today) => set({ status: 'ready', ...liveState(overview, today) }),
@@ -379,7 +320,7 @@ export const useSessionsStore = create<SessionsState & SessionsActions>((set, ge
 
   connect: (remote, retry) => set({ remote, retry }),
 
-  reset: () => set(initialState()),
+  reset: () => set(INITIAL_STATE),
 }));
 
 /** The booking rules the screens follow. */

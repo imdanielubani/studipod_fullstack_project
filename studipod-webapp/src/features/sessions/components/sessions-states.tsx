@@ -9,7 +9,7 @@ import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { SAMPLE_ERROR_REFERENCE, SESSIONS_ROUTES } from '../lib/sample-sessions';
+import { SESSIONS_ROUTES } from '../lib/session-model';
 
 /** Design "Sessions, loading": bones in the shape of the grouped cards and the details panel. */
 export function SessionsLoading() {
@@ -136,17 +136,11 @@ export function NothingUpcoming() {
   );
 }
 
-/** Design "Sessions, error": your bookings are safe, Try again, and a reference. */
+/** Design "Sessions, error": your bookings are safe, and Try again. */
 export function SessionsError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('Sessions.states');
   return (
-    <SessionsStateCard
-      icon="alert"
-      tone="danger"
-      title={t('errorTitle')}
-      body={t('errorBody')}
-      footnote={t('errorReference', { reference: SAMPLE_ERROR_REFERENCE })}
-    >
+    <SessionsStateCard icon="alert" tone="danger" title={t('errorTitle')} body={t('errorBody')}>
       <Button size="md" onClick={onRetry} className="h-12 md:h-10">
         <ShellIcon name="refresh" size={18} />
         {t('tryAgain')}

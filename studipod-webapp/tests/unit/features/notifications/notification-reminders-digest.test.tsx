@@ -10,7 +10,7 @@ import {
   type NotificationsApi,
   type PreferenceGroup,
 } from '@/features/notifications/api';
-import { createMockNotificationsApi } from '@/features/notifications/api/mock-notifications-api';
+import { createMockNotificationsApi } from '../../../support/mocks/notifications/mock-notifications-api';
 import { NotificationPreferences as PreferencesSection } from '@/features/notifications/components/notification-preferences';
 import { reminderChange, reminderLead } from '@/features/notifications/lib/notification-rows';
 import { isApiError } from '@/lib/api/api-error';
@@ -121,8 +121,7 @@ function Providers({ children }: { children: ReactNode }) {
   );
 }
 
-const renderSection = () =>
-  render(<PreferencesSection preview="default" />, { wrapper: Providers });
+const renderSection = () => render(<PreferencesSection />, { wrapper: Providers });
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();

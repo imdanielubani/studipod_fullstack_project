@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createMockSupportApi } from '@/features/settings/api/mock-support-api';
+import { createMockSupportApi } from '../../../support/mocks/settings/mock-support-api';
 import { isApiError } from '@/lib/api/api-error';
 
 beforeEach(() => {

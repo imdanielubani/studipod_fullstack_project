@@ -10,7 +10,7 @@ import { ShellIcon } from '@/components/ui/icon';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useSessionsToday } from '@/features/sessions/components/use-sessions-today';
-import { SESSIONS_ROUTES } from '@/features/sessions/lib/sample-sessions';
+import { SESSIONS_ROUTES } from '@/features/sessions/lib/session-model';
 import { toneFor, zoned } from '@/features/sessions/lib/session-mapper';
 import { formatClock } from '@/lib/utilities/clock';
 
@@ -32,7 +32,7 @@ type Sent = { isEdit: boolean; didReport: boolean };
  * breadcrumb leads back.
  */
 export function FeedbackScreen({ sessionId }: { sessionId: string }) {
-  // Moves the sample History onto today, so its dates (and the feedback window) are right.
+  // Maps History onto today, so its dates (and the feedback window) are right.
   useSessionsToday();
   const t = useTranslations('Feedback');
   const query = useFeedbackQuery(sessionId);

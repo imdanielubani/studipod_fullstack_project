@@ -11,7 +11,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useHomeClock } from '@/features/dashboard/hooks/use-home-clock';
-import { daysUntil } from '@/features/dashboard/lib/sample-home';
+import { daysUntil } from '@/features/dashboard/lib/home-model';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';

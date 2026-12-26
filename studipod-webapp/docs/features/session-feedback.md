@@ -9,12 +9,10 @@ full-screen over Sessions, with Back). Code in `src/features/feedback` (`api/`, 
 
 - **The API** when `NEXT_PUBLIC_API_URL` is set: `api/http-feedback-api.ts`. Every answer is
   checked with the zod schema in that file.
-- **The mock API** with `NEXT_PUBLIC_AUTH_MOCK=true` (`api/mock-feedback-api.ts`), over the
-  mock Sessions API. Given feedback lives in `lib/feedback-ledger.ts`, which the mock Sessions
-  API reads too, so a rating shows in History. Seeded: "h1" open, "h2" rated two hours ago
-  (still editable), older sessions closed.
-- **The sample** (development and tests without an API, `lib/sample-feedback.ts`): the
-  sample History rows, with "h1" open and "h2" already rated. It answers instantly.
+- Unit tests use `tests/support/mocks/feedback/mock-feedback-api.ts`, over the mock
+  Sessions API. Given feedback lives in `feedback-ledger.ts` beside it, which the mock
+  Sessions API reads too, so a rating shows in History. Seeded: "h1" open, "h2" rated two
+  hours ago (still editable), older sessions closed.
 - **A production build without an API URL** fails every call (`feedback.service_unavailable`).
 
 ## API

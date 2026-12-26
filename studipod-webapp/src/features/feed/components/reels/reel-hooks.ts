@@ -2,13 +2,11 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
-import { isFeedLive } from '../../api';
 import { useCommentsQuery } from '../../hooks/use-feed-queries';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { FeedComment, FeedReel } from '../../lib/types';
-import { reelCommentTotal, replyKey, sampleReelComments } from './reel-data';
 
 type ProgressOptions = {
   durationMs: number;
@@ -20,8 +18,8 @@ type ProgressOptions = {
 };
 
 /**
- * The thin progress line of a playing reel (the sample reels are stills, so this stands in
- * for the video's time). It grows with a transform scaleX every frame while playing, holds
+ * The thin progress line of a playing reel (for reels shown as a still, this stands in for
+ * the video's time). It grows with a transform scaleX every frame while playing, holds
  * still while paused, and empties when the reel leaves the screen. Driven by the clock, not a
  * CSS animation, so reduced motion (which shortens animations) never skips a reel.
  */
@@ -137,33 +135,9 @@ function useLiveReelComments(reel: FeedReel, shouldLoad: boolean) {
 }
 
 /**
- * A reel's comments as the panel shows them: yours first (newest first), then the sample
- * ones, each with its replies (the sample's, then yours). Deleted ones are left out.
- * `hasNoSample` shows the "No comments yet" state with the sample comments taken away.
- * With the API, `shouldLoad` fetches the full list (only the open panel needs it).
+ * A reel's comments as the panel shows them, each with its replies; deleted ones are left
+ * out. `shouldLoad` fetches the full list (only the open panel needs it).
  */
-export function useReelComments(reel: FeedReel, hasNoSample = false, shouldLoad = false) {
-  const live = useLiveReelComments(reel, isFeedLive() && shouldLoad);
-  const added = useFeedStore((state) => state.addedComments);
-  const deleted = useFeedStore((state) => state.deletedComments);
-  if (isFeedLive()) return live;
-  const sample = hasNoSample ? [] : sampleReelComments(reel);
-  const yours = [...(added[reel.id] ?? [])].reverse().filter((entry) => !deleted[entry.id]);
-
-  const withReplies = (comment: FeedComment, isYours: boolean): ReelThread => {
-    const mine = (added[replyKey(reel.id, comment.id)] ?? []).filter((entry) => !deleted[entry.id]);
-    return { comment, replies: [...(comment.replies ?? []), ...mine], isYours };
-  };
-
-  const threads = [
-    ...yours.map((comment) => withReplies(comment, true)),
-    ...sample.map((comment) => withReplies(comment, false)),
-  ];
-  const yourReplies = threads.reduce(
-    (total, thread) => total + thread.replies.filter((entry) => entry.authorId === ME_ID).length,
-    0,
-  );
-  const total = reelCommentTotal(reel, sample.length, yours.length + yourReplies);
-  const load: ReelCommentsLoad = { isLoading: false, isError: false, retry: () => undefined };
-  return { threads, total, load };
+export function useReelComments(reel: FeedReel, shouldLoad = false) {
+  return useLiveReelComments(reel, shouldLoad);
 }

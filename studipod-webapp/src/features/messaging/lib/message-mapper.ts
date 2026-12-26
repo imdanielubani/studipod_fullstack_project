@@ -20,7 +20,7 @@ import {
   type Person,
   type GroupDetails,
   type ThreadItem,
-} from './sample-messages';
+} from './message-model';
 import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 /**

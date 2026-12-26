@@ -1,22 +1,10 @@
 import { getApiBaseUrl } from '@/config/env';
-import { sessionsSource, type SessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 
 import { GROUPS_ERROR_CODES, type GroupsApi } from './contract';
 import { createHttpGroupsApi } from './http-groups-api';
 
 export * from './contract';
-
-/**
- * Same rules as Sessions and Messages: `mock` (development with NEXT_PUBLIC_AUTH_MOCK=true),
- * `http` (NEXT_PUBLIC_API_URL), `unavailable` (a production build without an API) or
- * `sample` (development and tests without an API: the mock's seeded groups, answering at once).
- */
-export type GroupsSource = SessionsSource;
-
-export function groupsSource(): GroupsSource {
-  return sessionsSource();
-}
 
 let groupsApiPromise: Promise<GroupsApi> | null = null;
 
@@ -52,12 +40,6 @@ export function createUnavailableGroupsApi(): GroupsApi {
 }
 
 async function createGroupsApi(): Promise<GroupsApi> {
-  const source = groupsSource();
-  // NODE_ENV is inlined at build time: production bundles never reach the mock or sample.
-  if (source === 'mock' || source === 'sample') {
-    const { createMockGroupsApi } = await import('./mock-groups-api');
-    return createMockGroupsApi({ latencyMs: source === 'mock' ? 300 : 0 });
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

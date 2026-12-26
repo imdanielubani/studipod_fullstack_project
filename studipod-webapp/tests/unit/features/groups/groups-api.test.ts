@@ -9,14 +9,14 @@ import {
   GROUPS_ENDPOINTS,
   myGroupsSchema,
 } from '@/features/groups/api/http-groups-api';
-import { createMockGroupsApi } from '@/features/groups/api/mock-groups-api';
+import { createMockGroupsApi } from '../../../support/mocks/groups/mock-groups-api';
 import {
   groupInitials,
   MOCK_ME_ID,
   MOCK_MY_EXAM_IDS,
   mockGroupsState,
   resetMockGroupsState,
-} from '@/features/groups/api/mock-groups-state';
+} from '../../../support/mocks/groups/mock-groups-state';
 import { validateGroupForm } from '@/features/groups/components/group-form-dialog';
 import {
   canReportGroup,

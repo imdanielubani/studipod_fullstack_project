@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { today } from '../lib/calendar-clock';
 import type { IsoDate } from '../lib/calendar-dates';
 import { stepDate } from '../lib/calendar-nav';
-import type { CalendarView } from '../lib/sample-calendar';
+import type { CalendarView } from '../lib/calendar-config';
 
 const VIEW_KEYS: Readonly<Record<string, CalendarView>> = { d: 'day', w: 'week', m: 'month' };
 const NEXT_KEYS = new Set(['ArrowRight', 'j', 'n']);

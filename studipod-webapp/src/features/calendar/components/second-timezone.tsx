@@ -5,7 +5,6 @@ import { useMemo } from 'react';
 
 import { LongSelectField } from '@/components/ui/long-select-field';
 import type { SelectOption } from '@/components/ui/select-field';
-import { Switch } from '@/components/ui/switch';
 import { notify } from '@/components/ui/toast';
 import { gmtOffset } from '@/features/onboarding/components/exam-days/exam-days-utils';
 
@@ -28,31 +27,8 @@ function zoneOptions(saved: string | null): SelectOption[] {
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/**
- * The second timezone. With the API: a searchable list of every zone, saved to the account
- * (None hides it). The built-in sample: the design's New York switch, kept for this visit.
- */
-export function SecondTimezoneControl({
-  zones,
-  labelClassName,
-}: {
-  zones: CalendarTimezones;
-  /** The sample switch's label style (the side card's is smaller than the sync page's). */
-  labelClassName?: string;
-}) {
-  const t = useTranslations('Calendar.timezone');
-  if (!zones.isLive) {
-    const label = zones.isShowingSecond
-      ? t('showing', { city: zones.second?.city ?? '', offset: zones.second?.offset ?? '' })
-      : t('show');
-    return (
-      <Switch
-        label={labelClassName ? <span className={labelClassName}>{label}</span> : label}
-        checked={zones.isShowingSecond}
-        onChange={zones.setShowSecond}
-      />
-    );
-  }
+/** The second timezone: a searchable list of every zone, saved to the account (None hides it). */
+export function SecondTimezoneControl({ zones }: { zones: CalendarTimezones }) {
   return <SecondTimezoneField zones={zones} />;
 }
 

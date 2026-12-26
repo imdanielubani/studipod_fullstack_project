@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utilities/cn';
 
 import { profileHref } from '../../lib/feed-routes';
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedReel } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { ExpandableCaption } from '../expandable-caption';

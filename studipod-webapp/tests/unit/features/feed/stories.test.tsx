@@ -3,9 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as StoryUpload from '@/features/feed/components/stories/story-upload';
 
-import { createMockStoriesApi, type MockStory } from '@/features/feed/api/mock-stories-api';
-import { createSampleStoriesApi, sampleStories } from '@/features/feed/api/sample-stories-api';
+import { createMockStoriesApi, type MockStory } from '../../../support/mocks/feed/mock-stories-api';
+import {
+  createSampleStoriesApi,
+  sampleStories,
+} from '../../../support/mocks/feed/sample-stories-api';
 import { resetStoriesApi, type ApiStory, type StoriesApi } from '@/features/feed/api/stories';
 import { ProfileStoryRing } from '@/features/feed/components/stories/profile-story-ring';
 import { StoriesTray } from '@/features/feed/components/stories/stories-tray';
@@ -19,8 +23,9 @@ import {
 import { StoryViewerOverlay } from '@/features/feed/components/stories/story-viewer';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { useStoryUi } from '@/features/feed/lib/story-ui-store';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '../../../support/fixtures/feed/sample-feed';
 import { messages } from '@/i18n/messages';
+import { MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
 
 const notifySuccess = vi.fn();
 const notifyError = vi.fn();
@@ -33,6 +38,27 @@ vi.mock('@/components/ui/toast', () => ({
     dismiss: vi.fn(),
   },
 }));
+
+// Uploads go to the test stories API's own store, as the API's upload would.
+vi.mock('@/features/feed/components/stories/story-upload', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  const { addSampleUpload } = await import('../../../support/mocks/feed/sample-stories-api');
+  return {
+    ...actual,
+    sendStoryFile: async (input: Parameters<typeof StoryUpload.sendStoryFile>[0]) => {
+      input.onProgress('uploading', 100);
+      return addSampleUpload({
+        kind: input.kind,
+        url: input.src,
+        posterUrl: null,
+        width: null,
+        height: null,
+        durationSeconds: input.durationSeconds === null ? null : Math.round(input.durationSeconds),
+        sizeBytes: input.file.size,
+      }).id;
+    },
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -81,7 +107,9 @@ function useApi(stories: readonly MockStory[] = sampleStories()): StoriesApi {
 }
 
 beforeEach(() => {
+  seedSampleFeed();
   useFeedStore.setState(INITIAL_FEED, true);
+  useFeedStore.setState({ myPosts: MY_POSTS });
   useStoryUi.setState({ overlay: null });
   notifySuccess.mockClear();
   notifyError.mockClear();

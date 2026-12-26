@@ -4,9 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
  * Calendar, end to end: open it, move between views, open a session, cancel it, and connect
  * Google Calendar. Runs on desktop and on a phone (see playwright.config.ts).
  *
- * The app's pages sit behind sign-in, so this needs a server with the local mock sign-in
- * (NEXT_PUBLIC_AUTH_MOCK=true, development only) and its test account in E2E_EMAIL and
- * E2E_PASSWORD. Without them the spec is skipped. For example:
+ * The app's pages sit behind sign-in, so this needs a server connected to a test API and a
+ * test account in E2E_EMAIL and E2E_PASSWORD. Without them the spec is skipped. For example:
  *   PLAYWRIGHT_BASE_URL=http://localhost:3000 E2E_EMAIL=... E2E_PASSWORD=... pnpm test:e2e calendar
  */
 const EMAIL = process.env.E2E_EMAIL;

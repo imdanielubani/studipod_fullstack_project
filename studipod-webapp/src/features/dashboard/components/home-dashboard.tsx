@@ -1,47 +1,27 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 
 import { useSessionStore } from '@/stores/session-store';
 
-import { sessionsSource } from '@/features/sessions/api';
 import { SessionsSync } from '@/features/sessions/components/sessions-sync';
 import { useSessionsToday } from '@/features/sessions/components/use-sessions-today';
 import { useBookingRules, useSessionsStore } from '@/features/sessions/lib/sessions-store';
 
 import { useMainExam } from '../hooks/use-home';
 import { dateOfClock } from '../hooks/use-home-clock';
-import { examLineOf, type ExamLine } from '../lib/home-view';
-import {
-  daysUntil,
-  isIntroPreview,
-  isNewCandidatePreview,
-  nextSession,
-  sampleGroups,
-  SAMPLE_EXAM,
-  SAMPLE_PROFILE,
-  SAMPLE_WEEK,
-  type HomePreview,
-} from '../lib/sample-home';
+import { nextSession } from '../lib/home-model';
+import { examLineOf } from '../lib/home-view';
 import { HomeSkeleton } from './home-skeleton';
 import { HomeIntro } from './intro/home-intro';
 import { LiveGroupsCard, LivePartnersCard, LiveProfileCard, LiveWelcomeBand } from './live-home';
 import { NextSessionCard } from './next-session-card';
-import { PartnersCard } from './partners-card';
-import { ProfileCard } from './profile-card';
 import { HomeRatePrompt } from './rate-session-card';
-import { StudyGroupsCard } from './study-groups-card';
-import { WelcomeBand } from './welcome-band';
 
 type HomeDashboardProps = {
-  /** A state of the design to review on the sample (`?preview=`); `default` is the real Home. */
-  preview?: HomePreview;
+  /** Help › "Take the tour again": the welcome popup and tour show again, nothing saved. */
+  isTourReplay?: boolean;
 };
-
-/** Sample answers: Join and Connect go through at once, nothing is sent. */
-const sampleSend = () => Promise.resolve('sent' as const);
-const sampleJoin = () => Promise.resolve('joined' as const);
 
 /**
  * Home dashboard (design 12): what a candidate sees after logging in — their next session,
@@ -53,36 +33,29 @@ const sampleJoin = () => Promise.resolve('joined' as const);
  *
  * An account that hasn't seen it yet gets the welcome popup and optional tour (`HomeIntro`).
  *
- * Data: with an API (or its development mock) every card reads the real thing: sessions
- * from the shared sessions store, the exam from My exams, this week's figures and profile
- * completion from Home, unread conversations from Messages, suggestions from Find partners
- * and open groups from Groups (see `live-home.tsx`). Without one, and for every
- * `?preview=` state, Home shows the built-in sample.
+ * Data: every card reads the API: sessions from the shared sessions store, the exam from My
+ * exams, this week's figures and profile completion from Home, unread conversations from
+ * Messages, suggestions from Find partners and open groups from Groups (see `live-home.tsx`).
  *
  * A completed session whose feedback is still open adds "How was your session with …?"
- * under the band (`HomeRatePrompt`; `?preview=rate` shows it on the sample).
+ * under the band (`HomeRatePrompt`).
  *
  * Motion: the band and cards rise in one after another the first time the page opens.
  */
-export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
+export function HomeDashboard({ isTourReplay = false }: HomeDashboardProps) {
   const t = useTranslations('Home');
   const candidate = useSessionStore((state) => state.session?.candidate);
-  // The same clock and sessions as Calendar and Sessions, moved onto today.
+  // The same clock and sessions as Calendar and Sessions.
   const now = dateOfClock(useSessionsToday());
   const upcoming = useSessionsStore((state) => state.upcoming);
   const history = useSessionsStore((state) => state.history);
   const requests = useSessionsStore((state) => state.requests);
-  const [hasSessionsError, setHasSessionsError] = useState(preview === 'error');
   const sessionsStatus = useSessionsStore((state) => state.status);
   const retrySessions = useSessionsStore((state) => state.retry);
   const { joinOpensMinutes } = useBookingRules();
-  // With the API, its loading and error states lead unless `?preview=` asks for one.
-  const isLive = sessionsStatus !== 'sample' && preview === 'default';
-  // Every card reads real data, except with the built-in sample or a preview.
-  const isLiveData = sessionsSource() !== 'sample' && preview === 'default';
-  const mainExam = useMainExam(isLiveData);
+  const mainExam = useMainExam(true);
 
-  if (preview === 'loading' || (isLive && sessionsStatus === 'loading')) {
+  if (sessionsStatus === 'loading') {
     return (
       <>
         <SessionsSync />
@@ -91,102 +64,51 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
     );
   }
 
-  // Live: someone with no sessions of any kind yet. Sample: the new-candidate previews.
-  const isNewCandidate = isLiveData
-    ? sessionsStatus === 'ready' &&
-      upcoming.length === 0 &&
-      history.length === 0 &&
-      requests.length === 0
-    : isNewCandidatePreview(preview);
-  // Signed out (sample data) counts as verified so the screen matches the default design.
-  const canBook = candidate?.emailVerified ?? true;
-  const next =
-    isNewCandidate && !isLiveData ? null : nextSession(upcoming, now, preview, joinOpensMinutes);
+  // Someone with no sessions of any kind yet.
+  const isNewCandidate =
+    sessionsStatus === 'ready' &&
+    upcoming.length === 0 &&
+    history.length === 0 &&
+    requests.length === 0;
+  const canBook = candidate?.emailVerified ?? false;
+  const next = nextSession(upcoming, now, joinOpensMinutes);
   let sessionStatus: 'session' | 'empty' | 'error' = next ? 'session' : 'empty';
-  if (hasSessionsError || (isLive && sessionsStatus === 'error')) sessionStatus = 'error';
+  if (sessionsStatus === 'error') sessionStatus = 'error';
 
-  let exam: ExamLine | null = {
-    kind: 'day',
-    name: SAMPLE_EXAM.name,
-    date: SAMPLE_EXAM.date,
-    days: daysUntil(SAMPLE_EXAM.date, now),
-  };
-  if (isLiveData) exam = mainExam.data ? examLineOf(mainExam.data, now) : null;
+  const exam = mainExam.data ? examLineOf(mainExam.data, now) : null;
   const examName = exam?.name ?? t('yourExam');
 
   const band = {
     firstName: candidate?.firstName,
     now,
     exam,
-    isExamLoading: isLiveData && mainExam.isPending,
+    isExamLoading: mainExam.isPending,
     session: next?.timing ?? null,
     isNewCandidate,
     canBook,
   };
-  const ready = (value: number) => ({ status: 'ready' as const, value });
 
   return (
     <div className="@container/home flex enter-stagger flex-col gap-4 md:gap-6">
       <SessionsSync />
-      {isLiveData ? (
-        <LiveWelcomeBand {...band} upcomingCount={upcoming.length} />
-      ) : (
-        <WelcomeBand
-          {...band}
-          tiles={{
-            sessions: ready(isNewCandidate ? 0 : SAMPLE_WEEK.sessions),
-            practice: ready(isNewCandidate ? 0 : SAMPLE_WEEK.practiceMinutes),
-            unread: ready(isNewCandidate ? 0 : SAMPLE_WEEK.unreadConversations),
-            upcoming: ready(isNewCandidate ? 0 : upcoming.length),
-          }}
-        />
-      )}
+      <LiveWelcomeBand {...band} upcomingCount={upcoming.length} />
 
       {/* A session waiting for a rating: under the band, above the cards, at every size. */}
-      {preview === 'default' || preview === 'rate' ? (
-        <HomeRatePrompt mode={preview === 'rate' ? 'preview' : 'live'} />
-      ) : null}
+      <HomeRatePrompt />
 
       <div className="flex flex-col gap-4 md:gap-6 @min-[1000px]/home:flex-row @min-[1000px]/home:items-stretch">
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-6">
-          <NextSessionCard
-            status={sessionStatus}
-            next={next}
-            onRetry={() => (isLive && retrySessions ? retrySessions() : setHasSessionsError(false))}
-          />
-          {isLiveData ? (
-            <LivePartnersCard examName={examName} />
-          ) : (
-            <PartnersCard
-              state={{ status: 'ready', partners: [] }}
-              examName={examName}
-              onSend={sampleSend}
-            />
-          )}
+          <NextSessionCard status={sessionStatus} next={next} onRetry={() => retrySessions?.()} />
+          <LivePartnersCard examName={examName} />
         </div>
         {/* Below partners when narrow; the 352px right column when wide, groups filling it. */}
         <div className="flex flex-col gap-4 md:gap-6 @min-[1000px]/home:w-[352px] @min-[1000px]/home:shrink-0">
-          {isLiveData ? <LiveProfileCard /> : null}
-          {!isLiveData && !isNewCandidate ? (
-            <ProfileCard state={{ status: 'ready', profile: SAMPLE_PROFILE }} />
-          ) : null}
-          {isLiveData ? (
-            <LiveGroupsCard isNewCandidate={isNewCandidate} className="flex-1" />
-          ) : (
-            <StudyGroupsCard
-              state={{ status: 'ready', groups: sampleGroups(preview) }}
-              onJoin={sampleJoin}
-              className="flex-1"
-            />
-          )}
+          <LiveProfileCard />
+          <LiveGroupsCard isNewCandidate={isNewCandidate} className="flex-1" />
         </div>
       </div>
 
-      <HomeIntro
-        isForced={isIntroPreview(preview)}
-        firstName={candidate?.firstName}
-        exam={examName}
-      />
+      <HomeIntro isForced={isTourReplay} firstName={candidate?.firstName} exam={examName} />
     </div>
   );
 }

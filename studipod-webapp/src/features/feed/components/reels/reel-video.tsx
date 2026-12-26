@@ -13,7 +13,7 @@ import { useStableVideoSrc } from './stable-video-src';
 
 /** Whether a reel plays as a real video (and the state its player reports back). */
 export type ReelVideo = {
-  /** A real video plays (false for sample reels and when the file won't load). */
+  /** A real video plays (false when there is none or the file won't load). */
   usesVideo: boolean;
   isBuffering: boolean;
   setIsBuffering: (isBuffering: boolean) => void;
@@ -181,7 +181,7 @@ function isRemote(src: string): boolean {
   return /^https?:\/\//.test(src) || src.startsWith('blob:');
 }
 
-/** A reel's still (from the sample or the API); nothing when it has none. */
+/** A reel's still; nothing when it has none. */
 export function ReelPoster({
   src,
   alt,

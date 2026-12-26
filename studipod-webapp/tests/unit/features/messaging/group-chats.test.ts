@@ -1,18 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createMockGroupsApi } from '@/features/groups/api/mock-groups-api';
-import { MOCK_ME_ID, resetMockGroupsState } from '@/features/groups/api/mock-groups-state';
+import { createMockGroupsApi } from '../../../support/mocks/groups/mock-groups-api';
+import { MOCK_ME_ID, resetMockGroupsState } from '../../../support/mocks/groups/mock-groups-state';
 import type { ConversationView, MessageSender } from '@/features/messaging/api';
 import { conversationSchema, messageSchema } from '@/features/messaging/api/http-messages-api';
-import { createMockMessagesApi } from '@/features/messaging/api/mock-messages-api';
+import { createMockMessagesApi } from '../../../support/mocks/messaging/mock-messages-api';
 import { mapConversations, mapMessages } from '@/features/messaging/lib/message-mapper';
 import {
   memberCountOf,
   personOf,
   previewOf,
-  SAMPLE_CONVERSATIONS,
   searchMessages,
-} from '@/features/messaging/lib/sample-messages';
+} from '@/features/messaging/lib/message-model';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { ApiError } from '@/lib/api/api-error';
 
 import { conversationView, messageView, NOW } from './message-fixtures';
@@ -137,6 +140,7 @@ describe('group chats from the API', () => {
 
 describe('the mock Messages API’s group chats', () => {
   beforeEach(() => {
+    registerSampleMessagePeople();
     resetMockGroupsState();
   });
   afterEach(() => {

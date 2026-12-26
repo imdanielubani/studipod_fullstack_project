@@ -10,8 +10,6 @@ import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/s
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { SAMPLE_ERROR_REFERENCE } from '../lib/sample-messages';
-
 /** Loading: rows shaped like conversations (a 44px circle and two lines). */
 export function ListSkeleton() {
   const t = useTranslations('Messages');
@@ -177,9 +175,6 @@ export function ListError({ onRetry }: { onRetry: () => void }) {
         <ShellIcon name="refresh" size={18} />
         {t('retry')}
       </Button>
-      <p className="text-caption text-fg-tertiary">
-        {t('reference', { reference: SAMPLE_ERROR_REFERENCE })}
-      </p>
     </StatePanel>
   );
 }

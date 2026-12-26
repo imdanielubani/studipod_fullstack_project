@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { Pill, SettingsCard } from '@/features/settings/components/settings-ui';
-import type { SettingsPreview } from '@/features/settings/lib/sample-settings';
 
 import type { AccountStanding as Standing, Notice, ReportUpdate } from '../api';
 import { useAccountStanding, useMarkNoticeSeen } from '../hooks/use-moderation';
@@ -21,16 +20,15 @@ const EMPTY_STANDING: Standing = { restriction: null, notices: [], reportUpdates
  * Settings › Account standing: decisions StudiPod made about you (last 90 days) with their
  * appeal, and what happened to the reports you sent (last 30 days). Good standing when empty.
  */
-export function AccountStanding({ preview }: { preview: SettingsPreview }) {
+export function AccountStanding() {
   const t = useTranslations('Moderation.Standing');
   const titleId = useId();
   const query = useAccountStanding();
   const markSeen = useMarkNoticeSeen();
   const [opened, setOpened] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<'notice' | 'appeal' | null>(null);
-  const isEmptyPreview = preview === 'empty';
-  const standing = isEmptyPreview ? EMPTY_STANDING : (query.data ?? EMPTY_STANDING);
-  const isLoading = !isEmptyPreview && query.isPending && query.fetchStatus !== 'idle';
+  const standing = query.data ?? EMPTY_STANDING;
+  const isLoading = query.isPending && query.fetchStatus !== 'idle';
 
   const open = (notice: Notice, next: 'notice' | 'appeal') => {
     setOpened(notice);
@@ -42,7 +40,7 @@ export function AccountStanding({ preview }: { preview: SettingsPreview }) {
   };
 
   const body = (() => {
-    if (!isEmptyPreview && query.isError) {
+    if (query.isError) {
       return (
         <div
           role="alert"

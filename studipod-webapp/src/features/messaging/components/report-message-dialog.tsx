@@ -13,7 +13,7 @@ import { cn } from '@/lib/utilities/cn';
 import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { personOf, REPORT_DETAILS_MAX, type PersonId } from '../lib/sample-messages';
+import { personOf, REPORT_DETAILS_MAX, type PersonId } from '../lib/message-model';
 import { nameOf } from './thread-items';
 
 export const MESSAGE_REPORT_REASONS = ['spam', 'harassment', 'offensive', 'other'] as const;

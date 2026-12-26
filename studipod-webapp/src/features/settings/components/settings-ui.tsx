@@ -1,14 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { SAMPLE_DELAY_MS, SAVE_ERROR_REFERENCE } from '../lib/sample-settings';
 import { useSettingsPanel } from './settings-panel';
 
 type SettingsCardProps = {
@@ -309,11 +308,11 @@ export function FormActions({
 export function SaveErrorBanner({
   onRetry,
   isRetrying,
-  reference = SAVE_ERROR_REFERENCE,
+  reference = null,
 }: {
   onRetry: () => void;
   isRetrying: boolean;
-  /** The design's sample reference; null where a real save failed (there is none to show). */
+  /** A support reference, when the failure came with one. */
   reference?: string | null;
 }) {
   const t = useTranslations('Settings.Common');
@@ -346,65 +345,6 @@ export function useSettingsToast() {
   const t = useTranslations('Settings.Common');
   return (id: string, title: string, description?: string) =>
     notify.success({ id, title, description, dismissLabel: t('dismiss') });
-}
-
-/**
- * A sample request: busy for a moment, then done (or failed, for the `error` preview).
- * Nothing leaves the browser. A pending request is dropped if the page goes away.
- */
-export function useSampleRequest() {
-  const [isBusy, setIsBusy] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const run = (onDone: () => void) => {
-    if (timer.current) clearTimeout(timer.current);
-    setIsBusy(true);
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setIsBusy(false);
-      onDone();
-    }, SAMPLE_DELAY_MS);
-  };
-
-  return { isBusy, run };
-}
-
-/**
- * Save flow shared by the Settings forms: the sample save, the error preview's first
- * failure with Try again, and the "Changes saved" toast.
- */
-export function useSaveFlow({
-  shouldFailFirst,
-  onSaved,
-}: {
-  shouldFailFirst: boolean;
-  onSaved: () => void;
-}) {
-  const t = useTranslations('Settings.Common');
-  const toast = useSettingsToast();
-  const { isBusy, run } = useSampleRequest();
-  const [hasFailed, setHasFailed] = useState(false);
-  const [isError, setIsError] = useState(false);
-
-  const save = () =>
-    run(() => {
-      if (shouldFailFirst && !hasFailed) {
-        setHasFailed(true);
-        setIsError(true);
-        return;
-      }
-      setIsError(false);
-      onSaved();
-      toast('settings-saved', t('savedTitle'), t('savedBody'));
-    });
-
-  return { isSaving: isBusy, isError, save };
 }
 
 /** Skeleton for a Settings page while it loads (design "Settings — loading"): three blocks. */

@@ -13,6 +13,16 @@ import {
 import { LocationStep } from '@/features/onboarding/steps/location-step';
 import { messages } from '@/i18n/messages';
 
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
+
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push }) }));
 
@@ -62,7 +72,6 @@ async function chooseRegion(name: string) {
 }
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   push.mockClear();
   success.mockClear();
 });

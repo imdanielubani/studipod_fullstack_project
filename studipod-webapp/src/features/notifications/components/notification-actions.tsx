@@ -45,18 +45,11 @@ const TEXT_BUTTON = cn(
  * "Mark all as read": every notification, everywhere (other tabs hear about it too). Off
  * while nothing is unread. A toast confirms it, or explains that it didn't work.
  */
-export function MarkAllReadButton({
-  className,
-  isPreview = false,
-}: {
-  className?: string;
-  /** A design preview (`?preview=`): nothing to mark. */
-  isPreview?: boolean;
-}) {
+export function MarkAllReadButton({ className }: { className?: string }) {
   const t = useTranslations('Notifications');
   const unread = useUnreadCount();
   const markRead = useMarkRead();
-  const hasUnread = !isPreview && (unread ?? 0) > 0;
+  const hasUnread = (unread ?? 0) > 0;
 
   const markAll = () => {
     if (!hasUnread || markRead.isPending) return;
@@ -96,14 +89,7 @@ export function MarkAllReadButton({
  * meanwhile stays. There is no undo; the empty state shows once they have gone. Off while there
  * is nothing to clear.
  */
-export function ClearAllButton({
-  className,
-  isPreview = false,
-}: {
-  className?: string;
-  /** A design preview (`?preview=`): nothing to clear. */
-  isPreview?: boolean;
-}) {
+export function ClearAllButton({ className }: { className?: string }) {
   const t = useTranslations('Notifications');
   // Reads the list the page already loads (no request of its own).
   const feed = useNotificationsFeed({ enabled: false });
@@ -111,8 +97,7 @@ export function ClearAllButton({
   const clear = useClearNotifications();
   // The newest notification on screen when the popup opened; null while it is closed.
   const [upTo, setUpTo] = useState<string | undefined | null>(null);
-  const hasNotifications =
-    !isPreview && feedItems(feed.data).some((item) => !isPendingDelete(pending, item.id));
+  const hasNotifications = feedItems(feed.data).some((item) => !isPendingDelete(pending, item.id));
 
   const ask = () => {
     if (!hasNotifications || clear.isPending) return;

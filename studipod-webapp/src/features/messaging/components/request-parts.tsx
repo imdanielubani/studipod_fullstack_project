@@ -8,7 +8,7 @@ import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import type { Person } from '../lib/sample-messages';
+import type { Person } from '../lib/message-model';
 
 type RequestBarProps = {
   person: Person;

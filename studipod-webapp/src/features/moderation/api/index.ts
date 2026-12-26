@@ -1,16 +1,10 @@
 import { getApiBaseUrl } from '@/config/env';
-import { sessionsSource, type SessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 
 import { MODERATION_ERROR_CODES, type ModerationApi } from './contract';
 import { createHttpModerationApi } from './http-moderation-api';
 
 export * from './contract';
-
-/** Same rules as Sessions: mock, http, unavailable (production without an API) or sample. */
-export function moderationSource(): SessionsSource {
-  return sessionsSource();
-}
 
 let moderationApiPromise: Promise<ModerationApi> | null = null;
 
@@ -34,10 +28,6 @@ export function createUnavailableModerationApi(): ModerationApi {
 }
 
 async function createModerationApi(): Promise<ModerationApi> {
-  if (moderationSource() === 'mock') {
-    const { createMockModerationApi } = await import('./mock-moderation-api');
-    return createMockModerationApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

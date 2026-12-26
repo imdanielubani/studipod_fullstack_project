@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 
 import { PageTransition } from '@/components/motion/page-transition';
 import { ConnectionsRoute } from '@/features/feed/components/feed-routes';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '@/features/feed/lib/feed-people';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Profile');

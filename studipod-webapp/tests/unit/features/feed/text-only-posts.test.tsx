@@ -10,6 +10,7 @@ import type * as ComposerExamsModule from '@/features/feed/components/composer/c
 import type { ApiPost, FeedApi } from '@/features/feed/api';
 import type { FeedPost } from '@/features/feed/lib/types';
 import { messages } from '@/i18n/messages';
+import { MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
 
 // Posts with words and no photos or videos: writing, editing and showing them.
 const api = { upload: vi.fn(), createPost: vi.fn(), updatePost: vi.fn() };
@@ -53,7 +54,7 @@ const { PostCard } = await import('@/features/feed/components/post/post-card');
 const { PostGrid, postItems } = await import('@/features/feed/components/profile/profile-grid');
 const { useFeedStore } = await import('@/features/feed/lib/feed-store');
 const { useFeedUi } = await import('@/features/feed/lib/feed-ui-store');
-const { FEED_POSTS, findPost } = await import('@/features/feed/lib/sample-feed');
+const { FEED_POSTS, findPost } = await import('../../../support/fixtures/feed/sample-feed');
 
 const INITIAL_FEED = useFeedStore.getState();
 const TEXT_POST_ID = 'post-oliver-viva';
@@ -135,6 +136,8 @@ function renderComposer(editPostId?: string) {
 const textPost = () => findPost(TEXT_POST_ID)!;
 
 beforeEach(() => {
+  seedSampleFeed();
+  useFeedStore.setState({ myPosts: MY_POSTS });
   Object.values(api).forEach((mock) => mock.mockReset());
   feed.isLive = false;
   useFeedStore.setState(INITIAL_FEED, true);
@@ -183,26 +186,6 @@ describe('Writing a text post', () => {
     });
     expect(api.upload).not.toHaveBeenCalled();
     await waitFor(() => expect(useFeedStore.getState().myPosts[0]?.media).toEqual([]));
-  });
-
-  it('adds a text post to the Feed on the sample', () => {
-    vi.useFakeTimers();
-    try {
-      renderComposer();
-      const dialog = screen.getByRole('dialog', { name: 'New post' });
-      fireEvent.change(within(dialog).getByLabelText('Caption'), {
-        target: { value: 'Quiz me on Doppler' },
-      });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Share post' }));
-      act(() => vi.runAllTimers());
-      expect(useFeedStore.getState().myPosts[0]).toMatchObject({
-        caption: 'Quiz me on Doppler',
-        media: [],
-        aspect: '4:5',
-      });
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
 

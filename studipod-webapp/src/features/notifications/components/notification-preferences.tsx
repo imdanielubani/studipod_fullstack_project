@@ -11,7 +11,6 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { PhoneTitle } from '@/features/settings/components/settings-frame';
 import { SettingsSkeleton } from '@/features/settings/components/settings-ui';
-import type { SettingsPreview } from '@/features/settings/lib/sample-settings';
 import { settingsHref } from '@/features/settings/lib/sections';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useSessionStore } from '@/stores/session-store';
@@ -40,7 +39,7 @@ const TABLET_UP = '(min-width: 768px)';
  * hours and each kind's email and push save to the account (in-app is always on). Phones list
  * each kind, and each opens its own page (`?row=`).
  */
-export function NotificationPreferences({ preview }: { preview: SettingsPreview }) {
+export function NotificationPreferences() {
   const t = useTranslations('Notifications.Preferences');
   const query = usePreferences();
   const update = useUpdatePreferences();
@@ -81,10 +80,8 @@ export function NotificationPreferences({ preview }: { preview: SettingsPreview 
         }),
     });
 
-  if (preview === 'loading' || (query.isPending && preview !== 'error')) {
-    return <SettingsSkeleton />;
-  }
-  if (preview === 'error' || !query.data) {
+  if (query.isPending) return <SettingsSkeleton />;
+  if (!query.data) {
     return <PreferencesError onRetry={() => void query.refetch()} isRetrying={query.isFetching} />;
   }
 

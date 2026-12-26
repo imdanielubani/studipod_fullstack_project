@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GROUPS_ERROR_CODES, type GroupsApi } from '@/features/groups/api';
-import { createMockGroupsApi } from '@/features/groups/api/mock-groups-api';
-import { resetMockGroupsState } from '@/features/groups/api/mock-groups-state';
+import { createMockGroupsApi } from '../../../support/mocks/groups/mock-groups-api';
+import { resetMockGroupsState } from '../../../support/mocks/groups/mock-groups-state';
 import { GroupDetailScreen } from '@/features/groups/components/group-detail-screen';
 import { GroupsPage } from '@/features/groups/components/groups-page';
 import { messages } from '@/i18n/messages';

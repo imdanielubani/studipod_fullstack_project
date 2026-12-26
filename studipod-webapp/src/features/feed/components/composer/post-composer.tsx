@@ -2,33 +2,20 @@
 
 import { Deferred } from '@/components/ui/deferred';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
 import { isApiError } from '@/lib/api/api-error';
 
-import { isFeedLive } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { FEED_PHOTOS, findPost } from '../../lib/sample-feed';
+import { findPost } from '../../lib/feed-people';
 import type { FeedPost } from '../../lib/types';
 import { useAudienceCopy } from './audience-copy';
 import { ComposeStep } from './compose-step';
 import { ComposerDialog } from './composer-frame';
-import {
-  applyEdit,
-  buildPost,
-  localId,
-  resolveAspect,
-  shareBlocker,
-  toFeedMedia,
-} from './composer-model';
-import {
-  draftFromPost,
-  previewPostSetup,
-  type ComposerState,
-  type PreviewUi,
-} from './composer-states';
+import { shareBlocker } from './composer-model';
+import { draftFromPost, type PreviewUi } from './composer-states';
 import { CropStep } from './crop-step';
 import { useFilePicker } from './file-picker';
 import { EMPTY_POST_DRAFT, isPostDirty, type PostDraft } from './post-draft';
@@ -37,13 +24,9 @@ import { saveEdit, sharePost } from './live-share';
 import { DescribeDialog, DiscardDialog } from './small-dialogs';
 import { usePostDraft } from './use-post-draft';
 
-/** The sample's pretend network time for sharing. */
-const SHARE_DELAY_MS = 700;
-
 type PostComposerProps = {
   open: boolean;
   editPostId?: string;
-  preview?: ComposerState;
   onClose: () => void;
   onClosed: () => void;
 };
@@ -53,31 +36,25 @@ function useEditPost(editPostId: string | undefined): FeedPost | undefined {
   return editPostId ? (mine ?? findPost(editPostId)) : undefined;
 }
 
-function initialSetup(
-  editPost: FeedPost | undefined,
-  preview: ComposerState | undefined,
-): { draft: PostDraft; ui: PreviewUi } {
+function initialSetup(editPost: FeedPost | undefined): { draft: PostDraft; ui: PreviewUi } {
   if (editPost) return { draft: draftFromPost(editPost), ui: {} };
-  if (preview) return previewPostSetup(preview);
   return { draft: EMPTY_POST_DRAFT, ui: {} };
 }
 
 /**
  * New post and Edit post: writing, adding photos and videos, crop and size, describing
- * photos, who can see it, and sharing. With the API, files upload as they are added and
- * Share sends the post; on the sample nothing is sent and the post joins the Feed for this
- * visit. Either way "Post shared" shows with View.
+ * photos, who can see it, and sharing. Files upload as they are added and Share sends the
+ * post; "Post shared" shows with View.
  */
-export function PostComposer({ open, editPostId, preview, onClose, onClosed }: PostComposerProps) {
+export function PostComposer({ open, editPostId, onClose, onClosed }: PostComposerProps) {
   const t = useTranslations('Feed.Composer');
   const titleId = useId();
   const editPost = useEditPost(editPostId);
-  const [setup] = useState(() => initialSetup(editPost, preview));
-  const isLive = isFeedLive();
+  const [setup] = useState(() => initialSetup(editPost));
   const myExams = useMyExams();
   const refreshFeed = useRefreshAfterShare();
-  const controls = usePostDraft(setup.draft, setup.ui.isUploadPaused, isLive && !!editPost);
-  const { draft, dispatch, addFiles, keepUrls } = controls;
+  const controls = usePostDraft(setup.draft, !!editPost);
+  const { draft, dispatch, addFiles } = controls;
   const isEdit = !!editPost;
   const [step, setStep] = useState(setup.ui.step ?? 'compose');
   const [describeId, setDescribeId] = useState<string | null>(
@@ -86,15 +63,7 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
   const [isDiscardOpen, setIsDiscardOpen] = useState(setup.ui.dialog === 'discard');
   const [isSharing, setIsSharing] = useState(false);
   const [hasShareFailed, setHasShareFailed] = useState(!!setup.ui.hasShareFailed);
-  const timer = useRef<number | null>(null);
   const copy = useAudienceCopy(draft.audience);
-
-  useEffect(
-    () => () => {
-      if (timer.current) window.clearTimeout(timer.current);
-    },
-    [],
-  );
 
   const picker = useFilePicker((files) => {
     const wasEmpty = draft.media.length === 0;
@@ -158,39 +127,10 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
     }
   };
 
-  const finish = () => {
-    const media = draft.media.map((item) => toFeedMedia(item, FEED_PHOTOS.ultrasound));
-    const fields = {
-      caption: draft.caption,
-      media,
-      aspect: resolveAspect(draft.aspect, draft.media),
-      audience: draft.audience,
-      areCommentsOff: draft.areCommentsOff,
-    };
-    keepUrls(draft.media);
-    if (editPost) {
-      useFeedStore.getState().updatePost(applyEdit(editPost, fields));
-      announceSaved();
-      onClose();
-      return;
-    }
-    const post = buildPost({ ...fields, id: localId('post') });
-    useFeedStore.getState().addPost(post);
-    announceShared(post.id);
-    onClose();
-  };
-
   const share = () => {
     if (shareBlocker(draft.media, draft.caption) || isSharing) return;
     setIsSharing(true);
-    if (isLive) {
-      void shareLive();
-      return;
-    }
-    timer.current = window.setTimeout(() => {
-      setIsSharing(false);
-      finish();
-    }, SHARE_DELAY_MS);
+    void shareLive();
   };
 
   const describeIndex = draft.media.findIndex((item) => item.id === describeId);

@@ -9,12 +9,10 @@ import { useSessionStore } from '@/stores/session-store';
 import { startRealtime } from './realtime-hub';
 
 /**
- * The gateway URL when this build talks to the real API and has a gateway; null otherwise
- * (the mock, the built-in sample, or no NEXT_PUBLIC_WS_URL), and the app polls as before.
+ * The gateway URL when this build talks to the API and has a gateway; null otherwise (no
+ * API URL or no NEXT_PUBLIC_WS_URL), and the app polls as before.
  */
 export function realtimeUrl(): string | null {
-  const isProduction = process.env.NODE_ENV === 'production';
-  if (!isProduction && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') return null;
   try {
     if (!getApiBaseUrl()) return null;
     return getRealtimeUrl();

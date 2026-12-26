@@ -9,7 +9,7 @@ import {
   weekRangeLabel,
   type IsoDate,
 } from './calendar-dates';
-import type { CalendarView } from './sample-calendar';
+import type { CalendarView } from './calendar-config';
 
 /** Where the arrows go: a day, a week or a month at a time (today, in today's month). */
 export function stepDate(view: CalendarView, date: IsoDate, direction: 1 | -1): IsoDate {

@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ViewablePhoto } from '@/components/ui/photo-viewer';
 import { PersonHeader } from '@/features/feed/components/profile/person-header';
-import { feedPerson } from '@/features/feed/lib/sample-feed';
+import { feedPerson } from '../../support/fixtures/feed/sample-feed';
 import { ProfileDialog } from '@/features/matching/components/profile/profile-dialog';
-import { sampleConversationProfile } from '@/features/messaging/lib/sample-profiles';
+import { sampleConversationProfile } from '../../support/fixtures/message-profiles';
 import { ProfileHeader } from '@/features/profile/components/profile-header';
 import type { OwnProfile } from '@/features/profile/components/use-own-profile-view';
 import { messages } from '@/i18n/messages';

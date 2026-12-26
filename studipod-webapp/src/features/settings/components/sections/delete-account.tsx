@@ -14,7 +14,7 @@ import {
   type DeactivationRequest,
 } from '../../api';
 import { useCancelDeactivation, useDeactivation } from '../../hooks/use-deactivation';
-import { formatDay } from '../../lib/sample-settings';
+import { formatDay } from '../../lib/settings-model';
 import { settingsHref } from '../../lib/sections';
 import { DeleteAccountDialog } from '../dialogs/delete-account-dialog';
 import { Popup, PopupForm } from '../dialogs/popup';

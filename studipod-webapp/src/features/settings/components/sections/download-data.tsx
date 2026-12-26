@@ -11,12 +11,7 @@ import { cn } from '@/lib/utilities/cn';
 import { ACCOUNT_ERROR_CODES as CODES, type DataExport } from '../../api/account';
 import { useAccount, useDataExport, useRequestDataExport } from '../../hooks/use-account';
 import { clock, formatBytes, formatWhen } from '../../lib/account-format';
-import {
-  EXPORT_LINK_DAYS,
-  addDays,
-  formatDay,
-  type SettingsPreview,
-} from '../../lib/sample-settings';
+import { formatDay } from '../../lib/settings-model';
 import { useSettingsStore } from '../../lib/settings-store';
 import { Note, SettingsCard, SettingsSkeleton, useSettingsToast } from '../settings-ui';
 import { LoadFailed } from './load-failed';
@@ -26,26 +21,12 @@ const ITEMS = ['account', 'partners', 'sessions', 'messages', 'other'] as const;
 /** The name the file downloads under (the server sets the same). */
 export const EXPORT_FILE_NAME = 'studipod-data.json';
 
-/** `?preview=ready`: the design's ready file, whatever the account holds. */
-function readyPreview(now: Date): DataExport {
-  return {
-    status: 'ready',
-    requestedAt: now.toISOString(),
-    readyAt: now.toISOString(),
-    expiresAt: addDays(now, EXPORT_LINK_DAYS).toISOString(),
-    sizeBytes: 4_404_019,
-    nextRequestAt: addDays(now, 1).toISOString(),
-    download: { url: 'about:blank', expiresAt: now.toISOString() },
-  };
-}
-
 /**
  * Download your data (design "Settings — download your data"): what the file holds, then
  * Request my data (once a day). The file is built in the background and a link that lasts
- * 7 days is emailed; while it is ready it also downloads from here. `?preview=ready` shows
- * the ready file.
+ * 7 days is emailed; while it is ready it also downloads from here.
  */
-export function DownloadData({ preview }: { preview: SettingsPreview }) {
+export function DownloadData() {
   const t = useTranslations('Settings.Data');
   const titleId = useId();
   const exportState = useDataExport();
@@ -66,9 +47,7 @@ export function DownloadData({ preview }: { preview: SettingsPreview }) {
       </ul>
       <p className="text-body-sm text-fg-secondary">{t('format')}</p>
 
-      {preview === 'ready' ? (
-        <ExportStatus state={readyPreview(new Date())} />
-      ) : exportState.isPending ? (
+      {exportState.isPending ? (
         <SettingsSkeleton />
       ) : exportState.isError ? (
         <LoadFailed onRetry={() => void exportState.refetch()} />

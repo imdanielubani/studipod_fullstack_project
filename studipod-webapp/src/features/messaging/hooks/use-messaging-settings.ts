@@ -4,19 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { partnersKeys } from '@/features/matching/hooks/use-partners';
 
-import { messagesSource, type MessagePolicy, type MessagingSettings } from '../api';
+import type { MessagePolicy, MessagingSettings } from '../api';
 import { messagesApi, messagesKeys } from './use-messages';
 
 const settingsKey = [...messagesKeys.all, 'settings'] as const;
-/** With the built-in sample the settings stay on this device. */
-const IS_SAMPLE = messagesSource() === 'sample';
 
 export type MessagingSettingsState = {
-  /** The saved online status setting; null until it has loaded (or with the sample). */
+  /** The saved online status setting; null until it has loaded. */
   showOnline: boolean | null;
-  /** Read receipts ("Seen"); null until it has loaded (or with the sample). */
+  /** Read receipts ("Seen"); null until it has loaded. */
   readReceipts: boolean | null;
-  /** Who can send you a message request; null until it has loaded (or with the sample). */
+  /** Who can send you a message request; null until it has loaded. */
   whoCanMessage: MessagePolicy | null;
   /** Saves a change; resolves false when it couldn't be saved (the control goes back). */
   save: (change: Partial<MessagingSettings>) => Promise<boolean>;
@@ -34,7 +32,6 @@ export function useMessagingSettings(): MessagingSettingsState {
   const query = useQuery({
     queryKey: settingsKey,
     queryFn: async () => (await messagesApi()).presenceSettings(),
-    enabled: !IS_SAMPLE,
     retry: 1,
   });
   const mutation = useMutation({
@@ -65,11 +62,10 @@ export function useMessagingSettings(): MessagingSettingsState {
   });
 
   return {
-    showOnline: IS_SAMPLE ? null : (query.data?.showOnline ?? null),
-    readReceipts: IS_SAMPLE ? null : (query.data?.readReceipts ?? null),
-    whoCanMessage: IS_SAMPLE ? null : (query.data?.whoCanMessage ?? null),
+    showOnline: query.data?.showOnline ?? null,
+    readReceipts: query.data?.readReceipts ?? null,
+    whoCanMessage: query.data?.whoCanMessage ?? null,
     save: async (change) => {
-      if (IS_SAMPLE) return true;
       try {
         await mutation.mutateAsync(change);
         return true;

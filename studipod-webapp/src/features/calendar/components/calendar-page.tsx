@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 import { PAGE_TITLE, PageIntroIcon } from '@/components/layout/page-intro';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -25,7 +25,6 @@ import {
 } from '../lib/calendar-events';
 import { nextExamDay, type CalendarExams } from '../lib/calendar-exams';
 import { rangeLabels, stepDate } from '../lib/calendar-nav';
-import { useCalendarStore } from '../lib/calendar-store';
 import { useCalendarExams } from '../lib/use-calendar-exams';
 import { useCalendarTimezones } from '../lib/use-calendar-timezones';
 import { useGoogleSync } from '../lib/use-google-sync';
@@ -33,10 +32,8 @@ import {
   CALENDAR_ROUTES,
   CALENDAR_VIEWS,
   DEFAULT_VIEW,
-  initialDateFor,
-  type CalendarPreview,
   type CalendarView,
-} from '../lib/sample-calendar';
+} from '../lib/calendar-config';
 import { CALENDAR_CARD } from './calendar-bits';
 import {
   CalendarError,
@@ -53,19 +50,15 @@ import { useSyncFlow } from './sync-dialogs';
 import { CALENDAR_SHORTCUTS, useCalendarShortcuts } from './use-calendar-shortcuts';
 import { DAY_LAYOUT, TimeGrid, WEEK_LAYOUT } from './time-grid';
 
-/** How long the sample "loading" lasts after Try again. */
-const RETRY_LOADING_MS = 900;
-
 /** Phones open on the month with its agenda, as designed. */
 const PHONE_DEFAULT_VIEW: CalendarView = 'month';
 
 export type LoadState = 'ready' | 'loading' | 'error';
 
 type CalendarPageProps = {
-  preview: CalendarPreview;
   /** Null when the address doesn't say: Week on tablet and desktop, Month on phones. */
   initialView: CalendarView | null;
-  /** Null when the address doesn't say: today (or the empty preview's week). */
+  /** Null when the address doesn't say: today. */
   initialDate: IsoDate | null;
 };
 
@@ -73,9 +66,9 @@ type CalendarPageProps = {
  * Calendar (design 18): Day, Week (default) and Month views of your sessions and exam days,
  * a session's details beside it, Google Calendar sync and a second timezone. Tablet and
  * desktop put the small month and the cards beside the calendar (below it until 1280px);
- * phones get their own layout (see PhoneCalendar). UI only, on the Sessions sample data.
+ * phones get their own layout (see PhoneCalendar). Sessions come from the shared Sessions store.
  */
-export function CalendarPage({ preview, initialView, initialDate }: CalendarPageProps) {
+export function CalendarPage({ initialView, initialDate }: CalendarPageProps) {
   const router = useRouter();
   const pathname = usePathname();
   const isWide = useMediaQuery(TABLET_UP);
@@ -84,36 +77,21 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
   // Today follows the device's clock; the page re-renders as the minute changes.
   const clock = useSessionsToday();
   const [chosenDate, setDate] = useState<IsoDate | null>(initialDate);
-  const date = chosenDate ?? initialDateFor(preview, null);
-  const [loadState, setLoadState] = useState<LoadState>(() => initialLoadState(preview));
+  const date = chosenDate ?? today();
   const [open, setOpen] = useState<OpenEvent | null>(null);
-  const applyPreview = useCalendarStore((state) => state.applyPreview);
   const upcoming = useSessionsStore((state) => state.upcoming);
   const history = useSessionsStore((state) => state.history);
   const sessionsStatus = useSessionsStore((state) => state.status);
   const retrySessions = useSessionsStore((state) => state.retry);
-  // With the API, its loading and error states lead unless `?preview=` asks for one.
-  const isLive = sessionsStatus !== 'sample' && preview === 'default';
-  let shownLoadState = loadState;
-  if (isLive && sessionsStatus === 'loading') shownLoadState = 'loading';
-  else if (isLive && sessionsStatus === 'error') shownLoadState = 'error';
+  const loadState: LoadState = sessionsStatus;
   const events = useMemo(
     () => buildEvents(upcoming, history),
-    // The sample sessions move with the date (see calendar-clock).
+    // The events are placed relative to today (see calendar-clock).
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [upcoming, history, clock.today],
   );
   const sync = useSyncFlow();
   const { onAction, dialogs } = useSessionActions();
-
-  // The design's sync states start the page connected, or with sync stopped.
-  useLayoutEffect(() => applyPreview(preview), [applyPreview, preview]);
-
-  useEffect(() => {
-    if (loadState !== 'loading' || preview === 'loading') return undefined;
-    const done = window.setTimeout(() => setLoadState('ready'), RETRY_LOADING_MS);
-    return () => window.clearTimeout(done);
-  }, [loadState, preview]);
 
   const go = useCallback(
     (nextView: CalendarView, nextDate: IsoDate) => {
@@ -143,11 +121,11 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
     view,
     date,
     events,
-    loadState: shownLoadState,
+    loadState,
     selectedId: open?.event.id ?? null,
     go,
     onSelect: select,
-    onRetry: () => (isLive && retrySessions ? retrySessions() : setLoadState('loading')),
+    onRetry: () => retrySessions?.(),
     onConnect: sync.openConnect,
     onOpenSettings: sync.openSettings,
   };
@@ -161,12 +139,6 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
       {sync.dialogs}
     </>
   );
-}
-
-function initialLoadState(preview: CalendarPreview): LoadState {
-  if (preview === 'loading') return 'loading';
-  if (preview === 'error') return 'error';
-  return 'ready';
 }
 
 export type CalendarViewProps = {

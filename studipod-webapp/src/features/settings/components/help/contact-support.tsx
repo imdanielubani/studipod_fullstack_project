@@ -17,30 +17,42 @@ import { loadSupportApi, type SupportContact } from '../../api';
 
 import {
   MESSAGE_MAX,
-  RELATED_SESSIONS,
-  SEND_ERROR_REFERENCE,
   SUBJECT_MAX,
   SUPPORT_TOPICS,
-  type SettingsPreview,
+  type Option,
   type SupportTopic,
-} from '../../lib/sample-settings';
+} from '../../lib/settings-model';
 import { HELP_ROOT } from '../../lib/sections';
 import { photoProblem } from '../sections/profile-photo';
 import { PhoneTitle, useAccountSummary } from '../settings-frame';
 import { Note, SettingsCard, useSettingsToast } from '../settings-ui';
 import { MyTickets } from './tickets/my-tickets';
 import { formatDatesInText } from '@/lib/utilities/date-text';
+import { hasPerson, personOf } from '@/features/sessions/lib/session-model';
+import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 
 type Draft = { topic: SupportTopic; session: string; subject: string; message: string };
 const EMPTY: Draft = { topic: 'video', session: 'none', subject: '', message: '' };
+
+/** The sessions it can be about: none, then your upcoming and past sessions, as listed. */
+function useRelatedSessions(): readonly Option[] {
+  const upcoming = useSessionsStore((state) => state.upcoming);
+  const history = useSessionsStore((state) => state.history);
+  const sessions = [...upcoming, ...history].map((session) => {
+    const partner = hasPerson(session.partnerId) ? personOf(session.partnerId).name : '';
+    const what = partner ? `${session.subject} with ${partner}` : session.subject;
+    return { id: session.id, label: `${what} · ${session.date}, ${session.start}` };
+  });
+  return [{ id: 'none', label: '' }, ...sessions];
+}
 
 /**
  * Contact support (design "Help — contact support"): topic, an optional related session,
  * subject and message, an optional screenshot and device details. Sending shows the ticket
  * number and returns to Help. My tickets lists what was sent before. A screenshot is attached once the ticket exists; if that
- * fails the message still counts as sent. `?preview=error` fails the first send.
+ * fails the message still counts as sent.
  */
-export function ContactSupport({ preview }: { preview: SettingsPreview }) {
+export function ContactSupport() {
   const t = useTranslations('Help.Contact');
   const th = useTranslations('Help');
   const tc = useTranslations('Settings.Common');
@@ -57,10 +69,10 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
   const [fileProblem, setFileProblem] = useState<'type' | 'size' | null>(null);
   const [includeDevice, setIncludeDevice] = useState(true);
   const [hasTried, setHasTried] = useState(false);
-  const [hasFailed, setHasFailed] = useState(false);
   /** Set when a send failed; holds the request reference when there is one. */
   const [failure, setFailure] = useState<{ reference: string | null } | null>(null);
   const isPlus = summary.planId === 'plus';
+  const relatedSessions = useRelatedSessions();
 
   const subjectError = draft.subject.trim() ? null : t('subjectRequired');
   const messageError = draft.message.trim() ? null : t('messageRequired');
@@ -70,13 +82,7 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
   const send = async () => {
     if (isBusy) return;
     setIsBusy(true);
-    if (preview === 'error' && !hasFailed) {
-      setHasFailed(true);
-      setFailure({ reference: SEND_ERROR_REFERENCE });
-      setIsBusy(false);
-      return;
-    }
-    const related = RELATED_SESSIONS.find((session) => session.id === draft.session);
+    const related = relatedSessions.find((session) => session.id === draft.session);
     try {
       const api = await loadSupportApi();
       const ticket = await api.createTicket({
@@ -181,7 +187,7 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
               placeholder={t('sessionNone')}
               sheetTitle={t('session')}
               closeLabel={tc('close')}
-              options={RELATED_SESSIONS.map((session) => ({
+              options={relatedSessions.map((session) => ({
                 value: session.id,
                 label: session.id === 'none' ? t('sessionNone') : formatDatesInText(session.label),
               }))}

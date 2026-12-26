@@ -23,7 +23,7 @@ import {
   type QuotedItem,
   type Reaction,
   type ThreadItem,
-} from '../lib/sample-messages';
+} from '../lib/message-model';
 import { formatDatesInText } from '@/lib/utilities/date-text';
 
 export const OVERLINE = 'text-[11px] leading-4 font-semibold tracking-[0.88px] uppercase';

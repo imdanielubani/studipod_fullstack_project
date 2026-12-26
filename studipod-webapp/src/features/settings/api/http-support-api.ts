@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { withAccessToken } from '@/features/authentication/api/session-request';
 import { apiBlobRequest, apiRequest } from '@/lib/api/http-client';
 
-import { SUPPORT_TOPICS } from '../lib/sample-settings';
+import { SUPPORT_TOPICS } from '../lib/settings-model';
 import type {
   SupportApi,
   SupportContact,

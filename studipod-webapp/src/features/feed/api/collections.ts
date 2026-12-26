@@ -4,8 +4,6 @@ import { ApiError } from '@/lib/api/api-error';
 import type { CollectionsApi } from './collections-contract';
 import { FEED_ERROR_CODES } from './contract';
 import { createHttpCollectionsApi } from './http-collections-api';
-import { feedSource } from './index';
-import { createSampleCollectionsApi } from './sample-collections-api';
 
 export * from './collections-contract';
 
@@ -23,26 +21,15 @@ function unavailableCollectionsApi(): CollectionsApi {
 
 let collectionsApi: CollectionsApi | null = null;
 
-/**
- * Collections for this environment: studipod-backend with an API URL, an in-memory store over
- * your sample posts in development without one (New, Edit and Delete work there too), and
- * unavailable in a production build without an API URL.
- */
+/** Collections from studipod-backend; unavailable in a build without an API URL. */
 export function getCollectionsApi(): CollectionsApi {
   if (collectionsApi) return collectionsApi;
-  const source = feedSource();
-  if (source === 'http') {
-    try {
-      const baseUrl = getApiBaseUrl();
-      collectionsApi = baseUrl ? createHttpCollectionsApi(baseUrl) : unavailableCollectionsApi();
-    } catch {
-      // A malformed API URL is a build mistake (next build also refuses it): fail closed.
-      collectionsApi = unavailableCollectionsApi();
-    }
-  } else if (source === 'unavailable') {
+  try {
+    const baseUrl = getApiBaseUrl();
+    collectionsApi = baseUrl ? createHttpCollectionsApi(baseUrl) : unavailableCollectionsApi();
+  } catch {
+    // A malformed API URL is a build mistake (next build also refuses it): fail closed.
     collectionsApi = unavailableCollectionsApi();
-  } else {
-    collectionsApi = createSampleCollectionsApi();
   }
   return collectionsApi;
 }

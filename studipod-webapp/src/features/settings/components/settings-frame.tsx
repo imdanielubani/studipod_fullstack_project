@@ -29,17 +29,19 @@ import { SettingsPanel, ToneBadge } from './settings-panel';
 
 const OVERLINE = 'text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-tertiary uppercase';
 
-/** Who is signed in, for the page header ("Daniel Ubani · email · Free plan"). */
+/** Who is signed in, for the page header ("Name · email · Free plan"). */
 export function useAccountSummary() {
   const t = useTranslations('Settings');
   const data = useShellData();
   const personal = useSettingsStore((state) => state.personal);
-  const name = `${personal.firstName} ${personal.lastName}`.trim();
+  // The session's name until Settings has seeded its copy (pages outside Settings too).
+  const name = `${personal.firstName} ${personal.lastName}`.trim() || data.user?.name || '';
+  const firstName = personal.firstName || name.split(' ')[0] || '';
   const email = personal.email || data.user?.email || '';
   // The plan's own name from the billing API ("Plus plan"), the session's until it answers.
   const planName = data.billing?.planName ?? null;
   const plan = planName ? t('planNamed', { plan: planName }) : t(`plans.${data.plan}`);
-  return { name, firstName: personal.firstName, email, plan, planId: data.plan, planName };
+  return { name, firstName, email, plan, planId: data.plan, planName };
 }
 
 /** From here the side menu shows, stays still and only the setting beside it scrolls. */

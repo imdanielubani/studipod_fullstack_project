@@ -1,4 +1,4 @@
-import { personOf, type HistoryOutcome, type PastSession } from '../../lib/sample-sessions';
+import { personOf, type HistoryOutcome, type PastSession } from '../../lib/session-model';
 
 export const HISTORY_FILTERS = ['all', 'completed', 'cancelled', 'noShow', 'declined'] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];

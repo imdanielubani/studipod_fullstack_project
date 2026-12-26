@@ -1,5 +1,4 @@
 import { getApiBaseUrl } from '@/config/env';
-import { sessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 
 import { HOME_ERROR_CODES, type HomeApi } from './contract';
@@ -24,11 +23,6 @@ export function createUnavailableHomeApi(): HomeApi {
 }
 
 async function createHomeApi(): Promise<HomeApi> {
-  // Same rules as Sessions. NODE_ENV is inlined at build time: production never has the mock.
-  if (sessionsSource() === 'mock') {
-    const { createMockHomeApi } = await import('./mock-home-api');
-    return createMockHomeApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

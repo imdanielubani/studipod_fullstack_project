@@ -38,7 +38,7 @@ const { countShare } = await import('@/features/feed/components/post/share-overl
 const { PostMedia, isRemoteMedia } = await import('@/features/feed/components/post/post-media');
 const { useFeedCache } = await import('@/features/feed/lib/feed-cache');
 const { useFeedStore } = await import('@/features/feed/lib/feed-store');
-const { FEED_POSTS, ME_ID } = await import('@/features/feed/lib/sample-feed');
+const { FEED_POSTS, ME_ID } = await import('../../../support/fixtures/feed/sample-feed');
 
 const POST = FEED_POSTS[0]!;
 const INITIAL_FEED = useFeedStore.getState();

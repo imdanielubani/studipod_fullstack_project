@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utilities/cn';
 
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedPost } from '../../lib/types';
 import { FeedAvatar } from '../feed-avatar';
 

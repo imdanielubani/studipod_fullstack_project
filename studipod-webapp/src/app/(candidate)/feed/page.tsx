@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metaTitle') };
 }
 
-/** `/feed` (design 20B · Feed): the Feed home; `?preview=` shows a state from the design. */
+/** `/feed` (design 20B · Feed): the Feed home. */
 export default function FeedPage() {
   return (
     <PageTransition>

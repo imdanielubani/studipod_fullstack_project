@@ -1,4 +1,4 @@
-import type { PastSession } from '@/features/sessions/lib/sample-sessions';
+import type { PastSession } from '@/features/sessions/lib/session-model';
 
 /**
  * Home's "How was your session with …?" prompt. It asks about the most recent completed

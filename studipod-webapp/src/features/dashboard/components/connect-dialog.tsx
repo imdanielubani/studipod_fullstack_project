@@ -29,7 +29,7 @@ type ConnectDialogProps = {
   onCancel: () => void;
   /** The note and up to three of your study times (both optional). */
   onSend: (partner: HomePartner, message: string, times: StudyTime[]) => void;
-  /** Offer "Suggest times" (real people only: the sample Home has nobody to ask about). */
+  /** Offer "Suggest times" (needs the person's shared study times). */
   suggestsTimes?: boolean;
 };
 

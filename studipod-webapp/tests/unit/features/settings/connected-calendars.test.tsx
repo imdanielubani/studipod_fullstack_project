@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountApi, CalendarConnection } from '@/features/settings/api/account';
-import { createMockAccountApi } from '@/features/settings/api/account/mock-account-api';
+import { createMockAccountApi } from '../../../support/mocks/settings/mock-account-api';
 import { ConnectedAccounts } from '@/features/settings/components/sections/connected-accounts';
 import { providerPage } from '@/features/settings/hooks/use-account';
 import { messages } from '@/i18n/messages';

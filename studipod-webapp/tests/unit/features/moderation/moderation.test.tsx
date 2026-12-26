@@ -14,7 +14,7 @@ import {
   createHttpModerationApi,
   standingSchema,
 } from '@/features/moderation/api/http-moderation-api';
-import { createMockModerationApi } from '@/features/moderation/api/mock-moderation-api';
+import { createMockModerationApi } from '../../../support/mocks/moderation/mock-moderation-api';
 import { AccountStanding } from '@/features/moderation/components/account-standing';
 import { ModerationBanner } from '@/features/moderation/components/moderation-banner';
 import { messages } from '@/i18n/messages';
@@ -247,7 +247,7 @@ describe('appeal', () => {
     api.appeal.mockRejectedValue(
       new ApiError({ status: 409, code: MODERATION_ERROR_CODES.appealClosed, message: '' }),
     );
-    renderWith(<AccountStanding preview="default" />);
+    renderWith(<AccountStanding />);
     fireEvent.click(await screen.findByRole('button', { name: 'Appeal' }));
     const dialog = await screen.findByRole('dialog', { name: 'Appeal this decision' });
     fireEvent.change(within(dialog).getByLabelText('Why should we look at this again?'), {
@@ -262,7 +262,7 @@ describe('appeal', () => {
 
 describe('Account standing', () => {
   it('lists decisions with their state and your reports’ outcomes', async () => {
-    renderWith(<AccountStanding preview="default" />);
+    renderWith(<AccountStanding />);
     expect(await screen.findByText('Messaging paused')).toBeTruthy();
     expect(screen.getByText('Until Sat 19 Dec')).toBeTruthy();
     expect(screen.getByText('We reviewed a report you sent and took action.')).toBeTruthy();
@@ -281,7 +281,7 @@ describe('Account standing', () => {
         ],
       }),
     );
-    renderWith(<AccountStanding preview="default" />);
+    renderWith(<AccountStanding />);
     expect(await screen.findByText('Appeal under review')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
   });
@@ -302,14 +302,14 @@ describe('Account standing', () => {
         ],
       }),
     );
-    renderWith(<AccountStanding preview="default" />);
+    renderWith(<AccountStanding />);
     expect(await screen.findByText('Decision changed')).toBeTruthy();
     expect(screen.queryByText('Until Sat 19 Dec')).toBeNull();
   });
 
   it('says the account is in good standing', async () => {
     api.standing.mockResolvedValue({ restriction: null, notices: [], reportUpdates: [] });
-    renderWith(<AccountStanding preview="default" />);
+    renderWith(<AccountStanding />);
     expect(await screen.findByText('Your account is in good standing')).toBeTruthy();
     expect(screen.getByText('No updates on reports you sent in the last 30 days.')).toBeTruthy();
   });

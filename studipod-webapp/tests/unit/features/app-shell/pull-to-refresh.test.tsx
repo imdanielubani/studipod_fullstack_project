@@ -11,9 +11,11 @@ import {
   PULL_TRIGGER,
   pullDistance,
 } from '@/features/app-shell/lib/pull-to-refresh';
-import { SAMPLE_SHELL_DATA, type ShellData } from '@/features/app-shell/lib/shell-data';
+import type { ShellData } from '@/features/app-shell/lib/shell-data';
 import type * as PullModule from '@/features/app-shell/lib/pull-to-refresh';
 import { messages } from '@/i18n/messages';
+
+import { SAMPLE_SHELL_DATA } from '../../../support/fixtures/shell-data';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),

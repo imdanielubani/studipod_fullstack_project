@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HomeDashboard } from '@/features/dashboard/components/home-dashboard';
 import { NextSessionCard } from '@/features/dashboard/components/next-session-card';
 import { HomeRatePrompt } from '@/features/dashboard/components/rate-session-card';
 import {
@@ -13,9 +12,9 @@ import {
   rateDismissedKey,
   sessionToRate,
 } from '@/features/dashboard/lib/rate-prompt';
-import { nextSession, parseHomePreview } from '@/features/dashboard/lib/sample-home';
-import { SAMPLE_HISTORY } from '@/features/sessions/lib/sample-history';
-import { UPCOMING_SESSIONS, type PastSession } from '@/features/sessions/lib/sample-sessions';
+import { nextSession } from '@/features/dashboard/lib/home-model';
+import { type PastSession } from '@/features/sessions/lib/session-model';
+import { seedSampleSessions, UPCOMING_SESSIONS } from '../../../support/fixtures/sessions';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 
@@ -66,6 +65,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
   useSessionsStore.getState().reset();
+  seedSampleSessions();
 });
 
 afterEach(() => {
@@ -75,7 +75,7 @@ afterEach(() => {
 describe('Join on Your next session', () => {
   it('opens the session and records the room join, as on Sessions', () => {
     const now = new Date(2026, 10, 26, 18, 52);
-    const next = nextSession(UPCOMING_SESSIONS, now, 'default');
+    const next = nextSession(UPCOMING_SESSIONS, now);
     expect(next?.timing.join).toBe('open');
     render(wrap(<NextSessionCard status="session" next={next} onRetry={() => undefined} />));
     const join = within(screen.getByRole('region', { name: 'Your next session' })).getByRole(
@@ -91,7 +91,7 @@ describe('Join on Your next session', () => {
   });
 
   it('records nothing while Join is still locked', () => {
-    const next = nextSession(UPCOMING_SESSIONS, new Date(2026, 10, 26, 16, 45), 'default');
+    const next = nextSession(UPCOMING_SESSIONS, new Date(2026, 10, 26, 16, 45));
     render(wrap(<NextSessionCard status="session" next={next} onRetry={() => undefined} />));
     const join = screen.getByRole('button', { name: /Join/ });
     expect(join).toHaveProperty('disabled', true);
@@ -135,15 +135,11 @@ describe('the rating prompt rules', () => {
     expect(window.localStorage.getItem(rateDismissedKey('h1'))).toBe('1');
     expect(isRateDismissed('h2')).toBe(false);
   });
-
-  it('knows the rate preview', () => {
-    expect(parseHomePreview('rate')).toBe('rate');
-  });
 });
 
 describe('the rating prompt on Home', () => {
   it('asks to rate the session with the partner’s full name and links to feedback', () => {
-    render(wrap(<HomeRatePrompt mode="live" />));
+    render(wrap(<HomeRatePrompt />));
     const prompt = screen.getByRole('region', {
       name: 'How was your session with Rahul Patel?',
     });
@@ -154,7 +150,7 @@ describe('the rating prompt on Home', () => {
   });
 
   it('hides once dismissed, and stays hidden after a reload', () => {
-    const { unmount } = render(wrap(<HomeRatePrompt mode="live" />));
+    const { unmount } = render(wrap(<HomeRatePrompt />));
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Hide the reminder to rate your session with Rahul Patel',
@@ -163,7 +159,7 @@ describe('the rating prompt on Home', () => {
     expect(screen.queryByRole('region', { name: /How was your session/ })).toBeNull();
     expect(isRateDismissed('h1')).toBe(true);
     unmount();
-    render(wrap(<HomeRatePrompt mode="live" />));
+    render(wrap(<HomeRatePrompt />));
     expect(screen.queryByRole('region', { name: /How was your session/ })).toBeNull();
   });
 
@@ -180,7 +176,7 @@ describe('the rating prompt on Home', () => {
         ],
       }),
     );
-    const { unmount } = render(wrap(<HomeRatePrompt mode="live" />));
+    const { unmount } = render(wrap(<HomeRatePrompt />));
     expect(screen.getByRole('link', { name: 'Rate session' }).getAttribute('href')).toBe(
       '/sessions/newest/feedback',
     );
@@ -191,7 +187,7 @@ describe('the rating prompt on Home', () => {
     expect(screen.getByText(/You can rate it until Sat 28 Nov/)).toBeTruthy();
     // After a reload the put-away session stays away and the older one is still asked about.
     unmount();
-    render(wrap(<HomeRatePrompt mode="live" />));
+    render(wrap(<HomeRatePrompt />));
     expect(screen.getByRole('link', { name: 'Rate session' }).getAttribute('href')).toBe(
       '/sessions/older/feedback',
     );
@@ -200,7 +196,7 @@ describe('the rating prompt on Home', () => {
   });
 
   it('goes once the rating is given', () => {
-    render(wrap(<HomeRatePrompt mode="live" />));
+    render(wrap(<HomeRatePrompt />));
     expect(screen.getByRole('link', { name: 'Rate session' })).toBeTruthy();
     act(() => useSessionsStore.getState().setFeedback('h1', { status: 'given', rating: 5 }));
     expect(screen.queryByRole('link', { name: 'Rate session' })).toBeNull();
@@ -208,29 +204,7 @@ describe('the rating prompt on Home', () => {
 
   it('shows nothing without a session to rate', () => {
     act(() => useSessionsStore.setState({ history: [] }));
-    render(wrap(<HomeRatePrompt mode="live" />));
-    expect(screen.queryByRole('region', { name: /How was your session/ })).toBeNull();
-  });
-
-  it('always shows in the rate preview and saves nothing', () => {
-    dismissRate(SAMPLE_HISTORY[0]?.id ?? '');
-    useSessionsStore.setState({ history: [] });
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    vi.setSystemTime(new Date(2026, 10, 26, 16, 45));
-    render(wrap(<HomeDashboard preview="rate" />));
-    expect(
-      screen.getByRole('region', { name: 'How was your session with Rahul Patel?' }),
-    ).toBeTruthy();
-    window.localStorage.clear();
-    fireEvent.click(screen.getByRole('button', { name: /Hide the reminder/ }));
-    expect(screen.queryByRole('region', { name: /How was your session/ })).toBeNull();
-    expect(window.localStorage.length).toBe(0);
-  });
-
-  it('is left out of the other previews', () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    vi.setSystemTime(new Date(2026, 10, 26, 16, 45));
-    render(wrap(<HomeDashboard preview="new" />));
+    render(wrap(<HomeRatePrompt />));
     expect(screen.queryByRole('region', { name: /How was your session/ })).toBeNull();
   });
 });

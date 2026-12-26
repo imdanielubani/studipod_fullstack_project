@@ -8,10 +8,11 @@ import type * as FeedApiModule from '@/features/feed/api';
 import type { ApiPerson, ApiPost, FeedApi } from '@/features/feed/api';
 import type * as CollectionsModule from '@/features/feed/api/collections';
 import type { CollectionsApi } from '@/features/feed/api/collections-contract';
-import { createMockCollectionsApi } from '@/features/feed/api/mock-collections-api';
-import { createSampleCollectionsApi } from '@/features/feed/api/sample-collections-api';
+import { createMockCollectionsApi } from '../../../support/mocks/feed/mock-collections-api';
+import { createSampleCollectionsApi } from '../../../support/mocks/feed/sample-collections-api';
 import { messages } from '@/i18n/messages';
 import { ApiError, isApiError } from '@/lib/api/api-error';
+import { MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
 
 // Collections with the API: the Feed and collections calls go to these fakes. `live.on`
 // false runs them on the sample (the in-memory store over your own sample posts).
@@ -60,7 +61,7 @@ const { collectionProblem, titleProblem } =
 const { toCollection } = await import('@/features/feed/hooks/use-collection-queries');
 const { useFeedCache } = await import('@/features/feed/lib/feed-cache');
 const { useFeedStore } = await import('@/features/feed/lib/feed-store');
-const { postsBy } = await import('@/features/feed/lib/sample-feed');
+const { postsBy } = await import('../../../support/fixtures/feed/sample-feed');
 
 const ME = 'u-me';
 const CHIDI = 'u-chidi';
@@ -160,6 +161,8 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
 }
 
 beforeEach(() => {
+  seedSampleFeed();
+  useFeedStore.setState({ myPosts: MY_POSTS });
   live.on = true;
   holder.api = freshApi();
   feed.personPosts.mockReset();
@@ -403,24 +406,6 @@ describe('collections on the sample', () => {
     useFeedStore.setState({ deleted: { ...useFeedStore.getState().deleted, [post.id]: true } });
     expect((await api.collection(made.id)).collection.postCount).toBe(0);
     useFeedStore.setState({ deleted: {} });
-  });
-
-  it('shows New on your row and makes a collection from your sample posts', async () => {
-    renderWith(<LiveCollectionsRow personId="me" />);
-    expect(await screen.findByRole('link', { name: 'Open the Reels collection' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'New collection' }));
-    const dialog = await screen.findByRole('dialog', { name: 'New collection' });
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Mock orals' } });
-    const tiles = await within(dialog).findAllByRole('checkbox');
-    // Your posts made this visit, then your older ones.
-    const own = new Set([...useFeedStore.getState().myPosts, ...myPosts()].map((post) => post.id));
-    expect(tiles.length).toBe(own.size);
-    fireEvent.click(tiles[0]!);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
-    expect(
-      await screen.findByRole('link', { name: 'Open the Mock orals collection' }),
-    ).toBeTruthy();
-    expect(feed.personPosts).not.toHaveBeenCalled();
   });
 
   it('opens your sample collection with Edit and Delete', async () => {

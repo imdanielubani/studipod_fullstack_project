@@ -4,16 +4,17 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createSampleStoriesApi } from '@/features/feed/api/sample-stories-api';
+import { createSampleStoriesApi } from '../../../support/mocks/feed/sample-stories-api';
 import { resetStoriesApi } from '@/features/feed/api/stories';
 import { FeedOverlayHost } from '@/features/feed/components/feed-overlay-host';
 import { StoryViewerOverlay } from '@/features/feed/components/stories/story-viewer';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
-import { findPost } from '@/features/feed/lib/sample-feed';
+import { findPost } from '../../../support/fixtures/feed/sample-feed';
 import { useStoryUi } from '@/features/feed/lib/story-ui-store';
 import type { FeedPost } from '@/features/feed/lib/types';
 import { messages } from '@/i18n/messages';
+import { MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
 
 vi.mock('@/components/ui/toast', () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() },
@@ -73,6 +74,8 @@ class OnScreenObserver {
 let viewport: FakeViewport;
 
 beforeEach(() => {
+  seedSampleFeed();
+  useFeedStore.setState({ myPosts: MY_POSTS });
   paused.clear();
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (

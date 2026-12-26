@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ReelOptions } from '@/features/feed/components/reels/reel-options';
-import { DISCOVER_REELS } from '@/features/feed/lib/sample-feed';
+import { DISCOVER_REELS } from '../../../support/fixtures/feed/sample-feed';
 import { messages } from '@/i18n/messages';
 
 vi.mock('next/navigation', () => ({

@@ -27,12 +27,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 const searchMock = vi.fn<(request: SearchRequest, signal?: AbortSignal) => Promise<RemoteSearch>>();
-let live = true;
 vi.mock('@/features/app-shell/api/search-api', async (importOriginal) => {
   const actual = await importOriginal<typeof SearchApiModule>();
   return {
     ...actual,
-    isSearchLive: () => live,
     loadSearchApi: () => ({ search: searchMock }),
   };
 });
@@ -124,7 +122,6 @@ const POST_ITEM = {
 };
 
 beforeEach(() => {
-  live = true;
   push.mockClear();
   searchMock.mockReset();
   helpSearchMock.mockReset().mockResolvedValue({ query: '', items: [], total: 0 });
@@ -325,36 +322,6 @@ describe('useGlobalSearch', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     await waitFor(() => expect(helpSearchMock).toHaveBeenCalled());
     expect(result.current.results.map((row) => row.section)).toEqual(['people', 'chats']);
-  });
-
-  it('finds the fixed Help articles in sample mode', () => {
-    live = false;
-    const { result } = renderHook(() => useGlobalSearch('video session pause'), { wrapper });
-    expect(result.current.results.find((row) => row.section === 'help')).toMatchObject({
-      id: 'help-video-pause',
-      href: '/help/articles/video-pause',
-    });
-    expect(helpSearchMock).not.toHaveBeenCalled();
-  });
-
-  it('searches the built-in examples without the API, as before', () => {
-    live = false;
-    const { result } = renderHook(() => useGlobalSearch('pharm'), { wrapper });
-    expect(result.current.status).toBe('ready');
-    expect(result.current.results.map((row) => row.id)).toEqual([
-      'p-sk',
-      'p-mt',
-      'g-pharm',
-      'r-soe',
-      'a-book',
-    ]);
-    expect(searchMock).not.toHaveBeenCalled();
-    const { result: availability } = renderHook(() => useGlobalSearch('availability'), {
-      wrapper,
-    });
-    expect(
-      availability.current.results.filter((row) => row.label === 'Add availability'),
-    ).toHaveLength(1);
   });
 });
 

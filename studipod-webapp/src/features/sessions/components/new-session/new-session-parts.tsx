@@ -7,11 +7,11 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import type { UpcomingSession } from '../../lib/sample-sessions';
+import type { UpcomingSession } from '../../lib/session-model';
 import { CARD } from '../session-bits';
+import { useExamChoices } from './details-step';
 import {
   chosenTime,
-  EXAM_GROUP,
   inviteesOf,
   NEW_SESSION_STEPS,
   type NewSessionDraft,
@@ -113,12 +113,13 @@ export function SessionSummary({
   const t = useTranslations('Sessions.newSession.summary');
   const tDetails = useTranslations('Sessions.newSession.details');
   const { people } = namesOf(draft, 'name');
+  const { group } = useExamChoices(draft.exam);
   const time = chosenTime(draft);
   const notChosen = <span className="font-normal text-fg-tertiary">{t('notChosen')}</span>;
 
   const visibility = {
     private: t('private'),
-    group: t('group', { group: EXAM_GROUP }),
+    group: t('group', { group }),
     open: t('open', { exam: draft.exam }),
   }[draft.visibility];
 

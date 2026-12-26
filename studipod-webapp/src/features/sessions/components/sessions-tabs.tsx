@@ -5,7 +5,7 @@ import type { KeyboardEvent } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
 
-import { SESSIONS_TABS, type SessionsTab } from '../lib/sample-sessions';
+import { SESSIONS_TABS, type SessionsTab } from '../lib/session-model';
 
 type SessionsTabsProps = {
   value: SessionsTab;

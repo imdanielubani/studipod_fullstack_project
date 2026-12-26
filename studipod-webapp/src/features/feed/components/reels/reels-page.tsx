@@ -17,7 +17,6 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useKeyboardInset, useVisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { useFeedPostQuery } from '../../hooks/use-feed-queries';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
@@ -28,7 +27,7 @@ import { isBackdropClick, VIEWER_CONTENT } from '../backdrop-close';
 import { focusVisibleCommentInput, ReelCommentInput, type ReplyTarget } from './reel-comment-input';
 import { ReelCommentsPanel } from './reel-comments-panel';
 import { ScreenButton } from './reel-controls';
-import { clampIndex, isReelVisible, type ReelsPreview, type ReelsTab } from './reel-data';
+import { clampIndex, isReelVisible, type ReelsTab } from './reel-data';
 import { usePresence, useReelComments } from './reel-hooks';
 import { useTabReels, type ReelsLoad } from './reel-live';
 import { ReelOptions } from './reel-options';
@@ -39,7 +38,6 @@ import { ReelsTopBar } from './reels-top-bar';
 
 type ReelsPageProps = {
   tab: ReelsTab;
-  preview: ReelsPreview;
   /** Opened from a copied link: start at this reel. */
   startReelId?: string;
   /**
@@ -51,8 +49,6 @@ type ReelsPageProps = {
 
 type Status = 'loading' | 'error' | 'ready';
 
-/** How long "Try again" shows the loading state before the sample reels appear. */
-const RETRY_MS = 300;
 /** One wheel gesture moves one reel; events closer together than this belong to it. */
 const WHEEL_GAP_MS = 300;
 const COMMENTS_EXIT_MS = 150;
@@ -63,29 +59,19 @@ type VisibleReels = ReelsLoad & {
 };
 
 /**
- * The reels the list shows, without hidden ones; the empty previews show none. With the API,
- * a copied link to a reel that isn't in this list puts that reel first.
+ * The reels the list shows, without hidden ones. A copied link to a reel that isn't in this
+ * list puts that reel first.
  */
-function useVisibleReels(
-  tab: ReelsTab,
-  preview: ReelsPreview,
-  startReelId: string | undefined,
-): VisibleReels {
+function useVisibleReels(tab: ReelsTab, startReelId: string | undefined): VisibleReels {
   const notInterested = useFeedStore((state) => state.notInterested);
   const reported = useFeedStore((state) => state.reported);
   const muted = useFeedStore((state) => state.muted);
   const blocked = useFeedStore((state) => state.blocked);
   const list = useTabReels(tab);
   const isInList = list.reels.some((reel) => reel.id === startReelId);
-  const needsLinked = isFeedLive() && !!startReelId && list.status === 'ready' && !isInList;
+  const needsLinked = !!startReelId && list.status === 'ready' && !isInList;
   const linkedQuery = useFeedPostQuery(startReelId ?? '', needsLinked);
   const linked = useFeedCache((state) => (startReelId ? state.reels[startReelId] : undefined));
-  if (
-    (tab === 'forYou' && preview === 'empty') ||
-    (tab === 'partners' && preview === 'partnersEmpty')
-  ) {
-    return { ...list, reels: [] };
-  }
   const all = needsLinked && linked ? [linked, ...list.reels] : list.reels;
   const status = needsLinked && linkedQuery.isPending ? 'loading' : list.status;
   return {
@@ -106,18 +92,14 @@ function useVisibleReels(
  * top of the keyboard while the reel stays behind it). On tablets and desktops, clicking the
  * dark background around the reel closes Reels, like the X.
  */
-export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPageProps) {
+export function ReelsPage({ tab, startReelId, focusCommentId }: ReelsPageProps) {
   const t = useTranslations('Feed.Reels');
   const router = useRouter();
   const panelId = useId();
   const openOverlay = useFeedUi((state) => state.open);
-  const visible = useVisibleReels(tab, preview, startReelId);
+  const visible = useVisibleReels(tab, startReelId);
   const { reels } = visible;
-  const [sampleStatus, setStatus] = useState<Status>(() =>
-    preview === 'loading' ? 'loading' : preview === 'error' ? 'error' : 'ready',
-  );
-  // The sample's states follow ?preview=; the API's follow the request.
-  const status: Status = isFeedLive() ? visible.status : sampleStatus;
+  const status: Status = visible.status;
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.max(
       0,
@@ -136,7 +118,7 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
     );
   }
   const [isPaused, setIsPaused] = useState(false);
-  const [isCommentsOpen, setIsCommentsOpen] = useState(preview === 'noComments');
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [optionsReel, setOptionsReel] = useState<FeedReel | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -161,20 +143,9 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
     setHasOpenedLinkedComments(true);
     setIsCommentsOpen(true);
   }
-  const hasNoSampleComments = preview === 'noComments';
-  const { threads, total, load } = useReelComments(
-    activeReel ?? EMPTY_REEL,
-    hasNoSampleComments,
-    comments.isMounted,
-  );
+  const { threads, total, load } = useReelComments(activeReel ?? EMPTY_REEL, comments.isMounted);
 
-  useEffect(() => {
-    if (isFeedLive() || sampleStatus !== 'loading' || preview === 'loading') return undefined;
-    const timer = window.setTimeout(() => setStatus('ready'), RETRY_MS);
-    return () => window.clearTimeout(timer);
-  }, [sampleStatus, preview]);
-
-  const retry = () => (isFeedLive() ? visible.retry() : setStatus('loading'));
+  const retry = () => visible.retry();
 
   const close = () => router.push(FEED_ROUTES.feed);
 
@@ -417,7 +388,6 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
                     isPaused={isPaused}
                     onTogglePause={isShrunk ? closeComments : () => setIsPaused((value) => !value)}
                     isPartner={tab === 'partners'}
-                    hasNoSampleComments={hasNoSampleComments}
                     isCommentsOpen={comments.isMounted}
                     isShrunk={isShrunk}
                     onOpenComments={() => setIsCommentsOpen(true)}

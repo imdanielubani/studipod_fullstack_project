@@ -20,11 +20,10 @@ import {
   gmtOffset,
   hasDaylightSaving,
   isoDay,
-  parseSettingsPreview,
   PHOTO_MAX_BYTES,
   professionsFor,
   timezonesOf,
-} from '@/features/settings/lib/sample-settings';
+} from '@/features/settings/lib/settings-model';
 import {
   activeMenuItem,
   menuItem,
@@ -94,13 +93,6 @@ describe('settings sections', () => {
     expect(isTermsDocument('privacy')).toBe(true);
     expect(isTermsDocument('secret')).toBe(false);
     expect(termsDocumentHref('cookies')).toBe('/settings/terms/cookies');
-  });
-
-  it('falls back to the default preview for unknown values', () => {
-    expect(parseSettingsPreview('error')).toBe('error');
-    expect(parseSettingsPreview(['ready'])).toBe('ready');
-    expect(parseSettingsPreview('nonsense')).toBe('default');
-    expect(parseSettingsPreview(undefined)).toBe('default');
   });
 });
 
@@ -224,7 +216,7 @@ describe('settings store', () => {
     expect(after.privacy.showOnline).toBe(false);
     expect(after.privacy).not.toBe(before.privacy);
     expect(before.privacy.showOnline).toBe(true);
-    expect(after.profile).toBe(before.profile);
+    expect(after.personal).toBe(before.personal);
   });
 
   it('takes the signed-in name and email once', () => {

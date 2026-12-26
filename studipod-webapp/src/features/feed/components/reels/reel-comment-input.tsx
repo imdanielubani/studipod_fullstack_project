@@ -9,17 +9,15 @@ import { FOCUS_WITHOUT_SCROLL } from '@/hooks/use-visual-viewport';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
-import { getFeedApi, isFeedLive } from '../../api';
+import { getFeedApi } from '../../api';
 import { peopleInComments, toComment } from '../../api/adapt';
 import { feedKeys } from '../../hooks/use-feed-queries';
 import { useFeedCache } from '../../lib/feed-cache';
-import { useFeedStore } from '../../lib/feed-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { FeedReel } from '../../lib/types';
 import { FeedAvatar } from '../feed-avatar';
 import { insertAtCursor, QuickEmojiRow } from '../quick-emoji-row';
 import { ON_DARK_FOCUS } from './reel-controls';
-import { replyKey } from './reel-data';
 import type { FeedComment } from '../../lib/types';
 
 /** Who a reply goes to: always a comment at the top of a thread. */
@@ -66,7 +64,6 @@ export function ReelCommentInput({
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
-  const addComment = useFeedStore((state) => state.addComment);
   const queryClient = useQueryClient();
   const [isSending, setIsSending] = useState(false);
   const author = feedPerson(reel.authorId);
@@ -103,20 +100,7 @@ export function ReelCommentInput({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canPost) return;
-    if (isFeedLive()) {
-      void sendLive(text.trim());
-      return;
-    }
-    const targetId = replyTarget ? replyKey(reel.id, replyTarget.commentId) : reel.id;
-    addComment(targetId, {
-      id: `${targetId}-mine-${Date.now()}`,
-      authorId: ME_ID,
-      text: text.trim(),
-      ago: 'now',
-      likeCount: 0,
-    });
-    setText('');
-    onPosted();
+    void sendLive(text.trim());
   };
 
   const addEmoji = (emoji: string) => {

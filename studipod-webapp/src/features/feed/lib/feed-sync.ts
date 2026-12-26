@@ -4,12 +4,12 @@ import type { ReportReason as PersonReportReason } from '@/features/matching/api
 import { isApiError } from '@/lib/api/api-error';
 
 import { apiId } from '../api/adapt';
-import { getFeedApi, isFeedLive, type FeedApi, type FeedReportReason } from '../api';
+import { getFeedApi, type FeedApi, type FeedReportReason } from '../api';
 
 /**
  * Sends what the candidate did in the Feed to studipod-backend. The stores change at once
  * (the screen never waits); if the server refuses, `undo` puts the screen back and a toast
- * says so. Does nothing while the Feed runs on the sample.
+ * says so.
  */
 
 const FAILED = "That didn't save. Check your connection and try again.";
@@ -26,7 +26,6 @@ function failed(error: unknown): void {
 }
 
 export function syncFeed(send: (api: FeedApi) => Promise<unknown>, undo?: () => void): void {
-  if (!isFeedLive()) return;
   send(getFeedApi()).catch((error: unknown) => {
     undo?.();
     failed(error);
@@ -69,7 +68,6 @@ function syncPartners(
   undo?: () => void,
   done?: () => void,
 ): void {
-  if (!isFeedLive()) return;
   loadPartnersApi()
     .then(send)
     .then(() => done?.())

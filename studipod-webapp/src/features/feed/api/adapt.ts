@@ -1,6 +1,6 @@
 import { useSessionStore } from '@/stores/session-store';
 
-import { ME_ID } from '../lib/sample-feed';
+import { ME_ID } from '../lib/feed-people';
 import type {
   AspectRatio,
   FeedComment,
@@ -16,7 +16,7 @@ import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
 /**
  * Turns Feed API views into what the screens show (lib/types.ts). The signed-in candidate is
- * always `me` (ME_ID) on screen, as in the sample, so every "is it mine" check works the same;
+ * always `me` (ME_ID) on screen, so every "is it mine" check works the same;
  * apiId turns it back into their real id for requests.
  */
 

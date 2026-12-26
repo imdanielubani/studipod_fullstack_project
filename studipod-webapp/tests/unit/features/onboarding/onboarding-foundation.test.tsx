@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OnboardingProgress } from '@/features/onboarding/api/contract';
-import { createMockOnboardingApi } from '@/features/onboarding/api/mock-onboarding-api';
+import { createMockOnboardingApi } from '../../../support/mocks/onboarding/mock-onboarding-api';
 import { ResumeView } from '@/features/onboarding/components/resume-view';
 import { StepTracker } from '@/features/onboarding/components/step-tracker';
 import { renderHook } from '@testing-library/react';

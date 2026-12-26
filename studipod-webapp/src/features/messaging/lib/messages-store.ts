@@ -12,14 +12,12 @@ import type {
 import {
   clockTime,
   ME,
-  SAMPLE_CONVERSATIONS,
   type Conversation,
   type DeliveryStatus,
-  type MessagesPreview,
   type QuotedItem,
   type Reaction,
   type ThreadItem,
-} from './sample-messages';
+} from './message-model';
 
 import { mentionsName } from './mentions';
 import { mapConversations, mapMessages, prependMessages } from './message-mapper';
@@ -28,24 +26,19 @@ import { mapConversations, mapMessages, prependMessages } from './message-mapper
  * Messages shared by /messages and /messages/[conversationId], so moving between
  * conversations keeps what was written.
  *
- * Sample (`mode` "sample"): the built-in account kept in memory; a reload starts again.
- * Live (`mode` "live"): conversations and messages from the API (see MessagesSync). Each
- * change shows at once; the live actions send it to the API and the next answer replaces
- * the screen's copy. A `?preview=` always shows the sample.
+ * Conversations and messages come from the API (see MessagesSync). Each change shows at
+ * once; the live actions send it to the API and the next answer replaces the screen's copy.
  */
 export type LiveStatus = 'loading' | 'ready' | 'error';
 
 type MessagesState = {
-  mode: 'sample' | 'live';
   conversations: readonly Conversation[];
-  /** Newer activity sorts first; each change takes the next number. */
-  clock: number;
-  /** What the conversations were started from: a `?preview=`, or "live"; null at first. */
-  seed: MessagesPreview | 'live' | null;
+  /** "live" once the API's conversations have started loading; null at first. */
+  seed: 'live' | null;
   liveStatus: LiveStatus;
   /** Live: you can read but not send until then. */
   restriction: { until: string } | null;
-  /** Live: conversations with unread messages (the Messages badge); null with the sample. */
+  /** Conversations with unread messages (the Messages badge); null until known. */
   unreadTotal: number | null;
   /** Live: messages deleted for you here; kept out of the API's answers while Undo shows. */
   hiddenIds: readonly string[];
@@ -62,7 +55,6 @@ export type TextChange = Partial<
 >;
 
 type MessagesActions = {
-  reset: (seed: MessagesPreview, conversations: readonly Conversation[]) => void;
   /** Switches to the API's conversations (they arrive through hydrateList). */
   startLive: () => void;
   hydrateList: (page: ConversationsPage, blockedIds: ReadonlySet<string>) => void;
@@ -172,22 +164,8 @@ export function withMyReaction(
   return [...without, { emoji, count: 1, isMine: true }];
 }
 
-/** Activity numbers above the sample's own (largest 1644), so new activity sorts first. */
-const FIRST_CLOCK = 10_000;
-
 let nextId = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(nextId += 1)}`;
-
-const isToday = (items: readonly ThreadItem[]) => {
-  const lastDate = [...items].reverse().find((item) => item.kind === 'date');
-  return lastDate?.kind === 'date' && lastDate.label === 'Today';
-};
-
-/** Adds "Today" when the thread's last day is an earlier one. */
-const withToday = (items: readonly ThreadItem[]): ThreadItem[] =>
-  isToday(items)
-    ? [...items]
-    : [...items, { kind: 'date', id: newId('d'), label: 'Today', shortLabel: 'Today' }];
 
 /** Changes still waiting for the API, laid over the messages it sent. */
 function withHeld(items: ThreadItem[], held: Readonly<Record<string, TextChange>>): ThreadItem[] {
@@ -224,22 +202,16 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
       ),
     }));
 
-  /** The sample writes its own day dividers; live threads get theirs when drawn. */
-  const daysFor = (items: readonly ThreadItem[]): readonly ThreadItem[] =>
-    get().mode === 'live' ? items : withToday(items);
-
   /** Moves a conversation to the top, stamped with the current time. */
-  const touch = (conversation: Conversation, clock: number): Conversation => ({
+  const touch = (conversation: Conversation): Conversation => ({
     ...conversation,
-    // Live conversations sort by real times from the API.
-    updatedAt: get().mode === 'live' ? Date.now() : clock,
+    // Conversations sort by real times from the API.
+    updatedAt: Date.now(),
     timeLabel: clockTime(),
   });
 
   return {
-    mode: 'sample',
-    conversations: SAMPLE_CONVERSATIONS,
-    clock: FIRST_CLOCK,
+    conversations: [],
     seed: null,
     liveStatus: 'loading',
     restriction: null,
@@ -247,12 +219,9 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
     hiddenIds: [],
     heldChanges: {},
 
-    reset: (seed, conversations) =>
-      set({ mode: 'sample', seed, conversations, clock: FIRST_CLOCK }),
-
     startLive: () => {
-      if (get().mode === 'live') return;
-      set({ mode: 'live', seed: 'live', conversations: [], liveStatus: 'loading' });
+      if (get().seed === 'live') return;
+      set({ seed: 'live', conversations: [], liveStatus: 'loading' });
     },
 
     hydrateList: (page, blockedIds) =>
@@ -407,16 +376,14 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
     send: (id, text, { isOffline, replyTo, file, mentions, story }) => {
       const messageId = newId('m');
       const attachment = file ? localAttachment(file) : null;
-      const clock = get().clock + 1;
-      set({ clock });
       update(id, (conversation) => ({
-        ...touch(conversation, clock),
+        ...touch(conversation),
         // Writing in an archived conversation brings it back to All.
         isArchived: false,
         isNewPartner: false,
         hasOpened: true,
         items: [
-          ...daysFor(conversation.items),
+          ...conversation.items,
           {
             kind: 'text',
             id: messageId,
@@ -429,21 +396,15 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
             ...(mentions && mentions.length > 0 ? { mentions } : {}),
             ...(story ? { story } : {}),
             ...(attachment && file ? { attachment, file } : {}),
-            ...(get().mode === 'live' ? { isPending: !isOffline } : {}),
+            isPending: !isOffline,
           },
         ],
-        ...(get().mode === 'live'
-          ? {
-              summary: {
-                text,
-                fromMe: true,
-                ...(attachment
-                  ? { attachment: { kind: attachment.kind, name: attachment.name } }
-                  : {}),
-                ...(story ? { isStoryReply: true } : {}),
-              },
-            }
-          : {}),
+        summary: {
+          text,
+          fromMe: true,
+          ...(attachment ? { attachment: { kind: attachment.kind, name: attachment.name } } : {}),
+          ...(story ? { isStoryReply: true } : {}),
+        },
       }));
       return messageId;
     },
@@ -516,7 +477,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
         typing: isBlocked ? undefined : conversation.typing,
         items: note
           ? [
-              ...daysFor(conversation.items),
+              ...conversation.items,
               { kind: 'system', id: newId('n'), text: note, tone: 'neutral', at: Date.now() },
             ]
           : conversation.items,
@@ -546,16 +507,14 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
       update(id, (conversation) => ({
         ...conversation,
         items: [
-          ...daysFor(conversation.items),
+          ...conversation.items,
           { kind: 'system', id: newId('n'), text, tone, at: Date.now() },
         ],
       })),
 
     answerInvite: (id, messageId, answer, note) => {
-      const clock = get().clock + 1;
-      set({ clock });
       update(id, (conversation) => ({
-        ...touch(conversation, clock),
+        ...touch(conversation),
         unread: 0,
         items: [
           ...conversation.items.map((item) =>

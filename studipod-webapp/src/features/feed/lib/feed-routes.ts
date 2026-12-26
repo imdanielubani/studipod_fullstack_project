@@ -2,7 +2,7 @@ import type { Route } from 'next';
 
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 
-import { ME_ID } from './sample-feed';
+import { ME_ID } from './feed-people';
 
 /** Every Feed destination. Profiles of other people live under /people; yours is /profile. */
 export const FEED_ROUTES = {

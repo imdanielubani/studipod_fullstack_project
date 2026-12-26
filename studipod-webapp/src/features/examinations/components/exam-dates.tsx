@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { formatExamDate } from '@/features/dashboard/lib/format';
-import { daysUntil } from '@/features/dashboard/lib/sample-home';
+import { daysUntil } from '@/features/dashboard/lib/home-model';
 import { formatMonth } from '@/features/onboarding/components/exam/exam-format';
 import { cn } from '@/lib/utilities/cn';
 

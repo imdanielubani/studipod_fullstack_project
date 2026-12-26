@@ -1,4 +1,4 @@
-import type { PastSession, UpcomingSession } from '@/features/sessions/lib/sample-sessions';
+import type { PastSession, UpcomingSession } from '@/features/sessions/lib/session-model';
 
 import { isoOfLabel } from '@/features/sessions/lib/session-dates';
 

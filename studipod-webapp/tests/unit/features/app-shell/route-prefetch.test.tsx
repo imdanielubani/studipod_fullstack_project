@@ -2,8 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type * as FeedApi from '@/features/feed/api';
-import type * as SessionsApi from '@/features/sessions/api';
 import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { usePrefetchOnIntent } from '@/features/app-shell/hooks/use-prefetch-on-intent';
 import { matchRoute, prefetchRouteData } from '@/features/app-shell/lib/route-prefetch';
@@ -24,21 +22,6 @@ import type { ReactNode } from 'react';
 import { conversationsOptions, threadOptions } from '@/features/messaging/hooks/use-messages';
 import { sessionsOverviewOptions } from '@/features/sessions/hooks/use-sessions';
 
-type SessionsApiModule = typeof SessionsApi;
-type FeedApiModule = typeof FeedApi;
-
-const source = vi.hoisted(() => ({ sessions: 'http', isFeedLive: true }));
-
-vi.mock('@/features/sessions/api', async (original) => ({
-  ...(await original<SessionsApiModule>()),
-  sessionsSource: () => source.sessions,
-}));
-
-vi.mock('@/features/feed/api', async (original) => ({
-  ...(await original<FeedApiModule>()),
-  isFeedLive: () => source.isFeedLive,
-}));
-
 /** A query client that records what was prefetched and fetches nothing. */
 function recordingClient() {
   const queryClient = new QueryClient();
@@ -52,13 +35,15 @@ function recordingClient() {
   return { queryClient, keys };
 }
 
+const API_URL = 'https://api.example.test/api/v1';
+
 beforeEach(() => {
-  source.sessions = 'http';
-  source.isFeedLive = true;
+  vi.stubEnv('NEXT_PUBLIC_API_URL', API_URL);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('matchRoute', () => {
@@ -100,14 +85,14 @@ describe('prefetchRouteData', () => {
     expect(keys).toContainEqual(threadOptions('c-3').queryKey);
   });
 
-  it('loads Feed pages only while the Feed is live', () => {
+  it('loads Feed pages only with an API', () => {
     const { queryClient, keys } = recordingClient();
 
     prefetchRouteData(queryClient, '/feed');
     expect(keys).toContainEqual(homeFeedOptions().queryKey);
 
     keys.length = 0;
-    source.isFeedLive = false;
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
     prefetchRouteData(queryClient, '/feed');
     prefetchRouteData(queryClient, '/feed/posts/p-1');
     expect(keys).toEqual([]);
@@ -121,13 +106,13 @@ describe('prefetchRouteData', () => {
     expect(keys).toContainEqual(commentsOptions('p-1').queryKey);
   });
 
-  it('does nothing in sample mode, for other sites or for pages with nothing to load', () => {
+  it('does nothing without an API, for other sites or for pages with nothing to load', () => {
     const { queryClient, keys } = recordingClient();
 
     expect(prefetchRouteData(queryClient, 'https://example.com/home')).toBe(false);
     expect(prefetchRouteData(queryClient, '//example.com/home')).toBe(false);
     expect(prefetchRouteData(queryClient, '/help')).toBe(false);
-    source.sessions = 'sample';
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
     expect(prefetchRouteData(queryClient, '/home')).toBe(false);
     expect(keys).toEqual([]);
   });
@@ -233,12 +218,12 @@ describe('popups that load on intent', () => {
     expect(keys).toEqual([groupOptions('g-9').queryKey]);
   });
 
-  it('loads nothing for a sample group chat or in sample mode', () => {
+  it('loads nothing for a chat without a group or without an API', () => {
     const { queryClient, keys } = recordingClient();
     const view = render(withProviders(queryClient, <GroupInfoButton groupId={null} />));
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Group info' }));
     view.unmount();
-    source.sessions = 'sample';
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
     render(withProviders(queryClient, <GroupInfoButton groupId="g-9" />));
     fireEvent.focus(screen.getByRole('button', { name: 'Group info' }));
     expect(keys).toEqual([]);

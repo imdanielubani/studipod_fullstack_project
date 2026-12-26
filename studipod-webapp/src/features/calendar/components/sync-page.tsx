@@ -10,7 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { useCalendarTimezones } from '../lib/use-calendar-timezones';
 import { useGoogleSync } from '../lib/use-google-sync';
-import { CALENDAR_ROUTES } from '../lib/sample-calendar';
+import { CALENDAR_ROUTES } from '../lib/calendar-config';
 import { CALENDAR_CARD, CARD_TITLE } from './calendar-bits';
 import { SecondTimezoneControl } from './second-timezone';
 import { SyncSettingsPanel, useSyncFlow } from './sync-dialogs';

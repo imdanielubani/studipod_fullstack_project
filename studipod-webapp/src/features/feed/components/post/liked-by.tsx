@@ -11,11 +11,10 @@ import { ShellIcon } from '@/components/ui/icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { useLikersQuery } from '../../hooks/use-feed-queries';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { profileHref } from '../../lib/feed-routes';
-import { FEED_PEOPLE, feedPerson, findFeedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { FeedPerson, FeedPost } from '../../lib/types';
 import { FeedAvatar } from '../feed-avatar';
 import { FeedSpinner } from '../home/feed-end';
@@ -24,26 +23,6 @@ import { useFeedPost } from './post-lookup';
 
 /** Rows shown before "Show 18 more". */
 const FIRST_ROWS = 6;
-
-/**
- * Who liked a post, as far as the sample knows them: the person named in "Liked by …" first,
- * then other people on StudiPod, never the author or anyone you blocked. You come first
- * when you liked it.
- */
-export function likersOf(
-  post: FeedPost,
-  count: number,
-  isLiked: boolean,
-  blocked: Readonly<Record<string, true>>,
-): FeedPerson[] {
-  const named = post.likedById ? findFeedPerson(post.likedById) : undefined;
-  const others = FEED_PEOPLE.filter(
-    (person) => person.id !== ME_ID && person.id !== post.authorId && person.id !== named?.id,
-  );
-  const people = [...(named ? [named] : []), ...others].filter((person) => !blocked[person.id]);
-  const othersCount = Math.max(0, count - (isLiked ? 1 : 0));
-  return [...(isLiked ? [feedPerson(ME_ID)] : []), ...people.slice(0, othersCount)];
-}
 
 function PersonAction({ person }: { person: FeedPerson }) {
   const t = useTranslations('Feed.LikedBy');
@@ -125,7 +104,7 @@ function LikerRow({ person }: { person: FeedPerson }) {
  * like or unlike it now), and more pages on Show more.
  */
 function useLiveLikers(post: FeedPost, isLiked: boolean, blocked: Readonly<Record<string, true>>) {
-  const query = useLikersQuery(post.id, isFeedLive());
+  const query = useLikersQuery(post.id, true);
   const loaded = query.data?.pages.flatMap((page) => page.people) ?? [];
   const others = loaded.filter((person) => person.id !== ME_ID && !blocked[person.id]);
   return {
@@ -148,15 +127,12 @@ function LikedByContent({ post, titleId }: { post: FeedPost; titleId: string }) 
   const [isShowingAll, setIsShowingAll] = useState(false);
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
   const live = useLiveLikers(post, isLiked, blocked);
-  const isLive = isFeedLive();
-  const people = isLive ? live.people : likersOf(post, count, isLiked, blocked);
+  const people = live.people;
   const shown = isShowingAll ? people : people.slice(0, FIRST_ROWS);
-  const hidden = isLive
-    ? Math.max(people.length - shown.length, live.hasMore ? count - shown.length : 0)
-    : people.length - shown.length;
+  const hidden = Math.max(people.length - shown.length, live.hasMore ? count - shown.length : 0);
   const showMore = () => {
     setIsShowingAll(true);
-    if (isLive && live.hasMore) live.loadMore();
+    if (live.hasMore) live.loadMore();
   };
 
   return (
@@ -174,7 +150,7 @@ function LikedByContent({ post, titleId }: { post: FeedPost; titleId: string }) 
           <ShellIcon name="x" size={20} />
         </button>
       </div>
-      {isLive && live.isLoading ? (
+      {live.isLoading ? (
         <FeedSpinner label={t('loading')} />
       ) : people.length === 0 ? (
         <div className="flex flex-col items-center gap-1 py-8 text-center">

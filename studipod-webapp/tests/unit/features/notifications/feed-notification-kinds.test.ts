@@ -4,7 +4,7 @@ import { NOTIFICATION_TYPES, PREFERENCE_GROUPS } from '@/features/notifications/
 import {
   createMockNotificationsApi,
   sampleNotifications,
-} from '@/features/notifications/api/mock-notifications-api';
+} from '../../../support/mocks/notifications/mock-notifications-api';
 import { kindOf, matchesFilter, safeHref } from '@/features/notifications/lib/notification-kinds';
 import {
   NOTIFICATION_ROWS,

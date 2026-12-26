@@ -7,7 +7,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
 import type { FeedOverlay } from '../../lib/feed-ui-store';
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import { isBackdropClick, VIEWER_CONTENT } from '../backdrop-close';
 import { closeOverlay, useOverlaySnapshot, useViewerBehind } from './overlay-return';
 import { useFeedPost } from './post-lookup';

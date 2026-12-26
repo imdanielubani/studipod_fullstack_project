@@ -8,7 +8,7 @@ import { cn } from '@/lib/utilities/cn';
 import { formatDuration } from './composer-model';
 import { COVER_COUNT, coverTime, nearestFrame, type ReelDraft } from './reel-draft';
 
-/** A still for the cover choice: a frame read from the file, or the sample's poster. */
+/** A still for the cover choice: a frame read from the file, or the poster. */
 export type CoverStill = { src: string; position?: string; time: number };
 
 export function coverStills(
@@ -50,7 +50,7 @@ type ReelPreviewProps = {
 
 /**
  * The reel at 9:16: the cover until it plays, then the trimmed part of the video on a loop
- * (muted when Sound is off). Sample videos have no file and show their still.
+ * (muted when Sound is off). Without a playable file it shows its still.
  */
 export function ReelPreview({ draft, cover, className, isBare = false }: ReelPreviewProps) {
   const t = useTranslations('Feed.ReelComposer');

@@ -6,7 +6,6 @@ import { loadMessagesApi, type ConversationView } from '@/features/messaging/api
 import { messagesKeys } from '@/features/messaging/hooks/use-messages';
 
 import { apiId, toneFor } from '../../api/adapt';
-import { isFeedLive } from '../../api';
 import type { FeedTarget } from '../../lib/feed-ui-store';
 import type { FeedTone } from '../../lib/types';
 
@@ -75,12 +74,12 @@ export function toShareChats(views: readonly ConversationView[]): ShareChat[] {
   ];
 }
 
-/** Your chats for the share overlay (live only; the sample keeps its own list). */
+/** Your chats for the share overlay. */
 export function shareChatsOptions(isOpen = true) {
   return queryOptions({
     queryKey: shareChatsKey,
     queryFn: async () => toShareChats((await (await loadMessagesApi()).conversations('all')).items),
-    enabled: isOpen && isFeedLive(),
+    enabled: isOpen,
     staleTime: 30_000,
   });
 }

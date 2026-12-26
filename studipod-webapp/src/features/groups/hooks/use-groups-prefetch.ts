@@ -14,7 +14,7 @@ import { groupOptions } from './use-groups';
 /**
  * Group info loads the group (its members and their roles) once open. This starts that load
  * when a button that opens it is touched, hovered or focused, with the popup's own query
- * options. Nothing for a sample group chat (no group id).
+ * options. Nothing for a chat without its group id.
  */
 export function useGroupPrefetch(groupId: string | null | undefined): IntentHandlers {
   const prefetch = useCallback(

@@ -13,6 +13,16 @@ import {
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
+
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 const PAST: ExamDay = { date: '2026-12-10', slot: 'evening', start: '18:00', end: '21:00' };
@@ -63,7 +73,6 @@ const day = (name: string) => screen.getByRole('button', { name });
 const saveButton = () => screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 11, 14, 10, 0));
   useSessionStore.setState({

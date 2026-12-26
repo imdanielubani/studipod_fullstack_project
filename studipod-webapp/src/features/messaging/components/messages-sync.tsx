@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 
 import { useBlockedUsers } from '@/features/matching/hooks/use-partners';
 
-import { messagesSource, type ConversationsPage } from '../api';
+import type { ConversationsPage } from '../api';
 import {
   useArchivedQuery,
   useConversationsQuery,
@@ -15,24 +15,12 @@ import {
 } from '../hooks/use-messages';
 import { useMessagesStore } from '../lib/messages-store';
 
-/** With the built-in sample there is nothing to load: the syncs do nothing. */
-const IS_SAMPLE = messagesSource() === 'sample';
-
-/** Whether Messages shows the API's conversations (not the sample, not a `?preview=`). */
-export function isLiveMessages(preview: string): boolean {
-  return !IS_SAMPLE && preview === 'default';
-}
-
 /**
  * Mounted once by the app frame: the Messages badge counts the conversations with unread
  * messages, checked every minute (and whenever Messages loads its list). Chat events from the
  * socket load the changed parts again straight away.
  */
 export function MessagesBadgeSync() {
-  return IS_SAMPLE ? null : <LiveMessagesBadgeSync />;
-}
-
-function LiveMessagesBadgeSync() {
   useMessagesRealtime();
   const { data } = useUnreadQuery();
   useEffect(() => {

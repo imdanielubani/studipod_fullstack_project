@@ -5,12 +5,15 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GroupsApi } from '@/features/groups/api';
-import { createMockGroupsApi } from '@/features/groups/api/mock-groups-api';
-import { resetMockGroupsState } from '@/features/groups/api/mock-groups-state';
+import { createMockGroupsApi } from '../../../support/mocks/groups/mock-groups-api';
+import { resetMockGroupsState } from '../../../support/mocks/groups/mock-groups-state';
 import type { ConversationView, MessagesApi } from '@/features/messaging/api';
 import { MessagesFrame } from '@/features/messaging/components/messages-frame';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
-import { SAMPLE_CONVERSATIONS } from '@/features/messaging/lib/sample-messages';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { messages } from '@/i18n/messages';
 
 import { conversationView, messageView } from './message-fixtures';
@@ -138,6 +141,7 @@ function groupChat(parts: Partial<ConversationView> = {}): ConversationView {
 const region = () => screen.findByRole('region', { name: /Final FRCA, Sep 2027/ });
 
 beforeEach(() => {
+  registerSampleMessagePeople();
   notifySuccess.mockClear();
   notifyError.mockClear();
   notifyInfo.mockClear();
@@ -169,7 +173,6 @@ beforeEach(() => {
   api.read.mockResolvedValue(undefined);
   api.unread.mockResolvedValue(1);
   useMessagesStore.setState({
-    mode: 'sample',
     seed: null,
     conversations: SAMPLE_CONVERSATIONS,
     restriction: null,

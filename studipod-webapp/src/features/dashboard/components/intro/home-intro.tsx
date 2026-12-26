@@ -13,7 +13,7 @@ import { WelcomeDialog } from './welcome-dialog';
 const SAVE_RETRIES = 2;
 
 type HomeIntroProps = {
-  /** `?preview=intro`: always shown, and nothing is saved to the account. */
+  /** `?tour=again` (Help › "Take the tour again"): always shown, and nothing is saved. */
   isForced: boolean;
   firstName?: string;
   exam: string;

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HomeRoute } from '@/features/dashboard/components/home-route';
-import { SuggestedRoute } from '@/features/feed/components/feed-routes';
+import { ExamDirectoryRoute } from '@/features/examinations/components/exam-routes';
 import { replaceUrlInPlace, toRouteSearchParams } from '@/hooks/use-route-search-params';
 
 const address = vi.hoisted(() => ({ pathname: '/home', search: '' }));
@@ -24,7 +24,9 @@ function FakePage(props: Record<string, unknown>) {
 }
 
 vi.mock('@/features/dashboard/components/home-dashboard', () => ({ HomeDashboard: FakePage }));
-vi.mock('@/features/feed/components/people/suggested-page', () => ({ SuggestedForYou: FakePage }));
+vi.mock('@/features/examinations/components/directory/exam-directory', () => ({
+  ExamDirectory: FakePage,
+}));
 
 function shownProps(): Record<string, unknown> {
   return JSON.parse(screen.getByTestId('page').getAttribute('data-props') ?? '{}');
@@ -46,45 +48,47 @@ describe('toRouteSearchParams', () => {
 });
 
 describe('pages reading the address in the browser', () => {
-  it('passes the parsed preview, and a bad one falls back to the default', () => {
-    address.search = 'preview=soon';
+  it('passes what the address asks for, and anything else falls back to the default', () => {
+    address.search = 'tour=again';
     const { rerender } = render(<HomeRoute />);
-    expect(shownProps().preview).toBe('soon');
+    expect(shownProps().isTourReplay).toBe(true);
 
-    address.search = 'preview=nonsense';
+    address.search = 'tour=nonsense';
     rerender(<HomeRoute />);
-    expect(shownProps().preview).toBe('default');
+    expect(shownProps().isTourReplay).toBe(false);
   });
 
-  it('starts the page afresh when a navigation brings another preview', () => {
-    address.search = 'preview=soon';
+  it('starts the page afresh when a navigation brings another value', () => {
     const { rerender } = render(<HomeRoute />);
     expect(mounts.count).toBe(1);
 
-    address.search = 'preview=new';
+    address.search = 'tour=again';
     rerender(<HomeRoute />);
 
-    expect(shownProps().preview).toBe('new');
+    expect(shownProps().isTourReplay).toBe(true);
     expect(mounts.count).toBe(2);
   });
 
   it('reads more than one parameter', () => {
-    address.pathname = '/feed/suggested';
-    address.search = 'from=partners&preview=empty';
-    render(<SuggestedRoute />);
+    address.pathname = '/exams';
+    address.search = 'q=frca&category=medicine&country=GB';
+    render(<ExamDirectoryRoute />);
 
-    expect(shownProps()).toEqual({ preview: 'empty', filter: 'partners' });
+    expect(shownProps()).toEqual({
+      params: { query: 'frca', category: 'medicine', country: 'GB' },
+    });
   });
 
   it('keeps the page as it is when it writes its own state to the address', () => {
-    address.search = 'preview=soon';
-    const { rerender } = render(<HomeRoute />);
+    address.pathname = '/exams';
+    address.search = 'q=frca';
+    const { rerender } = render(<ExamDirectoryRoute />);
 
-    act(() => replaceUrlInPlace('/home?preview=new'));
-    address.search = 'preview=new';
-    rerender(<HomeRoute />);
+    act(() => replaceUrlInPlace('/exams?q=frcs'));
+    address.search = 'q=frcs';
+    rerender(<ExamDirectoryRoute />);
 
-    expect(shownProps().preview).toBe('soon');
+    expect(shownProps().params).toMatchObject({ query: 'frca' });
     expect(mounts.count).toBe(1);
   });
 });

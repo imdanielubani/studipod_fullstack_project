@@ -12,7 +12,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { formatExamDate, formatExamMonth, formatTime } from '../lib/format';
 import { practiceAmount, type ExamLine } from '../lib/home-view';
-import { dayPart, type HomeTileId, type SessionTiming } from '../lib/sample-home';
+import { dayPart, type HomeTileId, type SessionTiming } from '../lib/home-model';
 
 /** A tile's figure: still loading, failed (with Try again), or known. */
 export type TileValue =

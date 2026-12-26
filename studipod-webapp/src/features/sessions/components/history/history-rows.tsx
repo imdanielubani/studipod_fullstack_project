@@ -6,7 +6,7 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { HistoryFeedback } from '@/features/feedback/components/history-feedback';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { personOf, type PastSession } from '../../lib/sample-sessions';
+import { personOf, type PastSession } from '../../lib/session-model';
 import { OVERLINE, StatusBadge, type BadgeTone } from '../session-bits';
 import { showDates } from '../../lib/session-dates';
 

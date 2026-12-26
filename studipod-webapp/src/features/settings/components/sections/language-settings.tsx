@@ -13,7 +13,7 @@ import { DATE_FORMATS, numericDate, WEEK_STARTS } from '@/lib/utilities/date-pre
 import { settingsHref } from '../../lib/sections';
 import { useSaveLanguage } from '../../hooks/use-language-preferences';
 import { useSavedTimezone } from '../../hooks/use-saved-timezone';
-import { formatDay } from '../../lib/sample-settings';
+import { formatDay } from '../../lib/settings-model';
 import {
   useSettingsStore,
   type DateFormat,

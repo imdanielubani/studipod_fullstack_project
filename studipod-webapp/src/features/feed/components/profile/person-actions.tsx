@@ -12,11 +12,9 @@ import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigatio
 import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import type { FeedPerson } from '../../lib/types';
-import { messageHref } from './profile-data';
 import { ProfileMenu, type ProfileMenuItem } from './profile-menu';
 import { useFollowState, useProfileActions } from './use-profile-actions';
 
@@ -185,13 +183,7 @@ export function PersonActions({ person, onUnfollow }: PersonActionsProps) {
   return (
     <div className="flex items-center gap-1.5 md:gap-2">
       <FollowControl person={person} onUnfollow={onUnfollow} />
-      {isFeedLive() ? (
-        <LiveMessageButton person={person} />
-      ) : (
-        <Link href={messageHref(person.id)} className={cn(HEADER_BUTTON, GREY)}>
-          {t('message')}
-        </Link>
-      )}
+      <LiveMessageButton person={person} />
       {isPartner ? (
         <Link
           href={newSessionHref(person.id)}

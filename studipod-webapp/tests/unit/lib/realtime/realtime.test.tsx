@@ -246,19 +246,15 @@ describe('realtime connector', () => {
     expect(ioMock).not.toHaveBeenCalled();
   });
 
-  it('has no socket with the mock API or without an API', () => {
+  it('has no socket without an API', () => {
     vi.stubEnv('NEXT_PUBLIC_WS_URL', 'ws://localhost:3001');
     vi.stubEnv('NEXT_PUBLIC_API_URL', '');
-    expect(realtimeUrl()).toBeNull();
-    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://localhost:3000/api/v1');
-    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
     expect(realtimeUrl()).toBeNull();
   });
 
   it('connects while someone is signed in and refreshes the token over REST when refused', async () => {
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://localhost:3000/api/v1');
     vi.stubEnv('NEXT_PUBLIC_WS_URL', 'ws://localhost:3001/');
-    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', '');
     const { sockets, spy } = fakeSockets();
     ioMock.mockImplementation(spy);
     renewSession.mockImplementation(async () => {

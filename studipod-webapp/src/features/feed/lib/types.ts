@@ -1,6 +1,6 @@
 /**
- * The Feed's shapes (design 20B · Feed): what the screens show. The sample and the API
- * (features/feed/api, converted in adapt.ts) both fill them.
+ * The Feed's shapes (design 20B · Feed): what the screens show. The API (features/feed/api,
+ * converted in adapt.ts) fills them.
  */
 
 /** Avatar fills from the Feed design, an initials palette with no semantic token. */
@@ -67,9 +67,9 @@ export type FeedMedia =
   | {
       id: string;
       kind: 'video';
-      /** The still shown before it plays (sample videos have no file). */
+      /** The still shown before it plays. */
       poster: string;
-      /** The video itself (a short-lived link); sample videos have none. */
+      /** The video itself (a short-lived link); none while it isn't ready. */
       src?: string;
       alt: string;
       /** "0:42". */
@@ -144,7 +144,7 @@ export type FeedReel = {
   postedAt?: string;
   /** Not watched yet: the blue outline in the Partner reels row. */
   isNew: boolean;
-  /** The video (a short-lived link); sample reels have none and play their still. */
+  /** The video (a short-lived link); without one the reel plays its still. */
   src?: string;
   /** Plays from here to `endMs` (milliseconds into the video). */
   startMs?: number;

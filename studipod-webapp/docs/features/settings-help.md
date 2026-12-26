@@ -93,19 +93,16 @@ saved over real choices.
 The descriptions under the switches are the candidate's own details from the server's
 onboarding summaries (profession, education level, exam and month, study days), "Not added
 yet" when missing. The onboarding Visibility step saves the first four choices; saving it
-again keeps the two Settings-only ones. With the built-in sample (no API) everything stays
-in memory as before. The dev mock (`NEXT_PUBLIC_AUTH_MOCK=true`) keeps them for the page
-session, like the rest of the mock.
+again keeps the two Settings-only ones.
 
 ## Account
 
 Personal information, Password & security, Connected accounts and Download your data read
 and save the account through `src/features/settings/api/account` and `hooks/use-account.ts`
 (studipod-backend `src/gateway/account`, Swagger tags "Account settings" and "Download your
-data"). The dev mock (`NEXT_PUBLIC_AUTH_MOCK=true`) and the built-in sample share an
-in-memory account (`mock-account-api.ts`: password Password123, three devices, nothing
-connected, a requested file is ready a few seconds later, `/confirm-email?token=sample`
-confirms a change). While a page loads it shows the skeleton; if it can't load, a note offers
+data"). Unit tests use an in-memory account
+(`tests/support/mocks/settings/mock-account-api.ts`: three devices, nothing connected, a
+requested file is ready a few seconds later). While a page loads it shows the skeleton; if it can't load, a note offers
 Try again.
 
 | Control                  | Kept by (with an API)                                                                                      | Notes                                                                                                                                                                                                                                      |

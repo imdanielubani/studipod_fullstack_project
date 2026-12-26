@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 
 import { useMessagesStore } from '../lib/messages-store';
-import { titleOf } from '../lib/sample-messages';
+import { titleOf } from '../lib/message-model';
 
 /** "Grace Hopper · Messages · StudiPod": the browser tab of an open conversation. */
 export function conversationTabTitle(name: string, section: string, app: string): string {

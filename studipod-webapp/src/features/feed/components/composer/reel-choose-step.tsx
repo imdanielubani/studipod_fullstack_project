@@ -8,9 +8,8 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { BarTextButton, IconButton, PHONE_BAR } from './composer-frame';
-import { formatDuration, REEL_MAX_SECONDS } from './composer-model';
+import { formatDuration } from './composer-model';
 import { filesFromDrop, isFileDrag } from './file-picker';
-import type { RECENT_VIDEOS } from './reel-draft';
 import { type ReelDraft } from './reel-draft';
 import { ReelPreview, type CoverStill } from './reel-media';
 
@@ -21,9 +20,6 @@ type ReelChooseStepProps = {
   onRequestClose: () => void;
   onNext: () => void;
   onFiles: (files: readonly File[]) => void;
-  onSample: (sample: (typeof RECENT_VIDEOS)[number]) => void;
-  /** The sample's recent videos; none with the API. */
-  samples: typeof RECENT_VIDEOS;
   openPicker: () => void;
 };
 
@@ -45,8 +41,6 @@ export function ReelChooseStep({
   onRequestClose,
   onNext,
   onFiles,
-  onSample,
-  samples,
   openPicker,
 }: ReelChooseStepProps) {
   const t = useTranslations('Feed.ReelComposer');
@@ -145,12 +139,6 @@ export function ReelChooseStep({
       </div>
 
       <div className="flex flex-col gap-3 md:hidden">
-        {samples.length > 0 ? (
-          <div className="flex flex-col gap-1 px-4 pt-3">
-            <h3 className="text-body-sm font-medium text-fg">{t('recentTitle')}</h3>
-            <p className="text-caption text-fg-secondary">{t('recentBody')}</p>
-          </div>
-        ) : null}
         <ul className="grid grid-cols-3 gap-0.5">
           <li>
             <button
@@ -162,47 +150,6 @@ export function ReelChooseStep({
               <span className="text-body-sm font-medium">{t('chooseFileShort')}</span>
             </button>
           </li>
-          {samples.map((sample) => {
-            const isOver = sample.seconds > REEL_MAX_SECONDS;
-            const isOn = video?.name === sample.id;
-            const duration = formatDuration(sample.seconds);
-            return (
-              <li key={sample.id}>
-                <button
-                  type="button"
-                  disabled={isOver}
-                  aria-pressed={isOn}
-                  aria-label={
-                    isOver ? t('overLimitLabel', { duration }) : t('recentItem', { duration })
-                  }
-                  onClick={() => onSample(sample)}
-                  className="relative block aspect-[9/16] w-full cursor-pointer overflow-hidden focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={sample.poster}
-                    alt=""
-                    className={cn('size-full object-cover', isOver && 'opacity-50')}
-                  />
-                  <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-black/60 px-1.5 text-caption font-medium text-white">
-                    {duration}
-                  </span>
-                  {isOver ? (
-                    <span className="absolute top-1.5 left-1.5 text-caption font-medium text-white">
-                      {t('overLimit')}
-                    </span>
-                  ) : null}
-                  {isOn ? (
-                    <span className="absolute inset-0 animate-fade-in rounded-[2px] ring-4 ring-focus ring-inset">
-                      <span className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-action-primary text-white">
-                        <ShellIcon name="check" size={14} />
-                      </span>
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
         </ul>
       </div>
 

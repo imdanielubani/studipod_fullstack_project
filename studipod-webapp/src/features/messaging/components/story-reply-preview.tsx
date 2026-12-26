@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { PlayGlyph } from '@/features/feed/components/reels/reel-controls';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '@/features/feed/lib/feed-people';
 import { useStoryUi } from '@/features/feed/lib/story-ui-store';
 import { cn } from '@/lib/utilities/cn';
 

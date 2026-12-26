@@ -17,7 +17,7 @@ import { HELP_CONTACT, searchHref } from '../../lib/help-articles';
 import { useSupportTicketsStore } from '../../lib/support-tickets-store';
 
 /** Home with its intro replaying, for "Take the tour again". */
-export const TOUR_HREF = `${SHELL_ROUTES.home}?preview=tour` as Route;
+export const TOUR_HREF = `${SHELL_ROUTES.home}?tour=again` as Route;
 
 /** Search help: a 48px field with the search icon; Enter opens the results. */
 export function HelpSearch({ initialQuery = '' }: { initialQuery?: string }) {

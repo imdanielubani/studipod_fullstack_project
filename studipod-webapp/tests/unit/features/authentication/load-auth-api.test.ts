@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
   vi.resetModules();
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'false');
 });
 
 afterEach(() => {

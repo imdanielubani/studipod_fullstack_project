@@ -10,7 +10,7 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
-import { formatDay } from '@/features/settings/lib/sample-settings';
+import { formatDay } from '@/features/settings/lib/settings-model';
 import { cn } from '@/lib/utilities/cn';
 
 import type { Resource, ResourceKind } from '../api';

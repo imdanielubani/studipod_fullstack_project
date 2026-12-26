@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/components/ui/icon';
@@ -10,42 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { FEED_ROUTES } from '../../lib/feed-routes';
 
-/** How long "Loading more posts" shows before the sample says there is nothing older. */
-export const LOAD_MORE_MS = 300;
-
 export type FeedEndState = 'idle' | 'loading' | 'end';
-
-/**
- * Infinite-style loading at the bottom of the feed: when the end of the list comes into view
- * it loads more (briefly, on the sample) and then says you've seen everything. Returns the
- * state and a ref for the marker at the end of the list.
- */
-export function useFeedEnd(initial: FeedEndState) {
-  const [state, setState] = useState<FeedEndState>(initial);
-  const markerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (state !== 'idle') return undefined;
-    const marker = markerRef.current;
-    if (!marker || typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setState('loading');
-      },
-      { rootMargin: '0px 0px 400px 0px' },
-    );
-    observer.observe(marker);
-    return () => observer.disconnect();
-  }, [state]);
-
-  useEffect(() => {
-    if (state !== 'loading') return undefined;
-    const timer = window.setTimeout(() => setState('end'), LOAD_MORE_MS);
-    return () => window.clearTimeout(timer);
-  }, [state]);
-
-  return { state, markerRef };
-}
 
 type PagedQuery = {
   hasNextPage: boolean;
@@ -54,7 +19,7 @@ type PagedQuery = {
 };
 
 /**
- * The same marker for the API's feed: when it comes into view the next page loads, and when
+ * The marker at the end of the feed: when it comes into view the next page loads, and when
  * there is none left (and something was shown) it says you've seen everything.
  */
 export function useLiveFeedEnd(query: PagedQuery, hasPosts: boolean) {

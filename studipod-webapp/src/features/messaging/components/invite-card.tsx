@@ -8,7 +8,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import type { Invite } from '../lib/sample-messages';
+import type { Invite } from '../lib/message-model';
 import { OVERLINE } from './thread-items';
 import { formatDatesInText } from '@/lib/utilities/date-text';
 

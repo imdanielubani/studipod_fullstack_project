@@ -58,7 +58,6 @@ afterEach(() => {
 
 describe('own photo', () => {
   it('loads the saved photo once and gives it to the shell', async () => {
-    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result } = renderHook(() => useShellData(), { wrapper: wrapperWith(client) });
     await vi.waitFor(() => expect(result.current.user?.photoUrl).toBe(PROGRESS.photoUrl));
@@ -76,12 +75,10 @@ describe('own photo', () => {
     expect(result.current.user?.photoUrl).toBeNull();
   });
 
-  it('uses the sample without an API, and nothing without a query client', () => {
-    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', '');
-    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+  it('has no photo and no completion without a query client', () => {
     expect(renderHook(() => useOwnPhoto()).result.current).toEqual({
       photoUrl: null,
-      completion: 90,
+      completion: null,
     });
     expect(getProgress).not.toHaveBeenCalled();
   });

@@ -10,7 +10,6 @@ import {
   type PartnersApi,
   type PartnersOverview,
 } from '@/features/matching/api/contract';
-import { createMockPartnersApi } from '@/features/matching/api/mock-partners-api';
 import { FindPartners } from '@/features/matching/components/find-partners';
 import {
   activeFilterCount,
@@ -22,15 +21,15 @@ import {
   placeOptions,
   resetFilters,
 } from '@/features/matching/lib/discover-filters';
-import {
-  parsePreview,
-  parseTab,
-  type PartnersPreview,
-  type PartnersTab,
-} from '@/features/matching/lib/partners-routes';
+import { parseTab, type PartnersTab } from '@/features/matching/lib/partners-routes';
 import { messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/api-error';
 
+import {
+  createMockPartnersApi,
+  parsePreview,
+  type PartnersPreview,
+} from '../../../support/mocks/matching/mock-partners-api';
 import { createFakePartnersApi } from './fixtures/fake-partners-api';
 import type { FixtureState } from './fixtures/partner-people';
 

@@ -3,9 +3,9 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MOCK_ME_ID, resetMockGroupsState } from '@/features/groups/api/mock-groups-state';
+import { MOCK_ME_ID, resetMockGroupsState } from '../../../support/mocks/groups/mock-groups-state';
 import type { MessageMention } from '@/features/messaging/api';
-import { createMockMessagesApi } from '@/features/messaging/api/mock-messages-api';
+import { createMockMessagesApi } from '../../../support/mocks/messaging/mock-messages-api';
 import { Composer } from '@/features/messaging/components/composer';
 import { TextBubble } from '@/features/messaging/components/thread-items';
 import { mapMessages } from '@/features/messaging/lib/message-mapper';

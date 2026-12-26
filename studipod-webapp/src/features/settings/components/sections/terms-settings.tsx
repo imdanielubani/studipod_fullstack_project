@@ -11,7 +11,7 @@ import { LegalDocumentContent } from '@/features/legal/components/legal-document
 import { useLegalDocuments } from '@/features/legal/hooks/use-legal';
 import { lastUpdatedDay } from '@/features/legal/lib/legal-format';
 
-import { PRIVACY_EMAIL } from '../../lib/sample-settings';
+import { PRIVACY_EMAIL } from '../../lib/settings-model';
 import {
   settingsHref,
   TERMS_DOCUMENTS,

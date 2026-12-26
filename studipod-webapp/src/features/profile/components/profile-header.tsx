@@ -14,7 +14,7 @@ import {
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { ProfileStoryRing } from '@/features/feed/components/stories/profile-story-ring';
 import { useStoryRing } from '@/features/feed/hooks/use-story-queries';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '@/features/feed/lib/feed-people';
 import { EDIT_FROM_PROFILE_HREF } from '@/features/settings/hooks/use-return-to-profile';
 import { cn } from '@/lib/utilities/cn';
 

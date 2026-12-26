@@ -1,12 +1,10 @@
-import { isFeedLive } from '../../api';
-import { ME_ID, MY_EXAMS } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { AspectRatio, Audience, FeedMedia, FeedPost } from '../../lib/types';
 
 /**
  * New post and New reel rules (design 20B · Feed, sections "6 · New post" and "4 · Creating
  * posts and reels"). Pure helpers only, so every rule can be checked without a screen.
- * With the API, files upload as soon as they are added (use-post-draft, live-upload); on the
- * sample they stay on this device as object URLs.
+ * Files upload as soon as they are added (use-post-draft, live-upload).
  */
 
 export const MAX_MEDIA = 10;
@@ -69,10 +67,10 @@ export type AspectChoice = 'original' | AspectRatio;
 export type AudienceChoice = { audience: Audience; exams: readonly string[] };
 
 /**
- * The sample's exams. With the API no exams are named up front: an empty list means your
+ * No exams are named up front: an empty list means your
  * first exam (summariseAudience, and sharing sends your first exam's id).
  */
-const DEFAULT_EXAMS: readonly string[] = isFeedLive() ? [] : MY_EXAMS.slice(0, 1);
+const DEFAULT_EXAMS: readonly string[] = [];
 
 /** Exam candidates of your first exam: the default for a new post. */
 export const DEFAULT_POST_AUDIENCE: AudienceChoice = {
@@ -85,20 +83,9 @@ export const DEFAULT_REEL_AUDIENCE: AudienceChoice = {
   exams: DEFAULT_EXAMS,
 };
 
-/** Candidates preparing for each sample exam (Choose exams). */
-const EXAM_CANDIDATES: Readonly<Record<string, number>> = {
-  'Final FRCA': 1_240,
-  'Primary FRCA': 2_310,
-  'MRCP Part 1': 3_880,
-  'MRCS Part A': 2_105,
-  'PLAB 1': 5_420,
-  'USMLE Step 1': 8_960,
-  'AWS Solutions Architect': 1_870,
-};
-
-/** The sample's candidates per exam; the API doesn't say, so none show with it. */
-export function examCandidates(exam: string): number | undefined {
-  return isFeedLive() ? undefined : EXAM_CANDIDATES[exam];
+/** Candidates preparing for an exam: the API doesn't say, so none show. */
+export function examCandidates(_exam: string): number | undefined {
+  return undefined;
 }
 
 export function mediaKindOf(type: string): MediaKind | null {
@@ -157,7 +144,7 @@ export type AudienceSummary =
 
 export function summariseAudience(
   choice: AudienceChoice,
-  allExams: readonly string[] = MY_EXAMS,
+  allExams: readonly string[] = [],
 ): AudienceSummary {
   if (choice.audience === 'partners') return { type: 'partners' };
   if (choice.audience === 'everyone') return { type: 'everyone' };

@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { notify } from '@/components/ui/toast';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/sample-sessions';
+import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/session-model';
 import { useSessionsStore, type CancelDetails } from '../lib/sessions-store';
 import type { SessionAction } from './session-card';
 import { CancelSessionDialog, RescheduleDialog } from './session-dialogs';

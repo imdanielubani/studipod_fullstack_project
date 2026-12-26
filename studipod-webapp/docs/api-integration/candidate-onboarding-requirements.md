@@ -4,8 +4,8 @@
 (`src/gateway/onboarding`, Swagger tags "Candidate onboarding" and "Catalogue"). Code:
 `src/features/onboarding/api/contract.ts` and `http-onboarding-api.ts`.
 
-With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, onboarding uses the real
-API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
+Onboarding uses the real API at `NEXT_PUBLIC_API_URL`; there is no built-in mock. The
+in-memory onboarding API used by unit tests lives in `tests/support/mocks/onboarding/`.
 
 | Operation             | Route (`<API_URL>/…`)                                                | Auth         |
 | --------------------- | -------------------------------------------------------------------- | ------------ |

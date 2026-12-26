@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HOME_ERROR_CODES } from '@/features/dashboard/api';
 import { createUnavailableHomeApi } from '@/features/dashboard/api';
 import { homeSummarySchema } from '@/features/dashboard/api/http-home-api';
-import { createMockHomeApi } from '@/features/dashboard/api/mock-home-api';
+import { createMockHomeApi } from '../../../support/mocks/dashboard/mock-home-api';
 import { formatExamMonth } from '@/features/dashboard/lib/format';
 import {
   examLineOf,

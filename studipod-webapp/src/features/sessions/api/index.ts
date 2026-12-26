@@ -6,23 +6,6 @@ import { createHttpSessionsApi } from './http-sessions-api';
 
 export * from './contract';
 
-/**
- * Where Sessions, Calendar and Home get their sessions:
- * - `mock`: the in-memory API (development with NEXT_PUBLIC_AUTH_MOCK=true),
- * - `http`: studipod-backend at NEXT_PUBLIC_API_URL,
- * - `unavailable`: a production build without an API URL (every call fails),
- * - `sample`: development and tests without an API, using the built-in sample.
- */
-export type SessionsSource = 'mock' | 'http' | 'unavailable' | 'sample';
-
-export function sessionsSource(): SessionsSource {
-  // NODE_ENV is inlined at build time, so production bundles never use the mock or sample.
-  const isProduction = process.env.NODE_ENV === 'production';
-  if (!isProduction && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') return 'mock';
-  if (process.env.NEXT_PUBLIC_API_URL) return 'http';
-  return isProduction ? 'unavailable' : 'sample';
-}
-
 let sessionsApiPromise: Promise<SessionsApi> | null = null;
 
 /** For builds without an API URL: every call reports Sessions as unavailable. */
@@ -51,10 +34,6 @@ export function createUnavailableSessionsApi(): SessionsApi {
 }
 
 async function createSessionsApi(): Promise<SessionsApi> {
-  if (sessionsSource() === 'mock') {
-    const { createMockSessionsApi } = await import('./mock-sessions-api');
-    return createMockSessionsApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

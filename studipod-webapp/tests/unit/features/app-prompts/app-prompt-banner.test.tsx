@@ -21,7 +21,7 @@ import {
   NotificationsLive,
   resetPushResync,
 } from '@/features/notifications/components/notifications-live';
-import type { UpcomingSession } from '@/features/sessions/lib/sample-sessions';
+import type { UpcomingSession } from '@/features/sessions/lib/session-model';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';

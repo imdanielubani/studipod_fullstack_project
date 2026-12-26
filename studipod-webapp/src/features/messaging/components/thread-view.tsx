@@ -35,14 +35,14 @@ import {
   type MessageItem,
   type QuotedItem,
   type ThreadItem,
-} from '../lib/sample-messages';
+} from '../lib/message-model';
 import { ActionMenu } from './action-menu';
 import { AttachmentView } from './attachment-views';
 import { Composer, type ComposerContext } from './composer';
 import { releaseFile, type PickedFile } from './composer-file';
 import { textOf, useConversationActions } from './conversation-actions';
 import { GroupAvatars } from './group-info-dialog';
-import { ConversationStartIntro, TextBodyWithPost } from './feed-chat-parts';
+import { TextBodyWithPost } from './feed-chat-parts';
 import { InviteCard } from './invite-card';
 import { PresenceAvatar } from './presence-avatar';
 import { RequestBar, RequestDraftIntro } from './request-parts';
@@ -81,16 +81,10 @@ const NEAR_END_PX = 80;
 /** How long a message stays ringed after its reply's quote was chosen. */
 const FOCUS_RING_MS = 1600;
 
-/** How long the sample takes to say Delivered, then Seen, after a message is sent. */
-const DELIVERED_AFTER_MS = 700;
-const SEEN_AFTER_MS = 1800;
-
 type ThreadViewProps = {
   conversation: Conversation;
   /** A search result chosen in the list: that message is ringed and scrolled to. */
   highlightId: string | null;
-  /** The conversation comes from the API (see MessagesSync); false shows the sample. */
-  isLive?: boolean;
 };
 
 const EMPTY_SESSIONS: never[] = [];
@@ -100,16 +94,15 @@ const EMPTY_SESSIONS: never[] = [];
  * composer. Tablet and desktop: the right pane, its messages scrolling inside. Phones: a full
  * screen under the top bar (Back, the name, ⋯), the composer pinned to the bottom.
  */
-export function ThreadView({ conversation: stored, highlightId, isLive = false }: ThreadViewProps) {
+export function ThreadView({ conversation: stored, highlightId }: ThreadViewProps) {
   const t = useTranslations('Messages');
   const live = useLiveMessages();
   const restriction = useMessagesStore((state) => state.restriction);
   const overview = useSessionsStore((state) => state.overview);
   const inCalendar = useSessionsStore((state) => state.inCalendar);
-  // Live threads are drawn from the messages plus the session invitations with this
+  // Threads are drawn from the messages plus the session invitations with this
   // partner (group chats have none), with a divider for each day.
   const conversation = useMemo(() => {
-    if (!isLive) return stored;
     const words = { today: t('days.today'), yesterday: t('days.yesterday') };
     if (!stored.personId) return { ...stored, items: buildThread(stored.items, [], words) };
     const sessions = overview
@@ -120,7 +113,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       partnerName: personOf(stored.personId).name,
     });
     return { ...stored, items: buildThread(stored.items, invites, words) };
-  }, [isLive, stored, overview, inCalendar, t]);
+  }, [stored, overview, inCalendar, t]);
   const isWide = useMediaQuery(TABLET_UP);
   // Touch screens hold a message for its actions at every width (no hover shows its ⋯).
   const isTouch = useMediaQuery(TOUCH_SCREEN_QUERY);
@@ -128,12 +121,11 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   // Edit lasts 15 minutes and delete for everyone 24 hours: the menus follow the clock.
   const now = useNow({ updateInterval: 30_000 }).getTime();
   const isGroupThread = stored.kind === 'group';
-  const canWrite = !stored.isBlocked && (!isLive || (!stored.cantMessage && !restriction));
-  // A message request's one message is words only; files come once it's accepted. The
-  // sample's group chat is words only too.
-  const canAttach = canWrite && !(isGroupThread && !isLive) && !stored.request;
-  const mentionCandidates = useMentionCandidates(stored, isLive);
-  const receivedRequest = isLive && stored.request?.fromMe === false;
+  const canWrite = !stored.isBlocked && !stored.cantMessage && !restriction;
+  // A message request's one message is words only; files come once it's accepted.
+  const canAttach = canWrite && !stored.request;
+  const mentionCandidates = useMentionCandidates(stored);
+  const receivedRequest = stored.request?.fromMe === false;
   const router = useRouter();
   const problemTextOf = useProblemText();
   const [isAnswering, setIsAnswering] = useState(false);
@@ -151,7 +143,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   /** What was being written before an edit started: it comes back afterwards. */
   const draftBeforeEdit = useRef('');
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
-  const actions = useConversationActions(conversation, isLive, {
+  const actions = useConversationActions(conversation, {
     canWrite,
     now,
     onReply: (item) => {
@@ -175,7 +167,6 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     },
   });
   const scrollRef = useRef<HTMLDivElement>(null);
-  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [draft, setDraftState] = useState('');
   const [popupMessageId, setPopupMessageId] = useState<string | null>(null);
   // Unread when it was opened: "2 NEW MESSAGES" stays where it was while reading.
@@ -190,7 +181,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const isGroup = conversation.kind === 'group';
   const signalTyping = useTypingSignal(
     conversation.id,
-    isLive && !isGroup && !conversation.isBlocked && !stored.cantMessage && !restriction,
+    !isGroup && !conversation.isBlocked && !stored.cantMessage && !restriction,
   );
   const setDraft = useCallback(
     (text: string) => {
@@ -215,31 +206,19 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       ? replyTo
       : null;
 
-  // Opening reads it. Waits for the frame to start the sample account (its effect runs after
-  // this one), so the read isn't undone by the start.
-  const seed = useMessagesStore((state) => state.seed);
   // Opening reads it, marked unread or not; while open, only new messages are read. Mark as
   // unread from this conversation's ⋯ stays until it is opened again.
   const hasNewMessages = conversation.unread > 0;
   const readOnOpen = useRef<string | null>(null);
   useEffect(() => {
-    if (!seed) return;
     const isOpening = readOnOpen.current !== conversation.id;
     readOnOpen.current = conversation.id;
-    if (isLive) {
-      const current = useMessagesStore
-        .getState()
-        .conversations.find((entry) => entry.id === conversation.id);
-      const isUnread = (current?.unread ?? 0) > 0 || (isOpening && current?.isMarkedUnread);
-      if (isUnread) void live.read(conversation.id);
-      return;
-    }
-    if (isOpening) useMessagesStore.getState().open(conversation.id);
-  }, [conversation.id, seed, isLive, hasNewMessages, live]);
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => timers.forEach(clearTimeout);
-  }, []);
+    const current = useMessagesStore
+      .getState()
+      .conversations.find((entry) => entry.id === conversation.id);
+    const isUnread = (current?.unread ?? 0) > 0 || (isOpening && current?.isMarkedUnread);
+    if (isUnread) void live.read(conversation.id);
+  }, [conversation.id, hasNewMessages, live]);
 
   // The newest message is in view when the thread opens and whenever one arrives (older
   // messages loaded above keep their place instead: see LoadOlder). A search result is
@@ -251,7 +230,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const [jumpId, setJumpId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const targetId = jumpId ?? highlightId;
-  const isMatchShown = useFindMessage(stored, targetId, live, isLive);
+  const isMatchShown = useFindMessage(stored, targetId, live);
   useEffect(() => {
     if (!focusId) return undefined;
     const timer = setTimeout(() => setFocusId(null), FOCUS_RING_MS);
@@ -342,18 +321,6 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     titleIntent: isGroup ? actions.groupInfoIntent : undefined,
   });
 
-  const deliver = (messageId: string) => {
-    const { setStatus } = useMessagesStore.getState();
-    timersRef.current.push(
-      setTimeout(() => setStatus(conversation.id, messageId, 'delivered'), DELIVERED_AFTER_MS),
-    );
-    if (person?.isOnline) {
-      timersRef.current.push(
-        setTimeout(() => setStatus(conversation.id, messageId, 'seen'), SEEN_AFTER_MS),
-      );
-    }
-  };
-
   const explain = (problem: MessagesProblem | null) => {
     if (!problem) return;
     const name = person?.name ?? title;
@@ -376,11 +343,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     stopEditing();
     focusWithoutKeyboard(composerRef.current);
     if (text === target.text) return;
-    if (isLive) {
-      void live.edit(conversation.id, target.id, text).then(actions.changeFailed);
-      return;
-    }
-    useMessagesStore.getState().editMessage(conversation.id, target.id, text);
+    void live.edit(conversation.id, target.id, text).then(actions.changeFailed);
   };
 
   const send = (text: string, mentions: readonly MessageMention[] = []) => {
@@ -394,22 +357,12 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     setFile(null);
     setDraft('');
     focusWithoutKeyboard(composerRef.current);
-    if (isLive) {
-      // Writing in an archived conversation brings it back to All, as the banner says.
-      // If that fails, the list loads again and shows it archived; the message still sends.
-      if (stored.isArchived) {
-        live.update(conversation.id, { isArchived: false }).catch(() => undefined);
-      }
-      void live.send(conversation.id, text, !isOnline, quoted, sentFile, mentions).then(explain);
-      return;
+    // Writing in an archived conversation brings it back to All, as the banner says.
+    // If that fails, the list loads again and shows it archived; the message still sends.
+    if (stored.isArchived) {
+      live.update(conversation.id, { isArchived: false }).catch(() => undefined);
     }
-    const messageId = useMessagesStore.getState().send(conversation.id, text, {
-      isOffline: !isOnline,
-      ...(quoted ? { replyTo: quoted } : {}),
-      ...(sentFile ? { file: sentFile } : {}),
-      ...(mentions.length > 0 && !sentFile ? { mentions } : {}),
-    });
-    if (isOnline) deliver(messageId);
+    void live.send(conversation.id, text, !isOnline, quoted, sentFile, mentions).then(explain);
   };
 
   const composerContext: ComposerContext | null = editing
@@ -495,12 +448,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
 
   const retry = (messageId: string) => {
     if (!isOnline) return;
-    if (isLive) {
-      void live.retry(conversation.id, messageId).then(explain);
-      return;
-    }
-    useMessagesStore.getState().setStatus(conversation.id, messageId, 'sent');
-    deliver(messageId);
+    void live.retry(conversation.id, messageId).then(explain);
   };
 
   const answer = (
@@ -510,7 +458,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     const time = clockTime();
     const note =
       choice === 'confirmed' ? t('notes.accepted', { time }) : t('notes.declined', { time });
-    if (isLive && item.sessionId) {
+    if (item.sessionId) {
       // The invitation is a session: Sessions sends the answer and updates every screen.
       const sessions = useSessionsStore.getState();
       if (choice === 'confirmed') sessions.acceptRequest(item.sessionId);
@@ -544,7 +492,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   };
 
   const addToCalendar = (item: Extract<ThreadItem, { kind: 'invite' }>) => {
-    if (isLive && item.sessionId) useSessionsStore.getState().addToCalendar(item.sessionId);
+    if (item.sessionId) useSessionsStore.getState().addToCalendar(item.sessionId);
     else useMessagesStore.getState().addToCalendar(conversation.id, item.id);
     notify.success({
       id: 'messages-calendar',
@@ -561,7 +509,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   // The first unread message is chosen once the thread's messages have loaded (live threads
   // show their session invitations before that), so the divider stays put while you write
   // and new messages arrive.
-  const hasLoaded = !isLive || stored.isLoaded === true;
+  const hasLoaded = stored.isLoaded === true;
   if (firstNewId === undefined && unreadAtOpen > 0 && hasLoaded && messages.length > 0) {
     setFirstNewId(messages.at(-Math.min(unreadAtOpen, messages.length))?.id ?? null);
   }
@@ -693,16 +641,14 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
 
   const avatar = avatarOf(conversation);
   const isEmpty = conversation.items.length === 0;
-  const isLoading = isLive && !stored.isLoaded && !stored.isNewPartner;
-  // Why nothing new can be sent here (live only), after a block you made yourself.
+  const isLoading = !stored.isLoaded && !stored.isNewPartner;
+  // Why nothing new can be sent here, after a block you made yourself.
   const restrictedUntil =
-    isLive && (stored.cantMessage === 'restricted' || restriction)
-      ? (restriction?.until ?? null)
-      : null;
+    stored.cantMessage === 'restricted' || restriction ? (restriction?.until ?? null) : null;
   const closedNote =
-    isLive && stored.cantMessage === 'groupSuspended' && !restriction
+    stored.cantMessage === 'groupSuspended' && !restriction
       ? t('cantMessage.groupSuspended')
-      : isLive && !conversation.isBlocked && person
+      : !conversation.isBlocked && person
         ? stored.cantMessage === 'notConnected'
           ? t('cantMessage.notConnected', { name: person.name })
           : stored.cantMessage === 'unavailable'
@@ -749,8 +695,6 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           </p>
         ) : isEmpty && person && stored.request?.fromMe ? (
           <RequestDraftIntro person={person} />
-        ) : isEmpty && person && conversation.isFreshChat ? (
-          <ConversationStartIntro personId={person.id} />
         ) : isEmpty && person ? (
           <NewPartnerIntro
             conversation={conversation}
@@ -767,7 +711,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             aria-live="polite"
             aria-relevant="additions"
           >
-            {isLive && stored.hasOlder ? (
+            {stored.hasOlder ? (
               <LoadOlder
                 firstItemId={conversation.items[0]?.id}
                 getScroller={getScroller}
@@ -825,7 +769,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           />
           <ThreadBanner text={closedNote} isFinal />
         </>
-      ) : restrictedUntil !== null || (isLive && stored.cantMessage === 'restricted') ? (
+      ) : restrictedUntil !== null || stored.cantMessage === 'restricted' ? (
         <>
           <div
             aria-hidden
@@ -854,9 +798,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             value={draft}
             onChange={editing ? setDraftState : setDraft}
             onSend={send}
-            inviteHref={
-              stored.request || (isLive && isGroupThread) ? null : newSessionHref(stored.personId)
-            }
+            inviteHref={stored.request || isGroupThread ? null : newSessionHref(stored.personId)}
             inputRef={composerRef}
             context={composerContext}
             file={canAttach ? file : null}

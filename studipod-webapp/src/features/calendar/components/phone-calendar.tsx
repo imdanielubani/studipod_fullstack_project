@@ -11,7 +11,7 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { notify } from '@/components/ui/toast';
 import { ActionMenu } from '@/features/messaging/components/action-menu';
-import { personOf } from '@/features/sessions/lib/sample-sessions';
+import { personOf } from '@/features/sessions/lib/session-model';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
@@ -34,7 +34,7 @@ import { examDayOn, nextExamDay, type CalendarExams } from '../lib/calendar-exam
 import { useCalendarExams } from '../lib/use-calendar-exams';
 import { useCalendarTimezones } from '../lib/use-calendar-timezones';
 import { useGoogleSync } from '../lib/use-google-sync';
-import { CALENDAR_ROUTES, CALENDAR_VIEWS, type ExamDay } from '../lib/sample-calendar';
+import { CALENDAR_ROUTES, CALENDAR_VIEWS, type ExamDay } from '../lib/calendar-config';
 import {
   CALENDAR_CARD,
   eventBarClass,
@@ -80,13 +80,11 @@ export function PhoneCalendar({
   const router = useRouter();
   const syncStatus = useGoogleSync().status;
   const zones = useCalendarTimezones();
-  const { isLive, isShowingSecond, setShowSecond, chooseSecond } = zones;
+  const { isShowingSecond, chooseSecond } = zones;
 
   const trailing = useMemo(() => {
-    // The sample's switch flips here; with the API the zone is chosen on Sync calendar, and
-    // hiding it saves none to the account.
+    // The zone is chosen on Sync calendar; hiding it saves none to the account.
     const toggleSecond = async () => {
-      if (!isLive) return setShowSecond(!isShowingSecond);
       if (!isShowingSecond) return router.push(CALENDAR_ROUTES.sync);
       if (!(await chooseSecond(null))) {
         notify.error({
@@ -105,7 +103,7 @@ export function PhoneCalendar({
         }}
       />
     );
-  }, [go, view, isLive, isShowingSecond, setShowSecond, chooseSecond, router, t]);
+  }, [go, view, isShowingSecond, chooseSecond, router, t]);
   usePhonePageHeader({
     title: t('title'),
     backHref: SHELL_ROUTES.home,

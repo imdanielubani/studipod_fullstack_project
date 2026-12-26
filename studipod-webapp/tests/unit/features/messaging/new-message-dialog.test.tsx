@@ -52,7 +52,7 @@ function renderDialog(onStart = vi.fn()) {
   render(
     <QueryClientProvider client={client}>
       <NextIntlClientProvider locale="en-GB" messages={messages}>
-        <NewMessageDialog open conversations={[]} isLive onCancel={vi.fn()} onStart={onStart} />
+        <NewMessageDialog open conversations={[]} onCancel={vi.fn()} onStart={onStart} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );

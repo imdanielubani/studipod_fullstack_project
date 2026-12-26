@@ -10,6 +10,16 @@ import { StudyStyleStep } from '@/features/onboarding/steps/study-style-step';
 import { SubjectsStep } from '@/features/onboarding/steps/subjects-step';
 import { messages } from '@/i18n/messages';
 
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
+
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 
@@ -49,7 +59,6 @@ async function spyOnSave() {
 }
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   push.mockClear();
 });
 

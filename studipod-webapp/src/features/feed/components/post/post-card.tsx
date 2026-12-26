@@ -16,14 +16,13 @@ import { cn } from '@/lib/utilities/cn';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { profileHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { Audience, FeedComment, FeedPerson, FeedPost } from '../../lib/types';
 import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
 import { useAgoLabel } from '../posted-time';
 import { reelForPost } from '../reels/reel-data';
 import { ActionButton, LikeButton } from './post-actions';
-import { isFeedLive } from '../../api';
 import { sendComment, useLivePendingCount } from './live-comments';
 import { targetPath } from './post-lookup';
 import { PostMedia } from './post-media';
@@ -314,16 +313,13 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
   const toggleSave = useFeedStore((state) => state.toggleSave);
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
   const comments = useVisibleComments(post.id, post.comments);
-  const addedCount = comments.length - post.comments.length;
   const livePending = useLivePendingCount(post.id);
-  // With the API the post's count is kept up to date; only comments on their way add to it.
-  const commentCount = isFeedLive()
-    ? post.commentCount + livePending
-    : post.commentCount + Math.max(0, addedCount);
+  // The post's count is kept up to date; only comments on their way add to it.
+  const commentCount = post.commentCount + livePending;
   // The first two comments, then any you added during this visit so you can see them.
   const firstTwo = comments.slice(0, 2);
-  const sampleIds = new Set(post.comments.map((entry) => entry.id));
-  const yours = comments.filter((entry) => !sampleIds.has(entry.id) && !firstTwo.includes(entry));
+  const loadedIds = new Set(post.comments.map((entry) => entry.id));
+  const yours = comments.filter((entry) => !loadedIds.has(entry.id) && !firstTwo.includes(entry));
   const preview = [...firstTwo, ...yours];
 
   return (

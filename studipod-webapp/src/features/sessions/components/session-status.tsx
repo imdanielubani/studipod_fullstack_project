@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
-import { personOf, statusTone, type UpcomingSession } from '../lib/sample-sessions';
+import { personOf, statusTone, type UpcomingSession } from '../lib/session-model';
 import { StatusBadge } from './session-bits';
 
 /** "Confirmed", "Proposed · waiting for Rahul", "In progress · waiting". */

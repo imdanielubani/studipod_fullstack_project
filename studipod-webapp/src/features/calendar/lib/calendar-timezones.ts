@@ -1,11 +1,10 @@
 import { gmtOffset } from '@/features/onboarding/components/exam-days/exam-days-utils';
 
 import type { IsoDate } from './calendar-dates';
-import { HOME_TIMEZONE, SECOND_TIMEZONE } from './sample-calendar';
 
 /** A timezone as the calendar labels it. */
 export type CalendarZone = {
-  /** IANA name, "America/New_York" (the sample's home zone: "Europe/London"). */
+  /** IANA name, "America/New_York". */
   name: string;
   /** "New York". */
   city: string;
@@ -55,20 +54,3 @@ export function knownTimeZones(): readonly string[] {
     return [];
   }
 }
-
-/** The sample's zones: Europe/London with New York beside it, five hours behind. */
-export const SAMPLE_HOME_ZONE: CalendarZone = {
-  name: HOME_TIMEZONE.name,
-  city: zoneCity(HOME_TIMEZONE.name),
-  short: HOME_TIMEZONE.offset,
-  offset: HOME_TIMEZONE.offset,
-};
-
-export const SAMPLE_SECOND_ZONE: CalendarZone = {
-  name: 'America/New_York',
-  city: SECOND_TIMEZONE.city,
-  short: SECOND_TIMEZONE.short,
-  offset: SECOND_TIMEZONE.offset,
-};
-
-export const SAMPLE_DIFFERENCE_MINUTES = SECOND_TIMEZONE.offsetHours * 60;

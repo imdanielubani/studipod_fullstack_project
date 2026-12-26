@@ -2,7 +2,6 @@
 
 import { useRouteSearchParams } from '@/hooks/use-route-search-params';
 
-import { parseSettingsPreview } from '../lib/sample-settings';
 import type { SettingsSection } from '../lib/sections';
 import { ContactSupport } from './help/contact-support';
 import { HelpHome } from './help/help-views';
@@ -14,13 +13,11 @@ import { SettingsHome, SettingsSectionPage } from './settings-page';
  */
 
 export function SettingsHomeRoute() {
-  const preview = parseSettingsPreview(useRouteSearchParams().preview);
-  return <SettingsHome key={preview} preview={preview} />;
+  return <SettingsHome />;
 }
 
 export function SettingsSectionRoute({ section }: { section: SettingsSection }) {
-  const preview = parseSettingsPreview(useRouteSearchParams().preview);
-  return <SettingsSectionPage key={`${section}-${preview}`} section={section} preview={preview} />;
+  return <SettingsSectionPage key={section} section={section} />;
 }
 
 /** `/help?q=`: starts with that search. */
@@ -31,6 +28,5 @@ export function HelpHomeRoute() {
 }
 
 export function ContactSupportRoute() {
-  const preview = parseSettingsPreview(useRouteSearchParams().preview);
-  return <ContactSupport key={preview} preview={preview} />;
+  return <ContactSupport />;
 }

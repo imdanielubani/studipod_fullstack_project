@@ -4,20 +4,21 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createSampleStoriesApi } from '@/features/feed/api/sample-stories-api';
+import { createSampleStoriesApi } from '../../../support/mocks/feed/sample-stories-api';
 import { resetStoriesApi } from '@/features/feed/api/stories';
 import { SENT_MS } from '@/features/feed/components/stories/story-reply-bar';
 import { StoryViewerOverlay } from '@/features/feed/components/stories/story-viewer';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '../../../support/fixtures/feed/sample-feed';
 import { useStoryUi } from '@/features/feed/lib/story-ui-store';
 import type { StoryReplyView } from '@/features/messaging/api';
-import { createMockMessagesApi } from '@/features/messaging/api/mock-messages-api';
+import { createMockMessagesApi } from '../../../support/mocks/messaging/mock-messages-api';
 import { TextBodyWithPost } from '@/features/messaging/components/feed-chat-parts';
 import { isEmojiOnly } from '@/features/messaging/components/story-reply-preview';
 import { mapMessages } from '@/features/messaging/lib/message-mapper';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
-import { previewOf, type Conversation } from '@/features/messaging/lib/sample-messages';
+import { previewOf, type Conversation } from '@/features/messaging/lib/message-model';
 import { messages } from '@/i18n/messages';
+import { seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
 
 const notifyError = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
@@ -28,6 +29,13 @@ vi.mock('@/components/ui/toast', () => ({
     warning: vi.fn(),
     dismiss: vi.fn(),
   },
+}));
+
+// Story replies go to the Messages API; the tests see what was sent.
+const replyToStory = vi.hoisted(() => vi.fn());
+vi.mock('@/features/messaging/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadMessagesApi: () => Promise.resolve({ replyToStory }),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -60,11 +68,12 @@ async function openChidi() {
 }
 
 const field = () => screen.getByRole('textbox', { name: 'Reply to Chidi Okafor’s story' });
-const chidiItems = () =>
-  useMessagesStore.getState().conversations.find((entry) => entry.id === 'chidi')?.items ?? [];
 
 beforeEach(() => {
+  seedSampleFeed();
   useMessagesStore.setState(INITIAL_MESSAGES, true);
+  replyToStory.mockReset();
+  replyToStory.mockResolvedValue({ conversationId: 'chidi' });
   useStoryUi.setState({ overlay: null });
   notifyError.mockClear();
 });
@@ -120,12 +129,7 @@ describe('Story reply box', () => {
 
     fireEvent.click(screen.getByRole('button', { name: viewer.replySend }));
     expect(await screen.findByRole('status')).toHaveProperty('textContent', viewer.replySent);
-    const sent = chidiItems().at(-1);
-    expect(sent).toMatchObject({
-      kind: 'text',
-      text: 'Good luck tonight!',
-      story: { id: 'story-chidi-1', isAvailable: true, ownerId: 'chidi-okafor' },
-    });
+    expect(replyToStory).toHaveBeenCalledWith('story-chidi-1', 'Good luck tonight!');
     expect((field() as HTMLInputElement).value).toBe('');
     fireEvent.blur(field());
 
@@ -140,7 +144,7 @@ describe('Story reply box', () => {
     await openChidi();
     fireEvent.click(screen.getByRole('button', { name: 'React with 🔥' }));
     await screen.findByText(viewer.replySent);
-    expect(chidiItems().at(-1)).toMatchObject({ text: '🔥', story: { id: 'story-chidi-1' } });
+    expect(replyToStory).toHaveBeenCalledWith('story-chidi-1', '🔥');
   });
 
   it('keeps story keys out of the field: typing an arrow doesn’t change story', async () => {
@@ -312,11 +316,7 @@ describe('Mock Messages API', () => {
 
 describe('Sending fails', () => {
   it('keeps the words, says the reply didn’t send and holds the story', async () => {
-    useMessagesStore.setState({
-      send: () => {
-        throw new Error('offline');
-      },
-    });
+    replyToStory.mockRejectedValue(new Error('offline'));
     await openChidi();
     fireEvent.change(field(), { target: { value: 'Hi' } });
     fireEvent.click(screen.getByRole('button', { name: viewer.replySend }));

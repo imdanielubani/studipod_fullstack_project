@@ -3,9 +3,6 @@ import { useTranslations } from 'next-intl';
 import { ShellIcon, type ShellIconName } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { feedPerson } from '../../lib/sample-feed';
-import { FeedAvatar } from '../feed-avatar';
-
 export type EmptyKind =
   'posts' | 'following' | 'caughtUp' | 'exam' | 'comments' | 'share' | 'offline';
 
@@ -50,11 +47,11 @@ const ART: Readonly<Record<EmptyKind, KindArt>> = {
   },
 };
 
-/** Three partner avatars around the badge ("Following"). */
+/** Three plain partner faces around the badge ("Following"). */
 const FOLLOWING_FACES = [
-  { id: 'chidi-okafor', left: 18, top: 30 },
-  { id: 'sarah-kelly', left: 188, top: 48 },
-  { id: 'rahul-patel', left: 40, top: 124 },
+  { id: 'face-1', left: 18, top: 30, fill: 'bg-[#dbeafe] text-[#1d4ed8]' },
+  { id: 'face-2', left: 188, top: 48, fill: 'bg-[#fce7f3] text-[#be185d]' },
+  { id: 'face-3', left: 40, top: 124, fill: 'bg-[#dcfce7] text-[#15803d]' },
 ] as const;
 
 /**
@@ -93,7 +90,14 @@ export function EmptyIllustration({ kind, className }: { kind: EmptyKind; classN
         <>
           {FOLLOWING_FACES.map((face) => (
             <span key={face.id} className="absolute" style={{ left: face.left, top: face.top }}>
-              <FeedAvatar person={feedPerson(face.id)} size={40} className="ring-2 ring-white" />
+              <span
+                className={cn(
+                  'grid size-10 place-items-center rounded-full ring-2 ring-white',
+                  face.fill,
+                )}
+              >
+                <ShellIcon name="user" size={20} />
+              </span>
             </span>
           ))}
           <span className="absolute top-[108px] left-[146px] grid size-7 place-items-center rounded-full bg-action-primary text-white ring-2 ring-white">

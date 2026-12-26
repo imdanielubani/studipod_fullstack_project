@@ -14,6 +14,16 @@ import { VisibilityStep } from '@/features/onboarding/steps/visibility-step';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
+
 const push = vi.fn();
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
@@ -55,7 +65,6 @@ function renderStep(ui: ReactNode) {
 const day = (name: string) => screen.getByRole('button', { name });
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   push.mockClear();
   replace.mockClear();
   useSessionStore.setState({

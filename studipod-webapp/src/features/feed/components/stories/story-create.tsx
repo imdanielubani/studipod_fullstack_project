@@ -53,7 +53,7 @@ export function StoryCreateDialog({ open, onClose }: { open: boolean; onClose: (
   const problemId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-  // On the sample a shared story keeps showing this device's copy of the file.
+  // A shared story can keep showing this device's copy of the file.
   const sharedSrcRef = useRef<string | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [text, setText] = useState('');

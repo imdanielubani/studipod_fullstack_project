@@ -1,34 +1,24 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { PageIntro } from '@/components/layout/page-intro';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 
-import { isFeedLive } from '../../api';
 import { useHomeFeedQuery } from '../../hooks/use-feed-queries';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
 import { useEnsureFeedMe } from './feed-me';
 import { SuggestionsRail } from '../people/suggestions';
 import { FeedSkeleton } from './feed-skeleton';
-import {
-  FeedColumnEmpty,
-  FeedEmptyState,
-  FeedError,
-  PostNotAvailable,
-  RemovedPostPage,
-} from './feed-states';
+import { FeedColumnEmpty, FeedEmptyState, FeedError, PostNotAvailable } from './feed-states';
 import { FeedStream } from './feed-stream';
-import { emptyKindOf, postingStateOf, type FeedPreview } from './feed-preview';
+import { emptyKindOf, type FeedPreview } from './feed-preview';
 import { OfflineBanner, useFeedPosting, usePostingGate } from './posting-notices';
 import { QuickMenu } from './quick-menu';
 import { scrollFeedToTop } from './scroll';
-
-/** After Try again the sample shows the skeleton this long, then the Feed. */
-const RETRY_MS = 300;
 
 /**
  * The phone bar. The Feed is a tab page: the app icon, Feed, Search (the Feed's own), the bell
@@ -66,8 +56,8 @@ function WithRail({ children, hasRail }: { children: ReactNode; hasRail: boolean
 }
 
 /**
- * The Feed home (design 20B · Feed, "Feed, Home" and every state in sections 1 and 5). Runs on
- * the sample posts and the in-memory Feed stores; `preview` picks a state from the design.
+ * The Feed home (design 20B · Feed, "Feed, Home" and every state in sections 1 and 5), from
+ * the API.
  * Tablet and desktop: the title and line under it, then the feed with Suggested for you
  * beside it from 1280px. Phones: the shell's tab-page bar says Feed, with the tab bar.
  */
@@ -83,55 +73,39 @@ function hasQuickButton(view: FeedPreview): boolean {
 }
 
 /**
- * With the API, the state the Feed is in: loading, failed (nothing to show), empty (no posts
- * yet, or no exam in My exams) or the Feed. A `?preview=` other than default still wins.
+ * The state the Feed is in: loading, failed (nothing to show), empty (no posts yet, or no
+ * exam in My exams) or the Feed.
  */
-function useLiveView(view: FeedPreview, hasExams: boolean): FeedPreview {
+function useLiveView(hasExams: boolean): FeedPreview {
   const home = useHomeFeedQuery();
   const hasOwnPosts = useFeedStore((state) => state.myPosts.length > 0);
-  if (!isFeedLive() || view !== 'default') return view;
   if (home.isPending) return 'loading';
   const isEmpty = !(home.data?.pages[0]?.posts.length ?? 0) && !hasOwnPosts;
   if (home.isError && isEmpty) return 'error';
   if (isEmpty) return hasExams ? 'noPostsInline' : 'noExam';
-  return view;
+  return 'default';
 }
 
-export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
+export function FeedHome() {
   const t = useTranslations('Feed');
-  const [chosenView, setView] = useState<FeedPreview>(preview);
-  const [isRetrying, setIsRetrying] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const home = useHomeFeedQuery();
-  const posting = useFeedPosting(postingStateOf(chosenView));
-  const view = useLiveView(chosenView, posting.hasExams);
+  const posting = useFeedPosting();
+  const view = useLiveView(posting.hasExams);
   const onPostingBlocked = usePostingGate(posting.state, posting.pausedUntil);
   useEnsureFeedMe(posting.exam);
   useFeedPhoneHeader(view);
 
-  useEffect(() => {
-    if (!isRetrying) return undefined;
-    const timer = window.setTimeout(() => {
-      setIsRetrying(false);
-      setView('default');
-    }, RETRY_MS);
-    return () => window.clearTimeout(timer);
-  }, [isRetrying]);
-
-  const retry = () => {
-    if (isFeedLive()) void home.refetch();
-    else setIsRetrying(true);
-  };
+  const retry = () => void home.refetch();
   const backToTop = () => {
     scrollFeedToTop();
     titleRef.current?.focus({ preventScroll: true });
   };
 
   if (view === 'postNotAvailable') return <PostNotAvailable />;
-  if (view === 'removed') return <RemovedPostPage />;
 
-  const emptyKind = isRetrying ? null : emptyKindOf(view);
-  const isLoading = isRetrying || view === 'loading' || (view === 'error' && home.isFetching);
+  const emptyKind = emptyKindOf(view);
+  const isLoading = view === 'loading' || (view === 'error' && home.isFetching);
 
   return (
     <section
@@ -146,7 +120,7 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
         description={t('subtitle')}
         icon="feed"
       />
-      {view === 'offline' && !isRetrying ? (
+      {view === 'offline' ? (
         <OfflineBanner text={t('Home.offline.banner')} short={t('Home.offline.bannerShort')} />
       ) : null}
       {emptyKind ? (
@@ -158,8 +132,7 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
           {!isLoading && view === 'noPostsInline' ? <FeedColumnEmpty /> : null}
           {!isLoading && view !== 'error' && view !== 'noPostsInline' ? (
             <FeedStream
-              view={view}
-              posting={isFeedLive() ? posting : undefined}
+              posting={posting}
               onPostingBlocked={onPostingBlocked}
               onBackToTop={backToTop}
             />
@@ -167,7 +140,7 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
         </WithRail>
       )}
       {hasQuickButton(view) && !isLoading && posting.state === 'allowed' ? (
-        <QuickMenu isInitiallyOpen={preview === 'quickMenu'} onPostingBlocked={onPostingBlocked} />
+        <QuickMenu isInitiallyOpen={false} onPostingBlocked={onPostingBlocked} />
       ) : null}
     </section>
   );

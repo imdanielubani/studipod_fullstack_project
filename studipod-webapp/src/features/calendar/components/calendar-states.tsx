@@ -8,7 +8,7 @@ import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { CALENDAR_ROUTES, SAMPLE_ERROR_REFERENCE } from '../lib/sample-calendar';
+import { CALENDAR_ROUTES } from '../lib/calendar-config';
 import { CALENDAR_CARD } from './calendar-bits';
 
 /** Design "Calendar, loading": one bone where the calendar goes (the side cards still show). */
@@ -37,7 +37,7 @@ export function CalendarLoadingPhone() {
   );
 }
 
-/** Design "Calendar, couldn't load": your sessions are safe, Try again, and a reference. */
+/** Design "Calendar, couldn't load": your sessions are safe, and Try again. */
 export function CalendarError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('Calendar.states');
   return (
@@ -60,9 +60,6 @@ export function CalendarError({ onRetry }: { onRetry: () => void }) {
         <ShellIcon name="refresh" size={18} />
         {t('tryAgain')}
       </Button>
-      <p className="text-caption text-fg-secondary">
-        {t('errorReference', { reference: SAMPLE_ERROR_REFERENCE })}
-      </p>
     </div>
   );
 }

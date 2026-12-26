@@ -10,7 +10,7 @@ import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { formatClock } from '@/lib/utilities/clock';
 
 import { DISPUTE_WINDOW_DAYS } from '../../api/contract';
-import { personOf, type PastSession } from '../../lib/sample-sessions';
+import { personOf, type PastSession } from '../../lib/session-model';
 import { showDates } from '../../lib/session-dates';
 
 /** The most a dispute message can say. */

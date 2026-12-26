@@ -5,10 +5,10 @@ import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
 import type { AboutContent, AboutRow } from '@/features/feed/components/profile/profile-about';
-import type { ExamSitting } from '@/features/feed/components/profile/profile-data';
+import type { ExamSitting } from '@/features/feed/components/profile/profile-links';
 import { monthYear } from '@/features/feed/components/profile/use-person-about';
 import { useProfileQuery } from '@/features/feed/hooks/use-feed-queries';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '@/features/feed/lib/feed-people';
 import { loadOnboardingApi, type OnboardingProgress } from '@/features/onboarding/api';
 import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
 import { placeFromSummary } from '@/features/settings/components/sections/profile-extras';

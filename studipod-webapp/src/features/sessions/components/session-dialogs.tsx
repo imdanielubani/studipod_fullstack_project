@@ -11,7 +11,7 @@ import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
 import type { CandidateCancelReason } from '../api/contract';
-import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/sample-sessions';
+import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/session-model';
 import { lateCancellation, showDates } from '../lib/session-dates';
 import { useBookingRules, useSessionsStore, type CancelDetails } from '../lib/sessions-store';
 import { ChoiceChips } from './choice-chips';
@@ -264,59 +264,6 @@ export function RescheduleDialog({
               className="max-md:h-12"
             >
               {t('send')}
-            </Button>
-          </DialogActions>
-        </>
-      ) : null}
-    </Dialog>
-  );
-}
-
-/** Design "Mark as no-show?": what happens, and when it's allowed. */
-export function NoShowDialog({
-  session,
-  onCancel,
-  onConfirm,
-  onClosed,
-}: DialogProps & { onConfirm: (session: UpcomingSession) => void }) {
-  const t = useTranslations('Sessions.noShow');
-  const titleId = useId();
-  const bodyId = useId();
-  const shown = useShown(session);
-  const partner = shown ? personOf(shown.partnerId) : null;
-
-  return (
-    <Dialog
-      open={session !== null}
-      isAlert
-      labelledBy={titleId}
-      describedBy={bodyId}
-      onDismiss={onCancel}
-      onClosed={onClosed}
-    >
-      {shown && partner ? (
-        <>
-          <div className="flex flex-col gap-2">
-            <h2 id={titleId} className="text-h3 font-semibold text-fg">
-              {t('dialogTitle', { name: partner.name })}
-            </h2>
-            <p id={bodyId} className="text-body-md text-fg-secondary">
-              {t('dialogBody', { firstName: partner.firstName })}
-            </p>
-            <p className={cn('text-caption text-fg-tertiary')}>{t('dialogNote')}</p>
-          </div>
-          <DialogActions>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={onCancel}
-              data-autofocus
-              className="max-md:h-12"
-            >
-              {t('keepWaiting')}
-            </Button>
-            <Button size="md" onClick={() => onConfirm(shown)} className="max-md:h-12">
-              {t('mark')}
             </Button>
           </DialogActions>
         </>

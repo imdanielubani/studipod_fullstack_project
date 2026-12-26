@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { getFeedApi, isFeedLive, type ApiComment, type ApiPage, type ApiPost } from '../api';
+import { getFeedApi, type ApiComment, type ApiPage, type ApiPost } from '../api';
 import {
   apiId,
   peopleIn,
@@ -23,13 +23,13 @@ import {
 } from '../api/adapt';
 import { setPersonCounts, useFeedCache } from '../lib/feed-cache';
 import { useFeedStore } from '../lib/feed-store';
-import { ME_ID } from '../lib/sample-feed';
+import { ME_ID } from '../lib/feed-people';
 import type { FeedComment, FeedPerson, FeedPost, FeedReel } from '../lib/types';
 
 /**
  * The Feed's reads from studipod-backend. Each one keeps what it loaded in feed-cache (so
  * feedPerson and findPost know it) and tells feed-store what the server says about saves,
- * watched reels and the rest. All are off while the Feed runs on the sample.
+ * watched reels and the rest.
  */
 
 export const feedKeys = {
@@ -75,7 +75,6 @@ function rememberComments(parentId: string, comments: readonly ApiComment[]): Fe
   return list;
 }
 
-const LIVE = isFeedLive();
 const STALE_MS = 30_000;
 
 function pageQuery(
@@ -91,7 +90,7 @@ function pageQuery(
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last: { nextCursor: string | null }) => last.nextCursor,
-    enabled: LIVE && enabled,
+    enabled,
     staleTime: STALE_MS,
   };
 }
@@ -160,7 +159,6 @@ export function usePartnerReelsQuery() {
         })),
       };
     },
-    enabled: LIVE,
     staleTime: STALE_MS,
   });
 }
@@ -170,7 +168,6 @@ export function postingStatusOptions() {
   return queryOptions({
     queryKey: feedKeys.status,
     queryFn: () => getFeedApi().status(),
-    enabled: LIVE,
     staleTime: STALE_MS,
   });
 }
@@ -187,7 +184,7 @@ export function feedPostOptions(id: string, enabled = true) {
       const view = await getFeedApi().post(id);
       return rememberPosts([view]).posts[0]!;
     },
-    enabled: LIVE && enabled && id.length > 0,
+    enabled: enabled && id.length > 0,
     staleTime: STALE_MS,
     retry: false,
   });
@@ -227,7 +224,7 @@ export function profileOptions(personId: string, enabled = true) {
         joinedAt: data.joinedAt,
       };
     },
-    enabled: LIVE && enabled,
+    enabled,
     staleTime: STALE_MS,
     retry: false,
   });
@@ -251,7 +248,7 @@ export function useConnectionsQuery(
       useFeedCache.getState().remember({ people });
       return { people, total: data.total, pageSize: data.pageSize };
     },
-    enabled: LIVE && enabled,
+    enabled,
     staleTime: STALE_MS,
   });
 }
@@ -273,7 +270,7 @@ export function commentsOptions(parentId: string, enabled = true) {
       } while (cursor);
       return { comments: rememberComments(parentId, all), total };
     },
-    enabled: LIVE && enabled && parentId.length > 0,
+    enabled: enabled && parentId.length > 0,
     staleTime: 10_000,
   });
 }
@@ -293,7 +290,7 @@ export function likersOptions(postId: string, enabled = true) {
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    enabled: LIVE && enabled,
+    enabled,
     staleTime: STALE_MS,
   });
 }
@@ -315,7 +312,7 @@ export function useMutesQuery(enabled = true) {
         .learn({ muted: Object.fromEntries(people.map((person) => [person.id, true])) });
       return people;
     },
-    enabled: LIVE && enabled,
+    enabled,
     staleTime: STALE_MS,
   });
 }
@@ -347,7 +344,7 @@ export function connectionsPagesOptions(
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.page * last.pageSize < last.total ? last.page + 1 : undefined,
-    enabled: LIVE && enabled,
+    enabled,
     staleTime: STALE_MS,
   });
 }
@@ -373,7 +370,7 @@ export function useMutedPeopleQuery(enabled = true) {
         .learn({ muted: Object.fromEntries(entries.map((entry) => [entry.person.id, true])) });
       return entries;
     },
-    enabled: LIVE && enabled,
+    enabled,
     staleTime: STALE_MS,
   });
 }

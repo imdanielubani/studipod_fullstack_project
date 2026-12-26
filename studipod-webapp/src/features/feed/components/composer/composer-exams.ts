@@ -1,36 +1,29 @@
 'use client';
 
-import { isFeedLive, type ApiPostingStatus } from '../../api';
+import type { ApiPostingStatus } from '../../api';
 import { usePostingStatusQuery, useRefreshFeed } from '../../hooks/use-feed-queries';
-import { MY_EXAMS } from '../../lib/sample-feed';
 
-/**
- * What the composer needs from the API. Whether the Feed is live is fixed for the build, so
- * each hook is chosen once here: the sample never reaches react-query.
- */
-const IS_LIVE = isFeedLive();
+/** What the composer needs from the API. */
 
 const NO_EXAMS: readonly { id: string; name: string }[] = [];
-const noRefresh = () => undefined;
 
-/** The candidate's posting status with the API (undefined until loaded, or on the sample). */
-export const usePostingStatus: () => ApiPostingStatus | undefined = IS_LIVE
-  ? () => usePostingStatusQuery().data
-  : () => undefined;
+/** The candidate's posting status (undefined until loaded). */
+export function usePostingStatus(): ApiPostingStatus | undefined {
+  return usePostingStatusQuery().data;
+}
 
-/** My exams with their ids, for sharing to "Exam candidates" (none on the sample). */
+/** My exams with their ids, for sharing to "Exam candidates". */
 export function useMyExams(): readonly { id: string; name: string }[] {
   return usePostingStatus()?.exams ?? NO_EXAMS;
 }
 
-/** My exams by name, for "Exam candidates": the API's, or the sample's. */
+/** My exams by name, for "Exam candidates". */
 export function useMyExamNames(): readonly string[] {
-  const exams = useMyExams();
-  return IS_LIVE ? exams.map((exam) => exam.name) : MY_EXAMS;
+  return useMyExams().map((exam) => exam.name);
 }
 
-/** Reloads the Feed's lists after sharing (nothing to reload on the sample). */
-export const useRefreshAfterShare: () => () => void = IS_LIVE ? useRefreshFeed : () => noRefresh;
+/** Reloads the Feed's lists after sharing. */
+export const useRefreshAfterShare: () => () => void = useRefreshFeed;
 
 /**
  * The ids a post is shared with: the chosen exams by name, or your first exam when none

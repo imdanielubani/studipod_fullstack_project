@@ -21,13 +21,11 @@ import {
 } from '../lib/notification-kinds';
 import { groupByDay } from '../lib/notification-time';
 import { isPendingDelete, usePendingDeletes } from '../lib/pending-deletes';
-import type { NotificationsPreview } from '../lib/preview';
 import { NotificationRow } from './notification-row';
 
 type NotificationsListProps = {
   /** The bell dropdown (three tabs) or the Notifications page (all filters, by day). */
   variant: 'panel' | 'page';
-  preview?: NotificationsPreview;
   /** Called after a row is opened (the panel closes). */
   onOpened?: () => void;
   className?: string;
@@ -39,14 +37,9 @@ type NotificationsListProps = {
  * one folds it away with an Undo toast, and focus moves to the row after it. Loading, empty
  * and couldn't load states fill the list's place.
  */
-export function NotificationsList({
-  variant,
-  preview = 'default',
-  onOpened,
-  className,
-}: NotificationsListProps) {
+export function NotificationsList({ variant, onOpened, className }: NotificationsListProps) {
   const t = useTranslations('Notifications');
-  const feed = useNotificationsFeed({ enabled: preview === 'default' });
+  const feed = useNotificationsFeed({ enabled: true });
   const markRead = useMarkRead();
   const deleteNotification = useDeleteNotification();
   const pending = usePendingDeletes((state) => state.pending);
@@ -58,12 +51,12 @@ export function NotificationsList({
   // Times are counted from when the list last loaded, so they don't change under the pointer.
   const now = feed.dataUpdatedAt;
 
-  const items = preview === 'empty' ? [] : feedItems(feed.data);
+  const items = feedItems(feed.data);
   const isRemoved = (item: NotificationView) => isPendingDelete(pending, item.id);
   const kept = items.filter((item) => !isRemoved(item));
   // Deleted rows waiting for Undo no longer count as unread (as on the bell).
   const keptUnread = kept.filter((item) => item.isUnread).length;
-  const unreadCount = preview === 'default' ? (unread ?? keptUnread) : keptUnread;
+  const unreadCount = unread ?? keptUnread;
   // Deleted rows stay in place (folded) so Undo can unfold them where they were.
   const shown = items.filter((item) => matchesFilter(item, filter));
   const visible = shown.filter((item) => !isRemoved(item));
@@ -87,8 +80,8 @@ export function NotificationsList({
     });
   };
 
-  const isLoading = preview === 'loading' || (preview === 'default' && feed.isPending);
-  const isError = preview === 'error' || (preview === 'default' && feed.isError && !feed.data);
+  const isLoading = feed.isPending;
+  const isError = feed.isError && !feed.data;
 
   const body = (() => {
     if (isError)
@@ -113,7 +106,7 @@ export function NotificationsList({
           now={now}
           onOpen={open}
           density={variant}
-          onDelete={preview === 'default' ? remove : undefined}
+          onDelete={remove}
           isRemoved={isRemoved(item)}
         />
       ));

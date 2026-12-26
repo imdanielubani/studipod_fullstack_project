@@ -10,7 +10,7 @@ import {
   createMockResourcesApi,
   mockResourcesState,
   resetMockResourcesState,
-} from '@/features/resources/api/mock-resources-api';
+} from '../../../support/mocks/resources/mock-resources-api';
 import { ResourceDetailScreen } from '@/features/resources/components/resource-detail-screen';
 import { ResourcesPage } from '@/features/resources/components/resources-page';
 import { messages } from '@/i18n/messages';

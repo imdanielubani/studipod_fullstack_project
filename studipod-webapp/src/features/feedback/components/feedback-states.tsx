@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon, type ShellIconName } from '@/components/ui/icon';
 import { Bone } from '@/features/app-shell/components/page-states';
-import { SESSIONS_ROUTES } from '@/features/sessions/lib/sample-sessions';
+import { SESSIONS_ROUTES } from '@/features/sessions/lib/session-model';
 import { cn } from '@/lib/utilities/cn';
 
 /** Bones in the shape of the session card and the rating and tags cards. */

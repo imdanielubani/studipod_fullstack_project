@@ -11,10 +11,25 @@ import {
   type PreferenceGroup,
 } from '@/features/notifications/api';
 import { NotificationPreferences as PreferencesSection } from '@/features/notifications/components/notification-preferences';
-import { nextReminder } from '@/features/notifications/components/notification-table';
 import { keyBytes, subscriptionBody } from '@/features/notifications/lib/web-push';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
+
+// The region's time zone is saved-timezone.test.ts's job: here, the candidate's is London.
+vi.mock('@/features/settings/hooks/use-saved-timezone', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useSavedTimezone: () => 'Europe/London',
+}));
+
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
 
 const notifySuccess = vi.fn();
 const notifyError = vi.fn();
@@ -120,8 +135,7 @@ function Providers({ children }: { children: ReactNode }) {
   );
 }
 
-const renderSection = () =>
-  render(<PreferencesSection preview="default" />, { wrapper: Providers });
+const renderSection = () => render(<PreferencesSection />, { wrapper: Providers });
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
@@ -422,14 +436,6 @@ describe('notification preferences', () => {
     expect(screen.getByText('Turn on push on this phone first')).toBeTruthy();
   });
 
-  it('names the next reminder before today’s session, if one is left', () => {
-    const at = (hours: number, minutes = 0) => new Date(2026, 11, 17, hours, minutes);
-    expect(nextReminder([1440, 60], at(9))).toBe('18:00');
-    expect(nextReminder([60, 10], at(18, 30))).toBe('18:50');
-    expect(nextReminder([60], at(18, 30))).toBeNull();
-    expect(nextReminder([], at(9))).toBeNull();
-  });
-
   /** Opens a quiet hours select ("From" or "To") and picks the option read as `label`. */
   function chooseQuietTime(field: 'From' | 'To', label: string) {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${field} `) }));
@@ -444,7 +450,7 @@ describe('notification preferences', () => {
       'Quiet hours · 10:00 PM to 7:00 AM',
     );
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit times' })[0]!);
-    expect(screen.getByText('Europe/London (from your region)')).toBeTruthy();
+    expect(await screen.findByText('Europe/London (from your region)')).toBeTruthy();
     chooseQuietTime('From', '11:00 PM');
     chooseQuietTime('To', '11:00 PM');
     expect(screen.getByRole('alert').textContent).toBe('Choose two different times.');

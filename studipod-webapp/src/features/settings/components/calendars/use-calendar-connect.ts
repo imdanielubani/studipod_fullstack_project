@@ -14,8 +14,8 @@ import { useConnectCalendar } from '../../hooks/use-account';
 import { useSettingsToast } from '../settings-ui';
 
 /**
- * Connect (or reconnect) Google Calendar. With the API the browser leaves for Google, so the
- * button stays busy until the page goes; the sample connects at once.
+ * Connect (or reconnect) Google Calendar. The browser leaves for Google, so the button stays
+ * busy until the page goes; a connection made without leaving the page shows at once.
  */
 export function useCalendarConnect(
   returnTo: CalendarReturnTo,
@@ -25,7 +25,7 @@ export function useCalendarConnect(
   }: {
     /** Tests: where the browser would go. */
     navigate?: (url: string) => void;
-    /** The sample connected without leaving the page. */
+    /** It connected without leaving the page. */
     onConnected?: () => void;
   } = {},
 ): {

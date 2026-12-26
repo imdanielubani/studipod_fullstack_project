@@ -5,10 +5,9 @@ import { useEffect } from 'react';
 import { useOwnPhoto } from '@/features/settings/hooks/use-own-profile';
 import { useSessionStore } from '@/stores/session-store';
 
-import { isFeedLive } from '../../api';
 import { toneFor } from '../../api/adapt';
 import { useFeedCache } from '../../lib/feed-cache';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { FeedPerson } from '../../lib/types';
 
 /** The signed-in candidate as the Feed shows them, from their session. */
@@ -47,7 +46,7 @@ export function useEnsureFeedMe(exam: string): void {
   // Your own photo (Settings › Profile photo), so your avatar matches the sidebar's.
   const { photoUrl } = useOwnPhoto();
   useEffect(() => {
-    if (!isFeedLive() || !candidate) return;
+    if (!candidate) return;
     const known = useFeedCache.getState().people[ME_ID];
     const fromSession = sessionPerson(candidate, exam);
     const photo = photoUrl ?? known?.photoUrl ?? null;

@@ -11,7 +11,6 @@ import { helpArticleHref } from '@/features/help/lib/help-format';
 import { toneFor } from '@/features/matching/lib/discover-filters';
 
 import {
-  isSearchLive,
   loadSearchApi,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
@@ -21,7 +20,7 @@ import {
   type RemoteSearchType,
 } from '../api/search-api';
 import { SHELL_ROUTES } from './navigation';
-import { inSectionOrder, SAMPLE_SEARCH_RESULTS, searchResults, type SearchResult } from './search';
+import { inSectionOrder, searchResults, type SearchResult } from './search';
 import { useLocalSearchItems } from './search-local';
 import { dayPartsAt, numericDay } from '@/lib/utilities/date-preferences';
 
@@ -207,7 +206,6 @@ export type GlobalSearch = {
   query: string;
   /** Server sections with more to show (`cursor` for "Show more"). */
   cursors: Partial<Record<RemoteSearchType, string>>;
-  isLive: boolean;
   retry: () => void;
 };
 
@@ -216,11 +214,9 @@ export type GlobalSearch = {
  * groups, sessions and chats come from the server (asked 200ms after typing stops; an answer no
  * longer needed is cancelled; each search is kept for 30 seconds), and Help articles from the
  * Help centre's search, merged with the pages, Settings and actions found on the device.
- * Without the API the built-in examples and the fixed Help articles stand in for the server.
  */
 export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): GlobalSearch {
-  const isLive = isSearchLive();
-  const local = useLocalSearchItems({ withHelp: !isLive });
+  const local = useLocalSearchItems();
   const labels = useRemoteLabels();
   const query = text.trim().slice(0, SEARCH_MAX_LENGTH);
   const debounced = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
@@ -229,7 +225,7 @@ export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): Gl
   const remote = useQuery({
     queryKey: searchKeys.query(asked, limit),
     queryFn: ({ signal }) => loadSearchApi().search({ q: asked, limit }, signal),
-    enabled: isLive && asked !== '' && !isShort,
+    enabled: asked !== '' && !isShort,
     staleTime: STALE_MS,
     placeholderData: keepPreviousData,
     // A failed search offers Try again rather than retrying on its own.
@@ -240,7 +236,7 @@ export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): Gl
   const help = useQuery({
     queryKey: searchKeys.help(asked, limit),
     queryFn: async () => (await loadHelpApi()).search(asked),
-    enabled: isLive && asked !== '' && !isShort,
+    enabled: asked !== '' && !isShort,
     staleTime: STALE_MS,
     placeholderData: keepPreviousData,
     retry: false,
@@ -249,13 +245,13 @@ export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): Gl
   const helpHits = isShort ? undefined : help.data?.items;
   const results = useMemo(() => {
     if (isShort) return [];
-    const onDevice = searchResults(query, isLive ? local : [...SAMPLE_SEARCH_RESULTS, ...local]);
+    const onDevice = searchResults(query, local);
     return mergeResults(
       data ? toSearchResults(data.sections, labels) : [],
       helpHits ? toHelpResults(helpHits.slice(0, limit)) : [],
       onDevice,
     );
-  }, [isShort, query, isLive, local, data, helpHits, limit, labels]);
+  }, [isShort, query, local, data, helpHits, limit, labels]);
   const cursors = useMemo(
     () =>
       Object.fromEntries(
@@ -266,11 +262,10 @@ export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): Gl
     [data],
   );
   return {
-    status: statusOf({ query, isShort, isLive, hasData: data !== undefined, remote }),
+    status: statusOf({ query, isShort, hasData: data !== undefined, remote }),
     results,
     query,
     cursors,
-    isLive,
     retry: () => {
       void remote.refetch();
       if (help.isError) void help.refetch();
@@ -281,13 +276,11 @@ export function useGlobalSearch(text: string, limit: number = PALETTE_LIMIT): Gl
 function statusOf(state: {
   query: string;
   isShort: boolean;
-  isLive: boolean;
   hasData: boolean;
   remote: { isError: boolean };
 }): SearchStatus {
   if (state.query === '') return 'idle';
   if (state.isShort) return 'short';
-  if (!state.isLive) return 'ready';
   if (state.remote.isError && !state.hasData) return 'error';
   return state.hasData ? 'ready' : 'loading';
 }

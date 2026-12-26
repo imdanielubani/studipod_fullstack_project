@@ -11,7 +11,7 @@ import { groupHref } from '@/features/groups/components/group-card';
 import { cn } from '@/lib/utilities/cn';
 
 import { withJoined, type HomeGroup, type JoinedGroup } from '../lib/home-view';
-import { HOME_GROUPS_SHOWN } from '../lib/sample-home';
+import { HOME_GROUPS_SHOWN } from '../lib/home-model';
 import { CARD, CardEmpty, CardError, CardHeader, CardLink, CardLoading } from './home-card';
 
 export type GroupsState =

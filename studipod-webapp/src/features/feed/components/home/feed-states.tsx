@@ -13,9 +13,8 @@ import { cn } from '@/lib/utilities/cn';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { EmptyIllustration } from './empty-illustration';
-import { REMOVED_SAMPLE } from './feed-home-sample';
 import type { FeedEmptyKind } from './feed-preview';
-import { OfflineBanner, useFeedExamName, useLongDate } from './posting-notices';
+import { OfflineBanner, useFeedExamName } from './posting-notices';
 
 const STATE_CARD =
   'flex flex-col items-center justify-center gap-3 bg-surface px-5 py-10 text-center md:rounded-2xl md:border md:border-line';
@@ -77,55 +76,6 @@ function BackToFeed() {
       <ShellIcon name="chev-left" size={16} />
       {t('backToFeed')}
     </Link>
-  );
-}
-
-/** "Your post was removed": when, why, what it said, and Contact support (design 573:37598). */
-export function RemovedPostPage() {
-  const t = useTranslations('Feed.States');
-  const longDate = useLongDate();
-  return (
-    <div className="flex w-full flex-col gap-3 lg:mx-auto lg:max-w-[640px]">
-      <BackToFeed />
-      <section
-        aria-labelledby="removed-title"
-        className="flex animate-pop flex-col gap-4 bg-surface p-4 md:rounded-2xl md:border md:border-line md:p-6"
-      >
-        <span
-          aria-hidden
-          className="grid size-12 place-items-center rounded-full bg-danger-bg text-icon-danger"
-        >
-          <ShellIcon name="eye-off" size={22} />
-        </span>
-        <h1 id="removed-title" className="text-h3 font-semibold text-fg">
-          {t('removedTitle')}
-        </h1>
-        <p className="text-body-md text-fg-secondary">
-          {t('removedBody', { date: longDate(REMOVED_SAMPLE.removedOn) })}
-        </p>
-        <div className="flex flex-col gap-1 rounded-xl bg-subtle px-3.5 py-3">
-          <p className="text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-secondary uppercase">
-            {t('reason')}
-          </p>
-          <p className="text-body-md font-medium text-fg">{REMOVED_SAMPLE.reason}</p>
-        </div>
-        <div className="flex flex-col gap-1 rounded-xl border border-line px-3.5 py-3">
-          <p className="text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-secondary uppercase">
-            {t('yourPost')}
-          </p>
-          <p className="text-body-md text-fg">{REMOVED_SAMPLE.excerpt}</p>
-        </div>
-        <Link
-          href={SHELL_ROUTES.help}
-          className={cn(
-            buttonVariants({ variant: 'secondary', size: 'md' }),
-            'h-12 w-full md:h-10 md:w-fit',
-          )}
-        >
-          {t('contactSupport')}
-        </Link>
-      </section>
-    </div>
   );
 }
 

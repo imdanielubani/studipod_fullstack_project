@@ -13,11 +13,9 @@ import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { COLLECTION_RULES, type ApiCollection } from '../../api/collections-contract';
-import { useOwnSamplePosts } from '../../api/sample-collections-api';
 import { useCollectionMutations } from '../../hooks/use-collection-queries';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { FeedPost } from '../../lib/types';
 import {
   collectionProblem,
@@ -122,21 +120,9 @@ type OwnPosts = Pick<
   'posts' | 'isLoading' | 'isError' | 'retry' | 'hasMore' | 'loadMore' | 'isLoadingMore'
 >;
 
-/** Your posts to pick from: the API's a page at a time, or the sample's all at once. */
+/** Your posts to pick from, a page at a time. */
 function useOwnPosts(enabled: boolean): OwnPosts {
-  const isLive = isFeedLive();
-  const live = useLivePersonPosts(ME_ID, isLive && enabled);
-  const sample = useOwnSamplePosts();
-  if (isLive) return live;
-  return {
-    posts: sample,
-    isLoading: false,
-    isError: false,
-    retry: () => undefined,
-    hasMore: false,
-    loadMore: () => undefined,
-    isLoadingMore: false,
-  };
+  return useLivePersonPosts(ME_ID, enabled);
 }
 
 /** Your own posts and reels, newest first, a page at a time. */

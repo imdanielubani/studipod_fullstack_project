@@ -7,8 +7,8 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utilities/cn';
 
 import { FeedAvatar } from '../feed-avatar';
-import { feedPerson } from '../../lib/sample-feed';
-import { connectionsHref } from './profile-data';
+import { feedPerson } from '../../lib/feed-people';
+import { connectionsHref } from './profile-links';
 
 export type ConnectionList = 'followers' | 'following';
 

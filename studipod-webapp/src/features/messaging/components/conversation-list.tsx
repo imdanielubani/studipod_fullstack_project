@@ -29,7 +29,7 @@ import {
   type Conversation,
   type ConversationFilter,
   type Preview,
-} from '../lib/sample-messages';
+} from '../lib/message-model';
 import { useLongPress } from '../hooks/use-long-press';
 import { ActionPopup } from './action-menu';
 import { useConversationActions } from './conversation-actions';
@@ -51,8 +51,6 @@ type ConversationListProps = {
   onOpenMatch: (messageId: string | null) => void;
   onNewMessage: () => void;
   onRetry: () => void;
-  /** With the API there are no group chats yet: the Groups filter is hidden. */
-  isLive?: boolean;
 };
 
 export const conversationHref = (id: string) => `${SHELL_ROUTES.messages}/${id}` as Route;
@@ -74,7 +72,6 @@ export function ConversationList({
   onOpenMatch,
   onNewMessage,
   onRetry,
-  isLive = false,
 }: ConversationListProps) {
   const t = useTranslations('Messages');
   const titleId = useId();
@@ -197,7 +194,6 @@ export function ConversationList({
             conversations={conversations}
             query={query}
             onOpenMatch={onOpenMatch}
-            isLive={isLive}
             renderConversation={(conversation) => (
               <ConversationRow
                 conversation={conversation}
@@ -236,7 +232,6 @@ export function ConversationList({
         <HeldConversationActions
           key={held.id}
           conversation={heldConversation}
-          isLive={isLive}
           isOpen={held.isOpen}
           onOpenChange={(isOpen) => setHeld({ id: held.id, isOpen })}
         />
@@ -247,7 +242,6 @@ export function ConversationList({
 
 type HeldActionsProps = {
   conversation: Conversation;
-  isLive: boolean;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 };
@@ -258,8 +252,8 @@ type HeldActionsProps = {
  * group) in the centred popup, with the popups they open. Stays mounted after the actions
  * popup closes so those popups can finish; closed without a choice, focus returns to the row.
  */
-function HeldConversationActions({ conversation, isLive, isOpen, onOpenChange }: HeldActionsProps) {
-  const actions = useConversationActions(conversation, isLive);
+function HeldConversationActions({ conversation, isOpen, onOpenChange }: HeldActionsProps) {
+  const actions = useConversationActions(conversation);
   return (
     <>
       <ActionPopup

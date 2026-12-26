@@ -9,7 +9,7 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import type { FeedCollection } from '../../lib/types';
-import { collectionHref } from './profile-data';
+import { collectionHref } from './profile-links';
 
 /** Phones show the design's 80% size: a 64px ring, 56px cover and 10px label. */
 const RING = 'grid size-16 shrink-0 place-items-center rounded-full border md:size-20';

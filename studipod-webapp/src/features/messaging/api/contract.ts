@@ -268,12 +268,6 @@ export type StoryReplyView = {
 /** A reply to a partner's story: the message and the one-to-one chat it went to. */
 export type StoryReplyResult = { conversationId: string; message: MessageView };
 
-/**
- * Sample and mock only: which chat a sample story's reply goes to, and its preview (the
- * sample's stories aren't known to the mock Messages). The API ignores it.
- */
-export type SampleStoryReply = { partnerId: string; preview: StoryReplyView };
-
 /** Someone named "@Full Name" in a study group message; `isMe` when it's you. */
 export type MessageMention = { userId: string; name: string; isMe: boolean };
 
@@ -388,9 +382,9 @@ export interface MessagesApi {
   ): Promise<MessageView>;
   /**
    * Replies to a study partner's live story: a message in your one-to-one chat with them
-   * (started if needed) carrying a preview of the story. `sample`: sample and mock only.
+   * (started if needed) carrying a preview of the story.
    */
-  replyToStory(storyId: string, text: string, sample?: SampleStoryReply): Promise<StoryReplyResult>;
+  replyToStory(storyId: string, text: string): Promise<StoryReplyResult>;
   /** One photo or PDF with an optional caption (`text`). */
   sendFile(
     id: string,

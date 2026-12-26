@@ -9,7 +9,7 @@ Settings › Notifications. Code in `src/features/notifications` (`api/`, `hooks
 
 - **The API** when `NEXT_PUBLIC_API_URL` is set: `api/http-notifications-api.ts`
   (`/v1/notifications`). Every answer is checked with the zod schemas in that file.
-- **The mock API** with `NEXT_PUBLIC_AUTH_MOCK=true` (`api/mock-notifications-api.ts`): an
+- Unit tests use `tests/support/mocks/notifications/mock-notifications-api.ts`: an
   in-memory feed of example notifications (one of each kind, with full names), which
   supports mark read, delete and clear all.
 

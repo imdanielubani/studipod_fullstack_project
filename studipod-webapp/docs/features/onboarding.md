@@ -103,9 +103,9 @@ Visibility. Study days follows the exam it belongs to.
 
 The tokens and utilities are described in `src/app/globals.css` (motion section).
 
-## Development mock
+## Test mock
 
-With `NEXT_PUBLIC_AUTH_MOCK=true` the mock in `api/mock-onboarding-api.ts` serves the
+In unit tests the mock in `tests/support/mocks/onboarding/mock-onboarding-api.ts` serves the
 catalogues and keeps answers in memory for the page session, so reloading the page starts
 again from Location (the step guard sends you there). To try the failure states:
 
@@ -117,7 +117,7 @@ again from Location (the step guard sends you there). To try the failure states:
   reads as exact).
 - Saving more than one exam (or more than 5 requested ones) is refused, like the API.
 - Photos over 5 MB are refused.
-- The seeded account (daniel.ubani@nhs.net / Password123, or Google, which signs in the same
+- The seeded test account (or Google, which signs in the same
   account) has onboarding still to do: any app page leads to onboarding, and Google shows
   "Signed in with Google" on Welcome.
 

@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metaTitle') };
 }
 
-/** Suggested for you: `?from=partners|everyone`, `?preview=loading|empty|error|edit`. */
+/** Suggested for you: people matched to your exams. */
 export default function SuggestedPage() {
   return (
     <PageTransition>

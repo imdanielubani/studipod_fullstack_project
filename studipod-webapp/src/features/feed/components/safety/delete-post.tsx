@@ -6,7 +6,6 @@ import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 
-import { isFeedLive } from '../../api';
 import { useRefreshFeed } from '../../hooks/use-feed-queries';
 import { useFeedStore } from '../../lib/feed-store';
 import { closeOverlay, useOverlaySnapshot } from '../post/overlay-return';
@@ -27,9 +26,9 @@ export function DeletePostOverlay() {
   const toasts = useSafetyToasts();
   const deletePost = useFeedStore((state) => state.deletePost);
   const refresh = useRefreshFeed();
-  // With the API, the lists reload once the server has it gone (counts on profiles too).
+  // The lists reload once the server has it gone (counts on profiles too).
   const reloadSoon = () => {
-    if (isFeedLive()) window.setTimeout(refresh, RELOAD_AFTER_DELETE_MS);
+    window.setTimeout(refresh, RELOAD_AFTER_DELETE_MS);
   };
   const { overlay, shown } = useOverlaySnapshot('deletePost');
 

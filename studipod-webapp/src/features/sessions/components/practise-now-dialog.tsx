@@ -13,20 +13,13 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { ApiSession } from '../api/contract';
 import { sessionsApi, sessionsKeys, useSessionQuery } from '../hooks/use-sessions';
-import { personOf, type Person } from '../lib/sample-sessions';
+import type { Person } from '../lib/session-model';
 import { partnerOf, toPerson } from '../lib/session-mapper';
 import { useBookingRules } from '../lib/sessions-store';
 
-/** In the sample, the partner accepts after a few seconds. */
-export const SAMPLE_ACCEPT_AFTER_MS = 6_000;
 const TICK_MS = 1_000;
 /** How often a live invitation checks whether the partner has answered. */
 const LIVE_POLL_MS = 3_000;
-
-const PARTNER_ID = 'tom';
-const SUBJECT = 'Pharmacology';
-const EXAM = 'Final FRCA';
-const MINUTES = 60;
 
 type Stage = 'waiting' | 'accepted' | 'expired';
 
@@ -48,17 +41,17 @@ function useCountdown(endsAt: number, isRunning: boolean): number {
 
 /**
  * Design "Practise now": an invitation to a partner who's online now. It waits with a
- * countdown, then shows Accepted with Join room, or Invite expired. With the API it follows
- * the instant session just sent (`session`); the sample invites Tom and he accepts.
+ * countdown, then shows Accepted with Join room, or Invite expired. It follows the instant
+ * session just sent (`session`).
  */
 export function PractiseNowDialog({
   open,
   onClose,
-  session = null,
+  session,
 }: {
   open: boolean;
   onClose: () => void;
-  session?: ApiSession | null;
+  session: ApiSession | null;
 }) {
   return (
     <Dialog
@@ -68,39 +61,7 @@ export function PractiseNowDialog({
       className="md:w-[400px]"
     >
       {open && session ? <LivePractiseNow session={session} onClose={onClose} /> : null}
-      {open && !session ? <SamplePractiseNow onClose={onClose} /> : null}
     </Dialog>
-  );
-}
-
-function SamplePractiseNow({ onClose }: { onClose: () => void }) {
-  const { practiseNowExpirySeconds } = useBookingRules();
-  const total = practiseNowExpirySeconds * 1000;
-  const [attempt, setAttempt] = useState(0);
-  const [isAccepted, setIsAccepted] = useState(false);
-  const [endsAt, setEndsAt] = useState(() => Date.now() + total);
-  const left = useCountdown(endsAt, !isAccepted);
-  const stage: Stage = isAccepted ? 'accepted' : left <= 0 ? 'expired' : 'waiting';
-
-  useEffect(() => {
-    const accept = window.setTimeout(() => setIsAccepted(true), SAMPLE_ACCEPT_AFTER_MS);
-    return () => window.clearTimeout(accept);
-  }, [attempt]);
-
-  return (
-    <PractiseNowBody
-      partner={personOf(PARTNER_ID)}
-      meta={{ exam: EXAM, subject: SUBJECT, minutes: MINUTES }}
-      stage={stage}
-      left={left}
-      total={total}
-      onClose={onClose}
-      onRetry={() => {
-        setEndsAt(Date.now() + total);
-        setIsAccepted(false);
-        setAttempt((count) => count + 1);
-      }}
-    />
   );
 }
 
@@ -123,10 +84,12 @@ function LivePractiseNow({ session, onClose }: { session: ApiSession; onClose: (
     void queryClient.invalidateQueries({ queryKey: sessionsKeys.all });
     onClose();
   };
+  // An instant session always has the partner it was sent to.
+  if (!other) return null;
 
   return (
     <PractiseNowBody
-      partner={other ? toPerson(other) : personOf(PARTNER_ID)}
+      partner={toPerson(other)}
       meta={{ exam: latest.exam.name, subject: latest.subject, minutes: latest.minutes }}
       stage={stage}
       left={left}

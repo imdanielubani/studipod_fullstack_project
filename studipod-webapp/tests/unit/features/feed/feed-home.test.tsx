@@ -1,29 +1,32 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FeedHome } from '@/features/feed/components/home/feed-home';
-import {
-  NEW_POSTS,
-  sharedThisVisit,
-  visibleFeedPosts,
-} from '@/features/feed/components/home/feed-home-sample';
-import {
-  emptyKindOf,
-  parseFeedPreview,
-  postingStateOf,
-} from '@/features/feed/components/home/feed-preview';
+import { visibleFeedPosts } from '@/features/feed/components/home/feed-filters';
+import { emptyKindOf } from '@/features/feed/components/home/feed-preview';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { isFresh } from '@/features/feed/lib/expiry';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { useStoryUi } from '@/features/feed/lib/story-ui-store';
 import { resetStoriesApi } from '@/features/feed/api/stories';
-import { FEED_POSTS, MY_POSTS } from '@/features/feed/lib/sample-feed';
+import { FEED_POSTS, MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
+import { CAN_POST, createFixtureFeedApi } from '../../../support/mocks/feed/fixture-feed-api';
+import { createSampleStoriesApi } from '../../../support/mocks/feed/sample-stories-api';
 import { kindOf, matchesFilter } from '@/features/notifications/lib/notification-kinds';
 import { messages } from '@/i18n/messages';
 import { usePageHeaderStore } from '@/features/app-shell/lib/page-header';
+
+// The Feed, your posting status and saves go to this Feed API fake.
+const feed = vi.hoisted(() => ({ api: null as unknown }));
+vi.mock('@/features/feed/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isFeedLive: () => true,
+  feedSource: () => 'http',
+  getFeedApi: () => feed.api,
+}));
 
 const notifyInfo = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
@@ -51,8 +54,21 @@ vi.mock('@/features/feed/components/people/suggestions', () => ({
 const INITIAL_FEED = useFeedStore.getState();
 const NO_FILTERS = { deleted: {}, notInterested: {}, muted: {}, blocked: {} };
 
-function renderHome(preview?: Parameters<typeof FeedHome>[0]['preview']) {
-  // The app always has a query client (AppProviders); on the sample it never fetches.
+type FixtureFeedApi = ReturnType<typeof createFixtureFeedApi>;
+const installFeedApi = (options?: Parameters<typeof createFixtureFeedApi>[0]): FixtureFeedApi => {
+  const api = createFixtureFeedApi(options);
+  feed.api = api;
+  return api;
+};
+
+/** The Feed once its posts have loaded. */
+async function renderReady() {
+  const view = renderHome();
+  await screen.findByRole('heading', { name: 'Stories' });
+  return view;
+}
+
+function renderHome() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrap = (children: ReactNode) => (
     <QueryClientProvider client={queryClient}>
@@ -61,14 +77,16 @@ function renderHome(preview?: Parameters<typeof FeedHome>[0]['preview']) {
       </NextIntlClientProvider>
     </QueryClientProvider>
   );
-  return render(wrap(<FeedHome preview={preview} />));
+  return render(wrap(<FeedHome />));
 }
 
 beforeEach(() => {
+  seedSampleFeed();
+  installFeedApi();
   useFeedStore.setState(INITIAL_FEED, true);
   useFeedUi.setState({ overlay: null });
   useStoryUi.setState({ overlay: null });
-  resetStoriesApi();
+  resetStoriesApi(createSampleStoriesApi());
   notifyInfo.mockClear();
 });
 
@@ -76,23 +94,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('feed previews', () => {
-  it('reads ?preview= and falls back to the Feed', () => {
-    expect(parseFeedPreview('noExam')).toBe('noExam');
-    expect(parseFeedPreview(['caughtUp', 'error'])).toBe('caughtUp');
-    expect(parseFeedPreview('nope')).toBe('default');
-    // Posts go live straight away: there is no "waiting for review" state any more.
-    expect(parseFeedPreview('inReview')).toBe('default');
-    expect(parseFeedPreview(undefined)).toBe('default');
-  });
-
-  it('knows the whole-page empty states and when posting is closed', () => {
+describe('feed states', () => {
+  it('knows the whole-page empty states', () => {
     expect(emptyKindOf('offlineEmpty')).toBe('offlineEmpty');
+    expect(emptyKindOf('noExam')).toBe('noExam');
     expect(emptyKindOf('offline')).toBeNull();
-    expect(postingStateOf('verifyEmail')).toBe('verifyEmail');
-    expect(postingStateOf('cantPost')).toBe('paused');
-    expect(postingStateOf('offline')).toBe('offline');
-    expect(postingStateOf('default')).toBe('allowed');
+    expect(emptyKindOf('default')).toBeNull();
   });
 });
 
@@ -104,7 +111,6 @@ describe('feed order', () => {
       ago: 'Just now',
       postedAt: new Date().toISOString(),
     };
-    expect(sharedThisVisit([mine, ...MY_POSTS])).toEqual([mine]);
     const [first, second] = FEED_POSTS;
     const posts = visibleFeedPosts([mine], FEED_POSTS, {
       ...NO_FILTERS,
@@ -131,10 +137,9 @@ describe('feed order', () => {
 });
 
 describe('Feed home', () => {
-  it('shows the title, stories, posts and suggestions, with no composer row', () => {
-    renderHome();
+  it('shows the title, stories, posts and suggestions, with no composer row', async () => {
+    await renderReady();
     expect(screen.getByRole('heading', { level: 1, name: 'Feed' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Stories' })).toBeTruthy();
     expect(screen.getByTestId('suggestions-rail')).toBeTruthy();
     expect(screen.getByTestId('suggestions-strip')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Create a post for/ })).toBeNull();
@@ -142,8 +147,8 @@ describe('Feed home', () => {
     expect(screen.queryByText(/Share something with/)).toBeNull();
   });
 
-  it('keeps the tab-page bar on phones: the app icon, bell and avatar, with the Feed search', () => {
-    renderHome();
+  it('keeps the tab-page bar on phones: the app icon, bell and avatar, with the Feed search', async () => {
+    await renderReady();
     expect(usePageHeaderStore.getState().header).toMatchObject({
       title: 'Feed',
       isTabPage: true,
@@ -153,66 +158,52 @@ describe('Feed home', () => {
     });
   });
 
-  it('pushes a removed post over the Feed, with Back', () => {
-    renderHome('removed');
-    expect(usePageHeaderStore.getState().header).toMatchObject({
-      backHref: '/feed',
-      isTabPage: false,
-    });
-  });
-
-  it('shows "N new posts" and reveals them', () => {
-    renderHome('newPosts');
-    const pill = screen.getByRole('button', { name: new RegExp(`${NEW_POSTS.length} new posts`) });
+  it('shows "N new posts" and reveals them', async () => {
+    const api = installFeedApi();
+    api.newCount.mockResolvedValue({ count: 3 });
+    await renderReady();
+    const pill = await screen.findByRole('button', { name: /3 new posts/ });
     fireEvent.click(pill);
-    expect(screen.queryByRole('button', { name: /new posts/ })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /new posts/ })).toBeNull());
   });
 
-  it('explains why you cannot post while your email is unverified', () => {
-    renderHome('verifyEmail');
-    expect(screen.getByRole('button', { name: 'Resend email' })).toBeTruthy();
+  it('explains why you cannot post while your email is unverified', async () => {
+    installFeedApi({ status: { ...CAN_POST, canPost: false, reason: 'emailNotVerified' } });
+    await renderReady();
+    expect(await screen.findByRole('button', { name: 'Resend email' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Stories.tray.addStory }));
     expect(useFeedUi.getState().overlay).toBeNull();
     expect(useStoryUi.getState().overlay).toBeNull();
     expect(notifyInfo).toHaveBeenCalledTimes(1);
   });
 
-  it('tries again after an error', () => {
-    vi.useFakeTimers();
-    renderHome('error');
-    fireEvent.click(screen.getByRole('button', { name: messages.Feed.States.tryAgain }));
-    expect(screen.getByRole('status')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1000));
-    expect(screen.getByRole('heading', { name: 'Stories' })).toBeTruthy();
+  it('tries again after an error', async () => {
+    const api = installFeedApi();
+    api.home.mockRejectedValueOnce(new Error('offline'));
+    renderHome();
+    fireEvent.click(await screen.findByRole('button', { name: messages.Feed.States.tryAgain }));
+    expect(await screen.findByRole('heading', { name: 'Stories' })).toBeTruthy();
+    expect(api.home).toHaveBeenCalledTimes(2);
   });
 
-  it.each([
-    ['noPosts', messages.Feed.Empty.writeFirst],
-    ['caughtUp', messages.Feed.Empty.findPeople],
-    ['noExam', messages.Feed.Empty.openDirectory],
-    ['offlineEmpty', messages.Feed.Empty.tryAgain],
-  ] as const)('shows the %s empty state', (preview, action) => {
-    renderHome(preview);
-    expect(screen.getByText(action)).toBeTruthy();
+  it('shows the noExam empty state when you have no exams and no posts', async () => {
+    installFeedApi({ home: [], status: { ...CAN_POST, exams: [] } });
+    renderHome();
+    expect(await screen.findByText(messages.Feed.Empty.openDirectory)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Stories' })).toBeNull();
   });
 
-  it('opens New post from Write the first post in an empty Feed column', () => {
-    renderHome('noPostsInline');
-    expect(screen.getByText(messages.Feed.Empty.noPostsInlineBody)).toBeTruthy();
+  it('opens New post from Write the first post in an empty Feed column', async () => {
+    installFeedApi({ home: [] });
+    renderHome();
+    expect(await screen.findByText(messages.Feed.Empty.noPostsInlineBody)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Empty.writeFirst }));
     expect(useFeedUi.getState().overlay).toMatchObject({ kind: 'composer', mode: 'post' });
   });
 
-  it('shows a removed post with its reason', () => {
-    renderHome('removed');
-    expect(screen.getByRole('heading', { name: messages.Feed.States.removedTitle })).toBeTruthy();
-    expect(screen.getByText(messages.Feed.States.contactSupport)).toBeTruthy();
-  });
-
-  it('opens Quick and closes it with Escape, giving focus back', () => {
-    renderHome();
-    const quick = screen.getByRole('button', { name: messages.Feed.Quick.open });
+  it('opens Quick and closes it with Escape, giving focus back', async () => {
+    await renderReady();
+    const quick = await screen.findByRole('button', { name: messages.Feed.Quick.open });
     fireEvent.click(quick);
     expect(screen.getByRole('list', { name: messages.Feed.Quick.menuLabel })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -222,32 +213,51 @@ describe('Feed home', () => {
     );
   });
 
-  it('shows the Quick button over the working Feed only', () => {
+  it('shows the Quick button over the working Feed only', async () => {
     const quickName = messages.Feed.Quick.open;
-    for (const preview of ['loading', 'error', 'offline', 'verifyEmail', 'cantPost'] as const) {
-      const { unmount } = renderHome(preview);
+    const loadingApi = installFeedApi();
+    loadingApi.home.mockImplementation(() => new Promise(() => undefined));
+    const loading = renderHome();
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: quickName })).toBeNull();
+    loading.unmount();
+
+    installFeedApi().home.mockRejectedValue(new Error('offline'));
+    const error = renderHome();
+    await screen.findByRole('button', { name: messages.Feed.States.tryAgain });
+    expect(screen.queryByRole('button', { name: quickName })).toBeNull();
+    error.unmount();
+
+    for (const reason of ['emailNotVerified', 'paused'] as const) {
+      installFeedApi({ status: { ...CAN_POST, canPost: false, reason } });
+      const blocked = await renderReady();
       expect(screen.queryByRole('button', { name: quickName })).toBeNull();
-      unmount();
+      blocked.unmount();
     }
-    renderHome('default');
-    expect(screen.getByRole('button', { name: quickName })).toBeTruthy();
+
+    installFeedApi();
+    await renderReady();
+    expect(await screen.findByRole('button', { name: quickName })).toBeTruthy();
   });
 
-  it('puts the Quick menu on the page itself, so its scrim covers the side menu too', () => {
-    const { container } = renderHome('quickMenu');
+  it('puts the Quick menu on the page itself, so its scrim covers the side menu too', async () => {
+    const { container } = await renderReady();
+    fireEvent.click(await screen.findByRole('button', { name: messages.Feed.Quick.open }));
     const list = screen.getByRole('list', { name: messages.Feed.Quick.menuLabel });
     expect(container.contains(list)).toBe(false);
     expect(document.body.contains(list)).toBe(true);
   });
 
-  it('opens New reel from Quick', () => {
-    renderHome('quickMenu');
+  it('opens New reel from Quick', async () => {
+    await renderReady();
+    fireEvent.click(await screen.findByRole('button', { name: messages.Feed.Quick.open }));
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Quick.createReel }));
     expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
   });
 
-  it('offers Create post, Create reel and Add to your story in Quick, in that order', () => {
-    renderHome('quickMenu');
+  it('offers Create post, Create reel and Add to your story in Quick, in that order', async () => {
+    await renderReady();
+    fireEvent.click(await screen.findByRole('button', { name: messages.Feed.Quick.open }));
     const list = screen.getByRole('list', { name: messages.Feed.Quick.menuLabel });
     const names = Array.from(list.querySelectorAll('li')).map((item) => item.textContent);
     expect(names.slice(0, 3)).toEqual([
@@ -260,17 +270,21 @@ describe('Feed home', () => {
     expect(screen.queryByRole('list', { name: messages.Feed.Quick.menuLabel })).toBeNull();
   });
 
-  it('saves a post from the bookmark on its card', () => {
-    renderHome();
+  it('saves a post from the bookmark on its card', async () => {
+    const api = installFeedApi();
+    await renderReady();
     expect(Object.keys(useFeedStore.getState().saved)).toHaveLength(0);
-    fireEvent.click(screen.getAllByRole('button', { name: messages.Feed.PostCard.save })[0]!);
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: messages.Feed.PostCard.save }))[0]!,
+    );
     expect(Object.keys(useFeedStore.getState().saved)).toHaveLength(1);
     const saved = screen.getAllByRole('button', { name: messages.Feed.PostCard.unsave })[0]!;
     expect(saved.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith(expect.any(String), true));
   });
 
   it("opens New story from Your story and a partner's stories from their circle", async () => {
-    renderHome();
+    await renderReady();
     fireEvent.click(await screen.findByRole('button', { name: 'Watch Chidi Okafor’s story, new' }));
     expect(useStoryUi.getState().overlay).toMatchObject({ kind: 'viewer' });
     act(() => useStoryUi.getState().close());

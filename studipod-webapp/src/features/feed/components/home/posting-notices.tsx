@@ -10,10 +10,7 @@ import { settingsHref } from '@/features/settings/lib/sections';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
 
-import { isFeedLive } from '../../api';
 import { usePostingStatusQuery } from '../../hooks/use-feed-queries';
-import { MY_EXAMS } from '../../lib/sample-feed';
-import { POSTING_PAUSED_UNTIL } from './feed-home-sample';
 import type { PostingState } from './feed-preview';
 import { isoDayParts, numericDay } from '@/lib/utilities/date-preferences';
 
@@ -45,19 +42,10 @@ export type FeedPosting = {
 };
 
 /**
- * Whether you can post. With the API it comes from GET /feed/status (email confirmed, no
- * pause); offline still wins. On the sample it follows the `?preview=` state.
+ * Whether you can post, from GET /feed/status (email confirmed, no pause).
  */
-export function useFeedPosting(previewState: PostingState): FeedPosting {
+export function useFeedPosting(): FeedPosting {
   const status = usePostingStatusQuery();
-  if (!isFeedLive()) {
-    return {
-      state: previewState,
-      pausedUntil: POSTING_PAUSED_UNTIL,
-      exam: MY_EXAMS[0] ?? '',
-      hasExams: true,
-    };
-  }
   const data = status.data;
   const fromServer: PostingState =
     data?.reason === 'emailNotVerified'
@@ -66,26 +54,23 @@ export function useFeedPosting(previewState: PostingState): FeedPosting {
         ? 'paused'
         : 'allowed';
   return {
-    state: previewState === 'allowed' ? fromServer : previewState,
-    pausedUntil: data?.pausedUntil ? localDay(data.pausedUntil) : POSTING_PAUSED_UNTIL,
+    state: fromServer,
+    pausedUntil: data?.pausedUntil ? localDay(data.pausedUntil) : '',
     exam: data?.exams[0]?.name ?? '',
     hasExams: data ? data.exams.length > 0 : true,
   };
 }
 
-/** Your first exam's name (the API's My exams, or the sample's). */
+/** Your first exam's name (from My exams). */
 export function useFeedExamName(): string {
-  return useFeedPosting('allowed').exam;
+  return useFeedPosting().exam;
 }
 
 /**
  * What happens when you try to post while you can't: a short toast says why. Returns null
  * while posting is open.
  */
-export function usePostingGate(
-  state: PostingState,
-  pausedUntil: string = POSTING_PAUSED_UNTIL,
-): (() => void) | null {
+export function usePostingGate(state: PostingState, pausedUntil = ''): (() => void) | null {
   const t = useTranslations('Feed.Home');
   const longDate = useLongDate();
   if (state === 'allowed') return null;
@@ -179,7 +164,7 @@ export function VerifyEmailNotice() {
 }
 
 /** "You can’t post until …" with Why? (design "Posting paused"); it takes the composer’s place. */
-export function PostingPausedNotice({ until = POSTING_PAUSED_UNTIL }: { until?: string }) {
+export function PostingPausedNotice({ until = '' }: { until?: string }) {
   const t = useTranslations('Feed.Home.paused');
   const longDate = useLongDate();
   return (

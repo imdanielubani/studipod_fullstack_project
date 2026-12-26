@@ -1,18 +1,10 @@
 import { getApiBaseUrl } from '@/config/env';
-import { sessionsSource, type SessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 
 import { MESSAGES_ERROR_CODES, type MessagesApi } from './contract';
 import { createHttpMessagesApi } from './http-messages-api';
 
 export * from './contract';
-
-/** Same rules as Sessions: mock, http, unavailable (production without an API) or sample. */
-export type MessagesSource = SessionsSource;
-
-export function messagesSource(): MessagesSource {
-  return sessionsSource();
-}
 
 let messagesApiPromise: Promise<MessagesApi> | null = null;
 
@@ -53,10 +45,6 @@ export function createUnavailableMessagesApi(): MessagesApi {
 }
 
 async function createMessagesApi(): Promise<MessagesApi> {
-  if (messagesSource() === 'mock') {
-    const { createMockMessagesApi } = await import('./mock-messages-api');
-    return createMockMessagesApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

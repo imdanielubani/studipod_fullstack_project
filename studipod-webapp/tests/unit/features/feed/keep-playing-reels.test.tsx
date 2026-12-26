@@ -160,7 +160,7 @@ async function openReelsAt(id: string) {
     items: [apiReel('reel-1'), apiReel('reel-2'), apiReel('reel-3')],
     nextCursor: null,
   });
-  renderLive(<ReelsPage tab="forYou" preview="default" startReelId={id} />);
+  renderLive(<ReelsPage tab="forYou" startReelId={id} />);
   await waitFor(() => expect(videoOf(id)).not.toBeNull());
   return videoOf(id)!;
 }

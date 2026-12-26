@@ -8,10 +8,9 @@ import { ShellIcon } from '@/components/ui/icon';
 import { useFloatAboveKeyboard, type VisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { FeedComment, FeedPost } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { useSheetDrag } from '../use-sheet-drag';
@@ -66,18 +65,11 @@ export function useThreadComments(post: FeedPost): FeedComment[] {
 
 /** "Comments 8" counts the post's comments plus the ones you added in this visit. */
 export function useCommentCount(post: FeedPost): number {
-  const added = useFeedStore((state) => state.addedComments);
-  const deleted = useFeedStore((state) => state.deletedComments);
   const pending = useLivePendingCount(post.id);
   // With the API the post's own count is kept up to date as you comment and delete.
   const live = useFeedCache((state) => state.posts[post.id]);
   if (post.areCommentsOff) return 0;
-  if (isFeedLive()) return (live ?? post).commentCount + pending;
-  const yours = Object.entries(added)
-    .filter(([key]) => key === post.id || key.startsWith(`${post.id}#replies#`))
-    .flatMap(([, list]) => list)
-    .filter((entry) => !deleted[entry.id]).length;
-  return post.commentCount + yours;
+  return (live ?? post).commentCount + pending;
 }
 
 function PanelState({ title, body }: { title: string; body: string }) {

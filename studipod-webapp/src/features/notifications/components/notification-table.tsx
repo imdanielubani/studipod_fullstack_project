@@ -11,7 +11,6 @@ import { Switch } from '@/components/ui/switch';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { sessionsOverviewOptions } from '@/features/sessions/hooks/use-sessions';
 import { PhoneTitle } from '@/features/settings/components/settings-frame';
-import { isLiveProfile } from '@/features/settings/hooks/use-own-profile';
 import { useSavedTimezone } from '@/features/settings/hooks/use-saved-timezone';
 import { settingsHref } from '@/features/settings/lib/sections';
 import { formatClock, formatClockAt } from '@/lib/utilities/clock';
@@ -49,9 +48,6 @@ const ROW_PADDING = 'px-4 md:px-5';
 
 /** "24 h, 1 h and 10 min". */
 const LIST = new Intl.ListFormat('en-GB', { type: 'conjunction' });
-
-/** The built-in sample's session the reminder note is about (Sarah Kelly at 19:00). */
-const SAMPLE_SESSION = { time: '19:00', partner: 'Sarah Kelly' } as const;
 
 /**
  * Tablet and desktop: "What · In-app · Email · Push", grouped Sessions, Partners, Messages &
@@ -481,30 +477,17 @@ function PhoneReminders() {
 }
 
 /**
- * "Next reminder: today at 6:00 PM for Pharmacology with Amara Okafor." With the API, the
- * candidate's next confirmed session and its soonest reminder still to come, in their saved
- * time zone; nothing while sessions load, if they fail, or with no session ahead. The
- * built-in sample keeps its own session.
+ * "Next reminder: today at 6:00 PM for Pharmacology with Amara Okafor." The candidate's next
+ * confirmed session and its soonest reminder still to come, in their saved time zone; nothing
+ * while sessions load, if they fail, or with no session ahead.
  */
 function NextReminderLine({ reminderTimes }: { reminderTimes: readonly number[] }) {
   const t = useTranslations('Notifications.Preferences');
-  const isLive = isLiveProfile();
-  const sessions = useQuery({ ...sessionsOverviewOptions(), enabled: isLive });
+  const sessions = useQuery(sessionsOverviewOptions());
   const timeZone = useSavedTimezone();
   const now = new Date();
   let text: string | null = null;
-  if (!isLive) {
-    const next = nextReminder(reminderTimes, now);
-    text = next
-      ? t('nextReminder', {
-          day: 'today',
-          date: '',
-          time: formatClock(next),
-          session: t('sampleSession'),
-          partner: SAMPLE_SESSION.partner,
-        })
-      : null;
-  } else if (sessions.data) {
+  if (sessions.data) {
     const next = nextSessionReminder(sessions.data.upcoming, reminderTimes, now);
     text = next
       ? t('nextReminder', {
@@ -517,23 +500,6 @@ function NextReminderLine({ reminderTimes }: { reminderTimes: readonly number[] 
   }
   if (!text) return null;
   return <p className="px-1 text-caption text-fg-secondary">{text}</p>;
-}
-
-/**
- * "HH:mm" of the next reminder before today's sample session, from the minutes before it
- * the person kept, or null if none is left today.
- */
-export function nextReminder(reminderTimes: readonly number[], now: Date): string | null {
-  const [hours, minutes] = SAMPLE_SESSION.time.split(':').map(Number);
-  const session = new Date(now);
-  session.setHours(hours ?? 0, minutes ?? 0, 0, 0);
-  const upcoming = reminderTimes
-    .map((before) => new Date(session.getTime() - before * 60_000))
-    .filter((at) => at > now && at.toDateString() === now.toDateString())
-    .sort((a, b) => a.getTime() - b.getTime())[0];
-  if (!upcoming) return null;
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(upcoming.getHours())}:${pad(upcoming.getMinutes())}`;
 }
 
 const noop = () => undefined;

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -250,10 +251,14 @@ describe('Preparing a video before upload', () => {
   });
 });
 
+// The reel details read your posting status, so they need a query client (never fetched here).
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrap = (node: React.ReactNode) => (
-  <NextIntlClientProvider locale="en-GB" messages={messages}>
-    {node}
-  </NextIntlClientProvider>
+  <QueryClientProvider client={queryClient}>
+    <NextIntlClientProvider locale="en-GB" messages={messages}>
+      {node}
+    </NextIntlClientProvider>
+  </QueryClientProvider>
 );
 
 describe('Preparing, then uploading, then finishing', () => {

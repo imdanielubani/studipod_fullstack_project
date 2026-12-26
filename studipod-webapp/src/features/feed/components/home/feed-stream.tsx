@@ -4,36 +4,24 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 
-import { getFeedApi, isFeedLive } from '../../api';
+import { getFeedApi } from '../../api';
 import { useHomeFeedQuery } from '../../hooks/use-feed-queries';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
-import { FEED_POSTS } from '../../lib/sample-feed';
-import type { FeedPost } from '../../lib/types';
 import { SuggestionsStrip } from '../people/suggestions';
-import { EndOfFeed, LoadingMore, useFeedEnd, useLiveFeedEnd } from './feed-end';
-import { NEW_POSTS, sharedThisVisit, visibleFeedPosts } from './feed-home-sample';
+import { EndOfFeed, LoadingMore, useLiveFeedEnd } from './feed-end';
+import { visibleFeedPosts } from './feed-filters';
 import { FeedPostSlot } from './feed-post-slot';
-import type { FeedPreview } from './feed-preview';
 import { NewPostsPill } from './new-posts-pill';
 import { PostingPausedNotice, VerifyEmailNotice } from './posting-notices';
 import { scrollFeedToTop } from './scroll';
 import { StoriesTray } from '../stories/stories-tray';
 
-/** The sample posts for a preview: Chidi's shows as edited under "3 new posts". */
-function samplePosts(view: FeedPreview): readonly FeedPost[] {
-  if (view === 'newPosts') {
-    const [first, ...rest] = FEED_POSTS;
-    return first ? [{ ...first, isEdited: true }, ...rest] : FEED_POSTS;
-  }
-  return FEED_POSTS;
-}
-
 /** How often the Feed asks whether anything new was posted. */
 export const NEW_POSTS_POLL_MS = 60_000;
 
 /**
- * "3 new posts" with the API: counts posts that went live since the Feed loaded, once a
+ * "3 new posts": counts posts that went live since the Feed loaded, once a
  * minute. Show reloads the Feed and starts counting again from then.
  */
 function useLiveNewPosts(isReady: boolean, refetch: () => unknown) {
@@ -43,7 +31,7 @@ function useLiveNewPosts(isReady: boolean, refetch: () => unknown) {
   const query = useQuery({
     queryKey: ['feed', 'new', since],
     queryFn: () => getFeedApi().newCount(since ?? ''),
-    enabled: isFeedLive() && since !== null,
+    enabled: since !== null,
     refetchInterval: NEW_POSTS_POLL_MS,
     refetchIntervalInBackground: false,
   });
@@ -57,9 +45,8 @@ function useLiveNewPosts(isReady: boolean, refetch: () => unknown) {
 }
 
 type FeedStreamProps = {
-  view: FeedPreview;
   /** Shows "Verify your email" or the pause notice from the API (posting status). */
-  posting?: { state: 'allowed' | 'verifyEmail' | 'paused' | 'offline'; pausedUntil: string };
+  posting: { state: 'allowed' | 'verifyEmail' | 'paused' | 'offline'; pausedUntil: string };
   /** Set while posting is closed: explains why instead of opening New post. */
   onPostingBlocked: (() => void) | null;
   /** Back to top: scrolls up and moves focus to the page title. */
@@ -71,9 +58,8 @@ type FeedStreamProps = {
  * (yours from this visit first), with Suggested for you after the first post on tablet and
  * phone, and "Loading more" then "You’ve seen everything" at the end.
  */
-export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: FeedStreamProps) {
+export function FeedStream({ posting, onPostingBlocked, onBackToTop }: FeedStreamProps) {
   const t = useTranslations('Feed.Home');
-  const isLive = isFeedLive();
   const home = useHomeFeedQuery();
   // The latest of each post (counts change as you comment and share): feed-cache's copy.
   const cached = useFeedCache((state) => state.posts);
@@ -89,19 +75,13 @@ export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: Fee
   const notInterested = useFeedStore((state) => state.notInterested);
   const muted = useFeedStore((state) => state.muted);
   const blocked = useFeedStore((state) => state.blocked);
-  const [hasShownNew, setHasShownNew] = useState(false);
-  const sampleEnd = useFeedEnd(view === 'endOfFeed' ? 'loading' : 'idle');
-  const { state: endState, markerRef } = isLive ? liveEnd : sampleEnd;
+  const { state: endState, markerRef } = liveEnd;
 
-  const hasNewPosts = view === 'newPosts' && !hasShownNew;
-  const arrived = view === 'newPosts' && hasShownNew ? NEW_POSTS : [];
-  // With the API, your posts that the Feed hasn't reloaded yet go first (just shared).
+  // Your posts that the Feed hasn't reloaded yet go first (just shared).
   const loadedIds = new Set(livePosts.map((post) => post.id));
-  const shared = isLive
-    ? myPosts.filter((post) => !loadedIds.has(post.id))
-    : sharedThisVisit(myPosts);
-  const entering = new Set([...shared, ...arrived].map((post) => post.id));
-  const posts = visibleFeedPosts([...shared, ...arrived], isLive ? livePosts : samplePosts(view), {
+  const shared = myPosts.filter((post) => !loadedIds.has(post.id));
+  const entering = new Set(shared.map((post) => post.id));
+  const posts = visibleFeedPosts(shared, livePosts, {
     deleted,
     notInterested,
     muted,
@@ -111,15 +91,9 @@ export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: Fee
   // Opened from the Feed, the viewer moves through the Feed's posts in this order.
   const sequence = posts.filter((post) => post.status !== 'removed').map((post) => post.id);
 
-  const showNewPosts = () => {
-    scrollFeedToTop();
-    setHasShownNew(true);
-  };
-
   return (
     <>
-      {hasNewPosts ? <NewPostsPill posts={NEW_POSTS} onShow={showNewPosts} /> : null}
-      {isLive && fresh.count > 0 ? (
+      {fresh.count > 0 ? (
         <NewPostsPill
           posts={[]}
           count={fresh.count}
@@ -133,10 +107,8 @@ export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: Fee
         isPostingBlocked={onPostingBlocked !== null}
         onPostingBlocked={() => onPostingBlocked?.()}
       />
-      {view === 'verifyEmail' || posting?.state === 'verifyEmail' ? <VerifyEmailNotice /> : null}
-      {view === 'cantPost' || posting?.state === 'paused' ? (
-        <PostingPausedNotice until={posting?.pausedUntil} />
-      ) : null}
+      {posting.state === 'verifyEmail' ? <VerifyEmailNotice /> : null}
+      {posting.state === 'paused' ? <PostingPausedNotice until={posting.pausedUntil} /> : null}
       <h2 className="sr-only">{t('posts')}</h2>
       {posts.map((post, index) => (
         <div key={post.id} className="contents">

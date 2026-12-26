@@ -1,29 +1,42 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
 import { LongSelectField } from '@/components/ui/long-select-field';
 import { RadioCard } from '@/components/ui/radio-card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
+import { useMyExams } from '@/features/examinations/hooks/use-exams';
+import { formatMonth } from '@/features/onboarding/components/exam/exam-format';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import type { Visibility } from '../../lib/sample-sessions';
+import type { Visibility } from '../../lib/session-model';
 import { useBookingRules, useSessionsStore } from '../../lib/sessions-store';
 import { CustomLengthDialog } from './custom-length-dialog';
 import {
-  EXAM_GROUP,
-  EXAM_OPTIONS,
   isPresetLength,
-  SUBJECTS,
   VISIBILITIES,
   type NewSessionDraft,
   type SessionType,
 } from './new-session-data';
 
 const CUSTOM = 'custom';
+
+/**
+ * The chosen exam's subjects and study group ("Final FRCA, Sep 2027"), as saved in My exams.
+ * An exam with no saved subjects offers its own name as the subject.
+ */
+export function useExamChoices(exam: string): { subjects: readonly string[]; group: string } {
+  const locale = useLocale();
+  const myExam = useMyExams().data?.find((entry) => entry.name === exam);
+  const subjects = myExam?.subjects.length ? myExam.subjects : exam ? [exam] : [];
+  const group = myExam?.examMonth
+    ? `${exam}, ${formatMonth(myExam.examMonth, locale, 'short')}`
+    : exam;
+  return { subjects, group };
+}
 const SESSION_TYPES: readonly SessionType[] = ['scheduled', 'now'];
 const LABEL = 'text-body-md font-medium text-fg';
 
@@ -45,7 +58,8 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
   const [isCustomOpen, setIsCustomOpen] = useState(false);
   const rules = useBookingRules();
   const exams = useSessionsStore((state) => state.exams);
-  const examOptions = exams ? exams.map((exam) => exam.name) : EXAM_OPTIONS;
+  const examOptions = exams ? exams.map((exam) => exam.name) : [];
+  const { subjects, group } = useExamChoices(draft.exam);
   // Visibilities the admin dashboard has switched off aren't offered (Private always is).
   const visibilities = VISIBILITIES.filter((value) => rules.visibility[value]);
 
@@ -68,7 +82,7 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
     private: { title: t('private'), body: t('privateBody', { max: rules.maxPeople.private }) },
     group: {
       title: t('group'),
-      body: t('groupBody', { group: EXAM_GROUP, max: rules.maxPeople.group }),
+      body: t('groupBody', { group, max: rules.maxPeople.group }),
     },
     open: {
       title: t('open'),
@@ -127,7 +141,7 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
           placeholder={t('subjectPlaceholder')}
           sheetTitle={t('subject')}
           closeLabel={t('close')}
-          options={SUBJECTS.map((subject) => ({ value: subject, label: subject }))}
+          options={subjects.map((subject) => ({ value: subject, label: subject }))}
           value={draft.subject}
           onChange={(subject) => onChange({ subject })}
           error={subjectError}

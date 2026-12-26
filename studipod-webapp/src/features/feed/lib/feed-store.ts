@@ -1,22 +1,19 @@
 import { create } from 'zustand';
 
-import { isFeedLive } from '../api';
 import { apiId as apiIdOf } from '../api/adapt';
 import { syncBlock, syncCancelRequest, syncFeed, syncLike, syncPartnerRequest } from './feed-sync';
-import { FEED_REELS, MY_POSTS } from './sample-feed';
 import type { FeedComment, FeedPost } from './types';
 
 /**
  * What the candidate has done in the Feed during this visit: likes, saves, follows, hidden
  * and reported posts, muted and blocked people, new posts and comments. Changes show at once;
- * with the API each one is also sent (feed-sync), and put back if the server refuses. On the
- * sample nothing is sent, so a reload starts again from the sample.
+ * each one is also sent (feed-sync), and put back if the server refuses.
  * Every action returns new objects; nothing is changed in place.
  */
 type Flags = Readonly<Record<string, true>>;
 
 type FeedState = {
-  /** Likes that differ from the sample (true liked, false unliked). */
+  /** Likes that differ from what was loaded (true liked, false unliked). */
   likes: Readonly<Record<string, boolean>>;
   saved: Flags;
   /** People you sent a partner request to from the Feed ("Requested"). */
@@ -31,7 +28,7 @@ type FeedState = {
   unfollowed: Flags;
   /** Reels you have watched (the grey outline). */
   seenReels: Flags;
-  /** Your posts, newest first: the sample ones plus any shared during this visit. */
+  /** Your posts shared during this visit, newest first. */
   myPosts: readonly FeedPost[];
   deleted: Flags;
   /** Comments you added, by post or reel id. */
@@ -88,12 +85,6 @@ const withoutFlag = (flags: Flags, id: string): Flags => {
   return rest;
 };
 
-const INITIAL_SEEN = Object.fromEntries(
-  FEED_REELS.filter((reel) => !reel.isNew).map((reel) => [reel.id, true] as const),
-) as Flags;
-
-const IS_LIVE = isFeedLive();
-
 /** Flags with each fact applied: true sets the flag, false clears it. */
 function applyFacts(flags: Flags, facts: Readonly<Record<string, boolean>> | undefined): Flags {
   if (!facts) return flags;
@@ -115,14 +106,12 @@ export const useFeedStore = create<FeedState>((set, get) => ({
   reportedPeople: {},
   muted: {},
   blocked: {},
-  seenReels: IS_LIVE ? {} : INITIAL_SEEN,
-  myPosts: IS_LIVE ? [] : MY_POSTS,
+  seenReels: {},
+  myPosts: [],
   deleted: {},
   addedComments: {},
   deletedComments: {},
-  recentSearches: IS_LIVE
-    ? []
-    : ['oxygen cascade', 'Chidi Okafor', 'ultrasound artefacts', 'mock oral'],
+  recentSearches: [],
   isMuted: true,
 
   toggleLike: (id, isLikedNow) => {
@@ -280,10 +269,10 @@ export function likeState(
   likes: FeedState['likes'],
   id: string,
   baseCount: number,
-  isLikedInSample = false,
+  isLikedLoaded = false,
 ): { isLiked: boolean; count: number } {
   const override = likes[id];
-  const isLiked = override ?? isLikedInSample;
-  const delta = Number(isLiked) - Number(isLikedInSample);
+  const isLiked = override ?? isLikedLoaded;
+  const delta = Number(isLiked) - Number(isLikedLoaded);
   return { isLiked, count: baseCount + delta };
 }

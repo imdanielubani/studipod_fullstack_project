@@ -48,13 +48,11 @@ vi.mock('@/features/notifications/api', async (importOriginal) => ({
 }));
 
 const sessions = vi.hoisted(() => ({
-  source: 'http' as 'http' | 'sample',
   overview: vi.fn<SessionsApi['overview']>(),
 }));
 const { overview } = sessions;
 vi.mock('@/features/sessions/api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  sessionsSource: () => sessions.source,
   loadSessionsApi: () => Promise.resolve({ overview: sessions.overview }),
 }));
 
@@ -100,7 +98,7 @@ function Providers({ children }: { children: ReactNode }) {
 
 const renderReminders = async () => {
   globalThis.__mediaMatches = false;
-  render(<PreferencesSection preview="default" />, { wrapper: Providers });
+  render(<PreferencesSection />, { wrapper: Providers });
   await screen.findByText('Before each confirmed session.');
 };
 
@@ -109,7 +107,6 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
-  sessions.source = 'http';
   overview.mockReset();
   notificationsApi.preferences.mockResolvedValue(preferences());
   useSessionStore.setState({
@@ -178,18 +175,6 @@ describe('next session reminder on phones', () => {
     await vi.waitFor(() => expect(overview).toHaveBeenCalled());
     await settle();
     expect(screen.queryByText(/^Next reminder/)).toBeNull();
-  });
-
-  it('keeps the sample session in sample mode, without asking the server', async () => {
-    sessions.source = 'sample';
-    vi.setSystemTime(new Date(2026, 11, 17, 9, 0));
-    await renderReminders();
-    expect(
-      screen.getByText(
-        'Next reminder: today at 6:00 PM for Pharmacology practice with Sarah Kelly.',
-      ),
-    ).toBeTruthy();
-    expect(overview).not.toHaveBeenCalled();
   });
 });
 

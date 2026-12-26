@@ -1,18 +1,10 @@
 import { getApiBaseUrl } from '@/config/env';
-import { sessionsSource, type SessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 
 import { RESOURCE_ERROR_CODES, type ResourcesApi } from './contract';
 import { createHttpResourcesApi } from './http-resources-api';
 
 export * from './contract';
-
-/**
- * Same rules as Groups and Sessions: `mock` (development with NEXT_PUBLIC_AUTH_MOCK=true),
- * `http` (NEXT_PUBLIC_API_URL), `unavailable` (a production build without an API) or
- * `sample` (development and tests without an API: built-in resources, answering at once).
- */
-export type ResourcesSource = SessionsSource;
 
 let resourcesApiPromise: Promise<ResourcesApi> | null = null;
 
@@ -42,12 +34,6 @@ export function createUnavailableResourcesApi(): ResourcesApi {
 }
 
 async function createResourcesApi(): Promise<ResourcesApi> {
-  const source = sessionsSource();
-  // NODE_ENV is inlined at build time: production bundles never reach the mock or sample.
-  if (source === 'mock' || source === 'sample') {
-    const { createMockResourcesApi } = await import('./mock-resources-api');
-    return createMockResourcesApi({ latencyMs: source === 'mock' ? 300 : 0 });
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

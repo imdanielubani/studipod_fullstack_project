@@ -2,9 +2,9 @@
 
 import { usePartnersListPrefetch } from '@/features/matching/hooks/use-partners-prefetch';
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { PageNotFound } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
@@ -15,67 +15,33 @@ import { SessionsSync } from '@/features/sessions/components/sessions-sync';
 
 import { messagesKeys } from '../hooks/use-messages';
 import { useMessagesStore } from '../lib/messages-store';
-import { withNewChat, withSharedPost } from '../lib/sample-feed-messages';
-import {
-  parsePreview,
-  SAMPLE_CONVERSATIONS,
-  withFailedMessage,
-  withInvite,
-  type ConversationFilter,
-  type MessagesPreview,
-} from '../lib/sample-messages';
+import type { ConversationFilter } from '../lib/message-model';
 import { conversationHref, ConversationList, type ListState } from './conversation-list';
 import { StatePanel, ThreadSkeleton } from './messages-states';
-import { isLiveMessages, MessagesSync } from './messages-sync';
+import { MessagesSync } from './messages-sync';
 import { NewMessageDialog } from './new-message-dialog';
 import { ThreadView } from './thread-view';
-
-/** The sample account each `?preview=` starts from. */
-function conversationsFor(preview: MessagesPreview) {
-  if (preview === 'empty') return [];
-  if (preview === 'failed') return withFailedMessage(SAMPLE_CONVERSATIONS);
-  if (preview === 'invite') return withInvite(SAMPLE_CONVERSATIONS);
-  if (preview === 'sharedPost') return withSharedPost(SAMPLE_CONVERSATIONS);
-  if (preview === 'newChat') return withNewChat(SAMPLE_CONVERSATIONS);
-  return SAMPLE_CONVERSATIONS;
-}
-
-/** How long Try again shows the loading state before the conversations come back. */
-const RETRY_MS = 900;
 
 /**
  * Messages (design 4:15). Tablet and desktop: one card with the conversation list (300px,
  * 360px on desktop) beside the open conversation; /messages opens the newest. Phones: the
  * list is the page, and a conversation opens full-screen at /messages/[id].
  * Lives in the layout, so the list keeps its filter, search and scroll while conversations
- * change. With the API (no `?preview=`), MessagesSync loads the conversations and the
- * open one's messages; otherwise the sample account is kept in memory.
+ * change. MessagesSync loads the conversations and the open one's messages from the API.
  */
 export function MessagesFrame() {
   const t = useTranslations('Messages');
   const router = useRouter();
   const isWide = useMediaQuery(TABLET_UP);
   const params = useParams<{ conversationId?: string }>();
-  const searchParams = useSearchParams();
-  const preview = parsePreview(searchParams.get('preview') ?? undefined);
   const conversationId = params.conversationId ?? null;
-  const isLive = isLiveMessages(preview);
   const queryClient = useQueryClient();
 
   const storeConversations = useMessagesStore((state) => state.conversations);
   const seed = useMessagesStore((state) => state.seed);
   const liveStatus = useMessagesStore((state) => state.liveStatus);
-  // Until the store is started from this ?preview= (just after the first paint), show the
-  // sample it will hold, so the server and first render already match the state.
-  const conversations = isLive
-    ? seed === 'live'
-      ? storeConversations
-      : []
-    : seed === preview
-      ? storeConversations
-      : conversationsFor(preview);
-  const [seededPreview, setSeededPreview] = useState<MessagesPreview | null>(null);
-  const [listState, setListState] = useState<ListState | 'retrying'>('ready');
+  // Nothing shows until the API's conversations have started loading.
+  const conversations = seed === 'live' ? storeConversations : [];
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const [query, setQuery] = useState('');
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -83,25 +49,7 @@ export function MessagesFrame() {
   // New message lists your partners: they start loading when its button is touched.
   const newMessageIntent = usePartnersListPrefetch();
 
-  // A ?preview= starts the sample account afresh in that state.
-  if (seededPreview !== preview) {
-    setSeededPreview(preview);
-    setListState(preview === 'loading' ? 'loading' : preview === 'error' ? 'error' : 'ready');
-  }
-  useEffect(() => {
-    if (isLive) return;
-    // Coming back to Messages keeps what was written; another ?preview= starts afresh.
-    if (useMessagesStore.getState().seed === preview) return;
-    useMessagesStore.getState().reset(preview, conversationsFor(preview));
-  }, [preview, isLive]);
-
-  useEffect(() => {
-    if (listState !== 'retrying') return undefined;
-    const timer = setTimeout(() => setListState('ready'), RETRY_MS);
-    return () => clearTimeout(timer);
-  }, [listState]);
-
-  const liveState: ListState =
+  const shownState: ListState =
     seed !== 'live' || liveStatus === 'loading'
       ? 'loading'
       : liveStatus === 'error'
@@ -109,13 +57,6 @@ export function MessagesFrame() {
         : conversations.length === 0
           ? 'empty'
           : 'ready';
-  const shownState: ListState = isLive
-    ? liveState
-    : listState === 'retrying'
-      ? 'loading'
-      : listState === 'ready' && conversations.length === 0
-        ? 'empty'
-        : listState;
   const isReady = shownState === 'ready';
 
   // Only the chat in the address is open: closing it (its row again, or ×) leaves none.
@@ -136,14 +77,9 @@ export function MessagesFrame() {
       onOpenMatch={setHighlightId}
       onNewMessage={() => setIsNewOpen(true)}
       onRetry={() => {
-        if (!isLive) {
-          setListState('retrying');
-          return;
-        }
         useMessagesStore.getState().setLiveStatus('loading');
         void queryClient.invalidateQueries({ queryKey: messagesKeys.all });
       }}
-      isLive={isLive}
     />
   );
 
@@ -173,27 +109,16 @@ export function MessagesFrame() {
         />
       );
     }
-    return (
-      <ThreadView
-        key={selected.id}
-        conversation={selected}
-        highlightId={highlightId}
-        isLive={isLive}
-      />
-    );
+    return <ThreadView key={selected.id} conversation={selected} highlightId={highlightId} />;
   })();
 
   const isThreadOnPhone = conversationId !== null;
 
   return (
     <div data-fill-height className="flex flex-1 flex-col md:min-h-0">
-      {isLive ? (
-        <>
-          <MessagesSync conversationId={selected?.id ?? null} />
-          {/* Invitations in a thread are sessions: Sessions answers them. */}
-          <SessionsSync />
-        </>
-      ) : null}
+      <MessagesSync conversationId={selected?.id ?? null} />
+      {/* Invitations in a thread are sessions: Sessions answers them. */}
+      <SessionsSync />
       <div
         className={cn(
           'flex flex-1 flex-col md:min-h-0 md:flex-row md:overflow-clip md:rounded-2xl md:border md:border-line md:bg-surface',
@@ -245,7 +170,6 @@ export function MessagesFrame() {
       <NewMessageDialog
         open={isNewOpen}
         conversations={conversations}
-        isLive={isLive}
         onCancel={() => setIsNewOpen(false)}
         onStart={(id) => {
           setIsNewOpen(false);

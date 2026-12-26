@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,13 +11,12 @@ import {
   secondZoneDifference,
   zoneCity,
 } from '@/features/calendar/lib/calendar-timezones';
-import { useCalendarStore } from '@/features/calendar/lib/calendar-store';
 import type { ExamsApi, MyExam } from '@/features/examinations/api';
 import type { OnboardingProgress } from '@/features/onboarding/api';
 import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import type { AccountApi } from '@/features/settings/api/account';
-import { createMockAccountApi } from '@/features/settings/api/account/mock-account-api';
+import { createMockAccountApi } from '../../../support/mocks/settings/mock-account-api';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -38,12 +37,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-/** "http" for the API, "sample" for the built-in sample. */
-const mode = vi.hoisted(() => ({ source: 'http' as 'http' | 'sample' }));
-vi.mock('@/features/sessions/api', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  sessionsSource: () => mode.source,
-}));
 // The session lists aren't what these tests are about.
 vi.mock('@/features/sessions/components/sessions-sync', () => ({ SessionsSync: () => null }));
 
@@ -113,9 +106,9 @@ function signIn() {
   } as never);
 }
 
-function renderPage(ui = <CalendarPage preview="default" initialView={null} initialDate={null} />) {
+function renderPage(ui = <CalendarPage initialView={null} initialDate={null} />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  if (mode.source === 'http') client.setQueryData(onboardingKeys.progress, PROGRESS);
+  client.setQueryData(onboardingKeys.progress, PROGRESS);
   return render(
     <QueryClientProvider client={client}>
       <NextIntlClientProvider locale="en-GB" messages={messages}>
@@ -130,10 +123,8 @@ const zoneField = () => screen.getByRole('button', { name: /^Second timezone/ })
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date(2026, 10, 26, 16, 45));
-  mode.source = 'http';
   useSessionsStore.getState().reset();
   useSessionsStore.setState({ status: 'ready', upcoming: [], history: [] });
-  useCalendarStore.getState().reset();
   accountApi = createMockAccountApi({ latencyMs: 0, popupMs: 0 });
   examsApi.listMyExams.mockReset().mockResolvedValue([PLAB]);
   notifyError.mockClear();
@@ -198,7 +189,7 @@ describe('Calendar with the API', () => {
 
   it('shows no exam days card or banner without saved exam days', async () => {
     examsApi.listMyExams.mockResolvedValue([{ ...PLAB, examDays: [] }]);
-    renderPage(<CalendarPage preview="default" initialView="month" initialDate="2027-03-10" />);
+    renderPage(<CalendarPage initialView="month" initialDate="2027-03-10" />);
 
     await waitFor(() => expect(examsApi.listMyExams).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: 'Your exam days' })).toBeNull();
@@ -316,21 +307,5 @@ describe('Calendar with the API', () => {
       expect(screen.queryByRole('heading', { name: 'Your exam days' })).toBeNull();
       expect(screen.queryByText(/exam days$/)).toBeNull();
     });
-  });
-});
-
-describe('Calendar with the built-in sample', () => {
-  beforeEach(() => {
-    mode.source = 'sample';
-    useSessionsStore.getState().reset();
-  });
-
-  it('keeps the sample exam days and timezones, and asks no API', () => {
-    renderPage();
-    expect(screen.getByText('Final FRCA · exam day 1')).toBeTruthy();
-    expect(screen.getByText('Europe/London · GMT+0')).toBeTruthy();
-    const timezone = screen.getByRole('region', { name: 'Timezone' });
-    expect(within(timezone).getByRole('switch', { name: 'Show a second timezone' })).toBeTruthy();
-    expect(examsApi.listMyExams).not.toHaveBeenCalled();
   });
 });

@@ -7,7 +7,7 @@ import {
   messagesPageSchema,
   messagesSearch,
 } from '@/features/messaging/api/http-messages-api';
-import { createMockMessagesApi } from '@/features/messaging/api/mock-messages-api';
+import { createMockMessagesApi } from '../../../support/mocks/messaging/mock-messages-api';
 import { messagesProblemOf } from '@/features/messaging/hooks/use-messages';
 import { ApiError } from '@/lib/api/api-error';
 

@@ -9,10 +9,8 @@ candidate has joined. Routes
 
 - **The API** when `NEXT_PUBLIC_API_URL` is set: `api/http-messages-api.ts`, kept fresh by
   the chat socket (`NEXT_PUBLIC_WS_URL`, see `components/messages-sync.tsx`).
-- **The mock API** with `NEXT_PUBLIC_AUTH_MOCK=true` in development
-  (`api/mock-messages-api.ts`): the same flows in memory, for the seeded mock account.
-- **The sample** otherwise, and for every `?preview=` state: `lib/sample-messages.ts` in
-  `lib/messages-store.ts`. Nothing is sent and a reload starts again.
+- Unit tests use the in-memory `tests/support/mocks/messaging/mock-messages-api.ts` and the
+  conversations in `tests/support/fixtures/messages.ts`. There is no built-in sample.
 
 ## Layout
 

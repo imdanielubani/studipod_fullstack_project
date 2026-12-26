@@ -13,7 +13,6 @@ import { useCalendarConnect } from '@/features/settings/components/calendars/use
 import { settingsHref } from '@/features/settings/lib/sections';
 import { cn } from '@/lib/utilities/cn';
 
-import { useCalendarStore } from '../lib/calendar-store';
 import { useGoogleSync } from '../lib/use-google-sync';
 import { CALENDAR_CARD } from './calendar-bits';
 
@@ -32,7 +31,6 @@ export function useSyncFlow(): {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
-  const clearPreviewSync = useCalendarStore((state) => state.clearPreviewSync);
   const openDisconnect = () => {
     setIsSettingsOpen(false);
     setIsDisconnecting(true);
@@ -52,7 +50,6 @@ export function useSyncFlow(): {
         <DisconnectCalendarDialog
           provider={isDisconnecting ? 'google' : null}
           onClose={() => setIsDisconnecting(false)}
-          onDisconnected={clearPreviewSync}
         />
       </>
     ),
@@ -64,14 +61,10 @@ function ConnectGoogleDialog({ open, onClose }: { open: boolean; onClose: () => 
   const titleId = useId();
   const bodyId = useId();
   const sync = useGoogleSync();
-  const clearPreviewSync = useCalendarStore((state) => state.clearPreviewSync);
   const connect = useCalendarConnect('calendar', { onConnected: onClose });
   const isBusy = connect.busy === 'google';
 
-  const continueWithGoogle = () => {
-    clearPreviewSync();
-    connect.start('google');
-  };
+  const continueWithGoogle = () => connect.start('google');
 
   return (
     <Dialog

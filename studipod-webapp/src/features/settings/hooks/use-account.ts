@@ -203,8 +203,8 @@ function replaceConnection(
 }
 
 /**
- * Connect a calendar: the browser goes to Google and comes back to `returnTo` (the sample
- * connects at once and resolves with `connected`). Never sees a token.
+ * Connect a calendar: the browser goes to Google and comes back to `returnTo` (or it resolves
+ * with `connected` when no page is needed). Never sees a token.
  */
 export function useConnectCalendar(
   navigate: (url: string) => void = (url) => providerPage.open(url),

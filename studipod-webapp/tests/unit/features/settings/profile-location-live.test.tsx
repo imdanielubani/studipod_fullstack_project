@@ -147,7 +147,6 @@ const lastToast = () =>
   notifySuccess.mock.calls.at(-1)?.[0] as { title: string; description?: string } | undefined;
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   useSettingsStore.getState().reset();
   notifySuccess.mockClear();
   resetApi();
@@ -164,7 +163,7 @@ afterEach(() => {
 
 describe('Location with an API', () => {
   it('shows the saved place and saves a new region with the same rules as onboarding', async () => {
-    renderLive(<LocationSettings preview="default" />);
+    renderLive(<LocationSettings />);
     expect(await screen.findByText('United Kingdom')).toBeTruthy();
     expect(await screen.findByText('London')).toBeTruthy();
     expect((screen.getByLabelText('Timezone') as HTMLInputElement).value).toContain(
@@ -187,7 +186,7 @@ describe('Location with an API', () => {
   });
 
   it('offers the zones of a region with several, and keeps other countries', async () => {
-    renderLive(<LocationSettings preview="default" />);
+    renderLive(<LocationSettings />);
     fireEvent.click(await screen.findByRole('button', { name: /Country/ }));
     fireEvent.click(await screen.findByRole('option', { name: /United States/ }));
     // Florida is the only state here, so it is chosen; its first zone until another is picked.
@@ -208,7 +207,7 @@ describe('Location with an API', () => {
     api.saveStep.mockRejectedValueOnce(
       new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'offline' }),
     );
-    const client = renderLive(<LocationSettings preview="default" />);
+    const client = renderLive(<LocationSettings />);
     await screen.findByText('London');
     fireEvent.click(screen.getByRole('button', { name: /State or region/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Scotland/ }));
@@ -224,7 +223,7 @@ describe('Location with an API', () => {
   it('shows Try again when the saved place cannot load', async () => {
     const load = api.getProgress.getMockImplementation();
     api.getProgress.mockRejectedValue(new Error('offline'));
-    renderLive(<LocationSettings preview="default" />);
+    renderLive(<LocationSettings />);
     // One quiet retry first, as everywhere the answers load.
     expect(
       await screen.findByText('We couldn’t load your details', undefined, { timeout: 4000 }),
@@ -237,7 +236,7 @@ describe('Location with an API', () => {
 
 describe('Profile with an API', () => {
   it('loads the saved answers instead of the sample', async () => {
-    renderLive(<ProfileSettings preview="default" />);
+    renderLive(<ProfileSettings />);
     expect(await screen.findByText('Medical doctor')).toBeTruthy();
     expect(screen.getByText('Health')).toBeTruthy();
     expect(
@@ -250,7 +249,7 @@ describe('Profile with an API', () => {
   });
 
   it('saves About you with the profession, and session length with the study style', async () => {
-    renderLive(<ProfileSettings preview="default" />);
+    renderLive(<ProfileSettings />);
     const about = await screen.findByLabelText('Bio (optional)');
     fireEvent.change(about, { target: { value: '  Happy to be the examiner.  ' } });
     fireEvent.click(screen.getByRole('radio', { name: '45 min' }));
@@ -273,7 +272,7 @@ describe('Profile with an API', () => {
   });
 
   it('refuses HTML in About you before sending anything', async () => {
-    renderLive(<ProfileSettings preview="default" />);
+    renderLive(<ProfileSettings />);
     fireEvent.change(await screen.findByLabelText('Bio (optional)'), {
       target: { value: '<script>x</script>' },
     });
@@ -286,7 +285,7 @@ describe('Profile with an API', () => {
     api.saveStep.mockRejectedValueOnce(
       new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'offline' }),
     );
-    renderLive(<ProfileSettings preview="default" />);
+    renderLive(<ProfileSettings />);
     const about = await screen.findByLabelText('Bio (optional)');
     fireEvent.change(about, { target: { value: 'Kept' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -295,7 +294,7 @@ describe('Profile with an API', () => {
   });
 
   it('uploads and removes the photo, refreshing completion', async () => {
-    const client = renderLive(<ProfileSettings preview="default" />);
+    const client = renderLive(<ProfileSettings />);
     await screen.findByText('Medical doctor');
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File([new Uint8Array(8)], 'me.png', { type: 'image/png' });
@@ -321,7 +320,7 @@ describe('Profile with an API', () => {
   it('puts the photo back when removing it fails', async () => {
     resetApi({ ...PROGRESS, hasPhoto: true, photoUrl: 'https://media.test/me.webp' });
     api.removePhoto.mockRejectedValueOnce(new Error('offline'));
-    renderLive(<ProfileSettings preview="default" />);
+    renderLive(<ProfileSettings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     expect(
       await screen.findByText(
@@ -332,7 +331,7 @@ describe('Profile with an API', () => {
   });
 
   it('refuses files that are not JPG or PNG without uploading', async () => {
-    renderLive(<ProfileSettings preview="default" />);
+    renderLive(<ProfileSettings />);
     await screen.findByText('Medical doctor');
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, {

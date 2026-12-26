@@ -61,7 +61,7 @@ function usePrefersReducedMotion(): boolean {
 
 /**
  * Files from the server come as short-lived signed links on the storage host, which the
- * image optimiser does not know; they load as they are. Sample pictures stay optimised.
+ * image optimiser does not know; they load as they are. Local pictures stay optimised.
  */
 export function isRemoteMedia(src: string): boolean {
   return /^https?:\/\//i.test(src);

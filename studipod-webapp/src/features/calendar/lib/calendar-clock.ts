@@ -1,25 +1,23 @@
-import { addDays, daysBetween, type IsoDate } from './calendar-dates';
+import type { IsoDate } from './calendar-dates';
 
 /**
  * The calendar's "now": the device's date and time, moving on every half minute, so Today and
  * the red now-line are always right.
  *
- * The sample sessions were written for Thursday 26 November 2026 at 16:45. Until the backend
- * is connected they are moved by the days between that date and today, so this week always
- * has sessions to show. The server, and the browser's first render, use the sample time so the
- * page hydrates without a mismatch; the device's time takes over straight after.
- * Plain code (no React) so server routes can import the sample data; useClock is the hook.
+ * The server, and the browser's first render, use one fixed time so the page hydrates without
+ * a mismatch; the device's time takes over straight after. Plain code (no React) so server
+ * routes can import it; useClock is the hook.
  */
-export const SAMPLE_TODAY: IsoDate = '2026-11-26';
-const SAMPLE_MINUTES = 16 * 60 + 45;
+export const HYDRATION_TODAY: IsoDate = '2026-11-26';
+const HYDRATION_MINUTES = 16 * 60 + 45;
 const TICK_MS = 30_000;
 
 export type Clock = { readonly today: IsoDate; readonly minutes: number };
 
 /** What the server renders, and the browser's first render. */
-export const SAMPLE_CLOCK: Clock = { today: SAMPLE_TODAY, minutes: SAMPLE_MINUTES };
+export const HYDRATION_CLOCK: Clock = { today: HYDRATION_TODAY, minutes: HYDRATION_MINUTES };
 
-let current: Clock = SAMPLE_CLOCK;
+let current: Clock = HYDRATION_CLOCK;
 let timer: ReturnType<typeof setInterval> | undefined;
 const listeners = new Set<() => void>();
 
@@ -68,9 +66,4 @@ export function today(): IsoDate {
 /** Minutes after midnight, now. */
 export function nowMinutes(): number {
   return current.minutes;
-}
-
-/** A sample date moved so the sample week lands on this week. */
-export function fromSample(date: IsoDate): IsoDate {
-  return addDays(date, daysBetween(SAMPLE_TODAY, current.today));
 }

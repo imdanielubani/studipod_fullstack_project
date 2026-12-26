@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CandidateCard as CandidateCardData, PersonExam } from '@/features/matching/api';
-import { orderMatches, matchOf } from '@/features/matching/api/mock-matching';
+import { orderMatches, matchOf } from '../../../support/mocks/matching/mock-matching';
 import { CandidateCard } from '@/features/matching/components/discover/candidate-card';
 import { ConnectDialog } from '@/features/matching/components/discover/connect-dialog';
 import { FilterFields } from '@/features/matching/components/discover/filter-fields';

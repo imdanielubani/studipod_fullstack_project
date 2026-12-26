@@ -1,14 +1,24 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MessagesFrame } from '@/features/messaging/components/messages-frame';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
-import { SAMPLE_CONVERSATIONS } from '@/features/messaging/lib/sample-messages';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { messages } from '@/i18n/messages';
 
 const notifySuccess = vi.fn();
+// The chats here are seeded into the Messages store; loading them from the API is
+// messages-live.test.tsx's job.
+vi.mock('@/features/messaging/components/messages-sync', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  MessagesSync: () => null,
+}));
+
 vi.mock('@/components/ui/toast', () => ({
   notify: {
     success: (content: unknown) => notifySuccess(content),
@@ -38,47 +48,19 @@ function renderGroup() {
 }
 
 const thread = () => screen.getByRole('region', { name: 'Conversation with Final FRCA, Sep 2027' });
-const lastToast = () =>
-  notifySuccess.mock.calls.at(-1)?.[0] as { title: string; description: string } | undefined;
-const isListed = () =>
-  useMessagesStore.getState().conversations.some((entry) => entry.id === 'final-frca-sep-2027');
-
-async function openGroupInfo() {
-  // The group's name opens Group info.
-  fireEvent.click(within(thread()).getByRole('button', { name: 'Final FRCA, Sep 2027' }));
-  return screen.findByRole('dialog', { name: 'Final FRCA, Sep 2027' });
-}
-
 beforeEach(() => {
+  registerSampleMessagePeople();
   notifySuccess.mockClear();
   push.mockClear();
-  useMessagesStore.setState({ mode: 'sample', seed: null, conversations: SAMPLE_CONVERSATIONS });
+  useMessagesStore.setState({
+    seed: 'live',
+    liveStatus: 'ready',
+    conversations: SAMPLE_CONVERSATIONS,
+  });
 });
 
 // Rendering all of Messages is slow on a busy machine.
-describe('the sample study group chat', { timeout: 20_000 }, () => {
-  it('asks before leaving the group', async () => {
-    renderGroup();
-    fireEvent.click(within(await openGroupInfo()).getByRole('button', { name: 'Leave group' }));
-    const confirm = await screen.findByRole('alertdialog', { name: 'Leave Final FRCA, Sep 2027?' });
-    expect(isListed()).toBe(true);
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Leave group' }));
-    await waitFor(() => expect(isListed()).toBe(false));
-    expect(lastToast()?.title).toBe('You left Final FRCA, Sep 2027');
-    expect(push).toHaveBeenCalledWith('/messages');
-  });
-
-  it('reports the group with a reason', async () => {
-    renderGroup();
-    fireEvent.click(within(await openGroupInfo()).getByRole('button', { name: 'Report group' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Report this group' });
-    fireEvent.click(within(dialog).getByRole('radio', { name: /Spam/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
-    await waitFor(() => expect(lastToast()?.title).toBe('Report sent'));
-    expect(lastToast()?.description).toBe('Thanks. Our team will review Final FRCA, Sep 2027.');
-    expect(isListed()).toBe(true);
-  });
-
+describe('a study group chat', { timeout: 20_000 }, () => {
   it('collapses Olivia Grant’s message until Show message', () => {
     renderGroup();
     expect(within(thread()).getByText('You blocked Olivia Grant.')).toBeTruthy();

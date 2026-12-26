@@ -9,7 +9,7 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 
 import type { PhotoProblem } from '../../lib/profile-answers';
-import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '../../lib/sample-settings';
+import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '../../lib/settings-model';
 import { TextButton } from '../settings-ui';
 
 type ProfilePhotoProps = {
@@ -42,8 +42,8 @@ const PROBLEM_KEYS = {
 
 /**
  * Profile photo row: the photo (or initials) with Upload, or Change and Remove once there is
- * one. The parent decides what choosing and removing do: with an API the photo is saved (the
- * server turns it upright and centre-crops it to a square); with the sample it only previews.
+ * one. The parent decides what choosing and removing do: the photo is saved (the server turns
+ * it upright and centre-crops it to a square).
  */
 export function ProfilePhoto({
   photoUrl,

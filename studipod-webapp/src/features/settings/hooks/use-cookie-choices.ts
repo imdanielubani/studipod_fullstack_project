@@ -3,7 +3,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { sessionsSource } from '@/features/sessions/api';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { AccountPreferences, ConsentSource } from '../api/account';
@@ -20,10 +19,9 @@ export async function accountApi() {
   return loadAccountApi();
 }
 
-/** Signed in to the API: the choices are the account's. The sample keeps them here. */
+/** Signed in to the API: the choices are the account's. */
 export function useIsAccountLive(): boolean {
-  const isSignedIn = useSessionStore((state) => state.session !== null);
-  return isSignedIn && sessionsSource() !== 'sample';
+  return useSessionStore((state) => state.session !== null);
 }
 
 /** The account's choices (the same query as Language & region), while signed in. */
@@ -86,7 +84,7 @@ export function useAccountCookieSync(): { isLive: boolean; account: AccountPrefe
 /**
  * Saves cookie choices: they apply at once, go to the account when signed in (with where
  * they were made, for the consent history), and go back if they can't be saved (false).
- * Signed out, or in the sample, they stay in this browser.
+ * Signed out, they stay in this browser.
  */
 export function useSaveCookieChoices(): (
   choices: CookieChoices,

@@ -196,7 +196,7 @@ describe('Reels with the API', () => {
       api.comments.mockResolvedValue({ items: [COMMENT, mine], nextCursor: null, total: 2 });
       return Promise.resolve(mine);
     });
-    renderLive(<ReelsPage tab="forYou" preview="default" />);
+    renderLive(<ReelsPage tab="forYou" />);
 
     await waitFor(() => expect(videos()).toHaveLength(1));
     expect(api.reels).toHaveBeenCalledWith('forYou', undefined);
@@ -219,12 +219,12 @@ describe('Reels with the API', () => {
 
   it('shows the empty state when there are no reels, and Try again on an error', async () => {
     api.reels.mockResolvedValueOnce({ items: [], nextCursor: null });
-    const { unmount } = renderLive(<ReelsPage tab="forYou" preview="default" />);
+    const { unmount } = renderLive(<ReelsPage tab="forYou" />);
     expect(await screen.findByText('No reels yet')).toBeTruthy();
     unmount();
 
     api.reels.mockRejectedValueOnce(new Error('offline'));
-    renderLive(<ReelsPage tab="partners" preview="default" />);
+    renderLive(<ReelsPage tab="partners" />);
     expect(await screen.findByText('We couldn’t load reels')).toBeTruthy();
     api.reels.mockResolvedValue({ items: [apiReel('reel-1')], nextCursor: null });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

@@ -1,7 +1,7 @@
 import { Avatar, type AvatarTone } from '@/features/app-shell/components/avatar';
 import { cn } from '@/lib/utilities/cn';
 
-import type { PresenceState } from '../lib/sample-messages';
+import type { PresenceState } from '../lib/message-model';
 
 type AvatarSize = 28 | 36 | 40 | 44;
 

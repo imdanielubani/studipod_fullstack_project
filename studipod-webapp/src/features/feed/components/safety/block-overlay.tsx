@@ -9,7 +9,7 @@ import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
-import { findFeedPerson } from '../../lib/sample-feed';
+import { findFeedPerson } from '../../lib/feed-people';
 import { closeOverlay, useOverlaySnapshot } from '../post/overlay-return';
 import { useSafetyToasts } from './use-safety-toasts';
 

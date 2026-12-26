@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 
-import { formatDay } from '../../lib/sample-settings';
+import { formatDay } from '../../lib/settings-model';
 import { Note } from '../settings-ui';
 
 type RecoveryCodesPanelProps = {

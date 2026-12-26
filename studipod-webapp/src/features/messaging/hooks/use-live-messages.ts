@@ -9,7 +9,7 @@ import { partnersKeys } from '@/features/matching/hooks/use-partners';
 import type { ConversationChange, MessageMention, MessageReaction, MessagesReport } from '../api';
 import { oldestMessageId } from '../lib/message-mapper';
 import { useMessagesStore } from '../lib/messages-store';
-import type { QuotedItem } from '../lib/sample-messages';
+import type { QuotedItem } from '../lib/message-model';
 import {
   MESSAGES_PAGE_SIZE,
   messagesApi,

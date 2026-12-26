@@ -11,7 +11,6 @@ import {
   type VisibilityAnswer,
 } from '@/features/onboarding/api';
 import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
-import { sessionsSource } from '@/features/sessions/api';
 
 import type { Privacy } from '../lib/settings-store';
 
@@ -108,33 +107,27 @@ export function detailsOf(progress: OnboardingProgress): ProfileDetails {
   };
 }
 
-export type ProfileVisibilityState =
-  | { isLive: false }
-  | {
-      isLive: true;
-      status: 'loading' | 'error' | 'ready';
-      choices: ProfileVisibility;
-      details: ProfileDetails | null;
-      retry: () => void;
-      /** Saves every choice with `change` applied; false when it couldn't (it goes back). */
-      save: (change: Partial<ProfileVisibility>) => Promise<boolean>;
-    };
+export type ProfileVisibilityState = {
+  status: 'loading' | 'error' | 'ready';
+  choices: ProfileVisibility;
+  details: ProfileDetails | null;
+  retry: () => void;
+  /** Saves every choice with `change` applied; false when it couldn't (it goes back). */
+  save: (change: Partial<ProfileVisibility>) => Promise<boolean>;
+};
 
 /**
  * Who can find you and what your profile shows, kept by the API with the onboarding
  * visibility answer (`GET /onboarding`, `PUT /onboarding/steps/visibility`): each change
  * sends every choice, shows at once, and goes back if it can't be saved. Find partners
- * loads again after a change, since what it may show has changed. With the built-in sample
- * there is no API: Settings keeps the choices itself (`isLive: false`).
+ * loads again after a change, since what it may show has changed.
  */
 export function useProfileVisibility(): ProfileVisibilityState {
-  const isLive = sessionsSource() !== 'sample';
   const queryClient = useQueryClient();
-  // The same query as onboarding and Availability (one cache), only when there is an API.
+  // The same query as onboarding and Availability (one cache).
   const progress = useQuery({
     queryKey: onboardingKeys.progress,
     queryFn: async () => (await loadOnboardingApi()).getProgress(),
-    enabled: isLive,
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     retry: 1,
@@ -152,11 +145,9 @@ export function useProfileVisibility(): ProfileVisibilityState {
     },
   });
 
-  if (!isLive) return { isLive: false };
   const data = progress.data;
   const choices = data ? visibilityOf(data.answers) : DEFAULT_VISIBILITY;
   return {
-    isLive: true,
     status: data ? 'ready' : progress.isError ? 'error' : 'loading',
     choices,
     details: data ? detailsOf(data) : null,

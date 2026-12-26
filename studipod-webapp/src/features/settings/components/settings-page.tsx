@@ -7,11 +7,9 @@ import { AccountStanding } from '@/features/moderation/components/account-standi
 import { NotificationPreferences } from '@/features/notifications/components/notification-preferences';
 import { PlanBilling } from '@/features/subscriptions/components/plan-billing';
 
-import type { SettingsPreview } from '../lib/sample-settings';
 import { settingsHref, type SettingsSection, type TermsDocument } from '../lib/sections';
 import { SettingsHomeView } from './home/settings-home';
 import { PhoneTitle } from './settings-frame';
-import { SettingsSkeleton } from './settings-ui';
 import { ConnectedAccounts } from './sections/connected-accounts';
 import { DeleteAccount } from './sections/delete-account';
 import { DownloadData } from './sections/download-data';
@@ -24,9 +22,7 @@ import { ProfileSettings } from './sections/profile-settings';
 import { SecuritySettings } from './sections/security-settings';
 import { TermsDocumentView, TermsSettings } from './sections/terms-settings';
 
-type SectionProps = { preview: SettingsPreview };
-
-const SECTIONS: Record<SettingsSection, (props: SectionProps) => React.ReactNode> = {
+const SECTIONS: Record<SettingsSection, () => React.ReactNode> = {
   personal: PersonalInformation,
   profile: ProfileSettings,
   location: LocationSettings,
@@ -43,37 +39,30 @@ const SECTIONS: Record<SettingsSection, (props: SectionProps) => React.ReactNode
   terms: TermsSettings,
 };
 
-function SectionBody({ section, preview }: { section: SettingsSection; preview: SettingsPreview }) {
-  if (preview === 'loading') return <SettingsSkeleton />;
+function SectionBody({ section }: { section: SettingsSection }) {
   const Section = SECTIONS[section];
-  return <Section preview={preview} />;
+  return <Section />;
 }
 
 /** `/settings`: the Settings home on every screen (phones add the top bar and tab bar). */
-export function SettingsHome({ preview }: SectionProps) {
+export function SettingsHome() {
   const t = useTranslations('Settings');
   return (
     <>
       <PhoneTitle title={t('title')} backHref={SHELL_ROUTES.home} hasTabBar />
-      {preview === 'loading' ? <SettingsSkeleton /> : <SettingsHomeView />}
+      <SettingsHomeView />
     </>
   );
 }
 
 /** `/settings/<section>`: on phones a pushed page with Back to the menu. */
-export function SettingsSectionPage({
-  section,
-  preview,
-}: {
-  section: SettingsSection;
-  preview: SettingsPreview;
-}) {
+export function SettingsSectionPage({ section }: { section: SettingsSection }) {
   const t = useTranslations('Settings.Nav');
   const title = section === 'blocked' ? t('pageTitles.blocked') : t(`items.${section}`);
   return (
     <>
       <PhoneTitle title={title} backHref={SHELL_ROUTES.settings} />
-      <SectionBody section={section} preview={preview} />
+      <SectionBody section={section} />
     </>
   );
 }

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,6 @@ import { DEFAULT_BOOKING_RULES } from '@/features/sessions/api/contract';
 import { NewSessionFlow } from '@/features/sessions/components/new-session/new-session-flow';
 import {
   addMinutes,
-  buildProposedSessions,
   findClash,
   initialDraft,
   parseCustomMinutes,
@@ -14,13 +14,31 @@ import {
 } from '@/features/sessions/components/new-session/new-session-data';
 import { PartnerPicker } from '@/features/sessions/components/new-session/partner-picker';
 import { whoWhenProblems } from '@/features/sessions/components/new-session/who-when-step';
-import { maxInviteesFor, UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
+import { maxInviteesFor } from '@/features/sessions/lib/session-model';
+import {
+  MY_FINAL_FRCA,
+  PEOPLE,
+  seedSampleSessions,
+  UPCOMING_SESSIONS,
+} from '../../../support/fixtures/sessions';
+import { myExamsOptions } from '@/features/examinations/hooks/use-exams';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 
 const notifySuccess = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
-  notify: { success: (content: unknown) => notifySuccess(content), dismiss: vi.fn() },
+  notify: {
+    success: (content: unknown) => notifySuccess(content),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}));
+
+// New sessions are sent to the Sessions API; the tests see what was sent.
+const create = vi.hoisted(() => vi.fn());
+vi.mock('@/features/sessions/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadSessionsApi: () => Promise.resolve({ create }),
 }));
 
 const push = vi.fn();
@@ -30,10 +48,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 function renderFlow(inviteeId: string | null = null) {
+  // Never fetches: My exams is already known, and the Sessions store is seeded.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
+  client.setQueryData(myExamsOptions().queryKey, [MY_FINAL_FRCA]);
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      <NewSessionFlow inviteeId={inviteeId} />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        <NewSessionFlow inviteeId={inviteeId} />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -56,6 +79,11 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
+  seedSampleSessions();
+  useSessionsStore.getState().setPartners(Object.keys(PEOPLE));
+  create.mockReset();
+  create.mockResolvedValue({ id: 'new-session', kind: 'booked' });
+  useSessionsStore.getState().setExams([{ id: MY_FINAL_FRCA.id, name: MY_FINAL_FRCA.name }]);
   notifySuccess.mockClear();
   push.mockClear();
   globalThis.__mediaMatches = true;
@@ -101,22 +129,6 @@ describe('new session helpers', () => {
     expect(findClash(UPCOMING_SESSIONS, { date: 'Tue 1 Dec', start: '20:00', end: '21:00' })).toBe(
       null,
     );
-  });
-
-  it('builds a Proposed session per invitee, grouped by date', () => {
-    const draft = { ...initialDraft('ifeoma'), subject: 'Physiology' };
-    const [session] = buildProposedSessions(draft);
-    expect(session).toMatchObject({
-      partnerId: 'ifeoma',
-      status: 'proposed',
-      date: 'Thu 3 Dec',
-      start: '19:00',
-      end: '20:00',
-      group: 'nextWeek',
-      expires: 'Thu 3 Dec',
-      joinOpensAt: '18:50',
-    });
-    expect(session?.timeline[0]).toEqual({ kind: 'proposed', by: 'you', at: 'Just now' });
   });
 });
 
@@ -260,7 +272,7 @@ describe('New session: how many people', () => {
 });
 
 describe('New session: sending', () => {
-  it('adds a Proposed session, confirms and returns to the list', () => {
+  it('sends the invitation, confirms and returns to the list', async () => {
     renderFlow('ifeoma');
     completeDetails();
     next();
@@ -272,36 +284,28 @@ describe('New session: sending', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
 
-    const added = useSessionsStore
-      .getState()
-      .upcoming.find((session) => session.partnerId === 'ifeoma');
-    expect(added).toMatchObject({
-      status: 'proposed',
-      subject: 'Physics & clinical measurement',
-      date: 'Thu 3 Dec',
-    });
+    // setInterval is faked here, so let the send's promises settle by hand.
+    for (let round = 0; round < 10; round += 1) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    expect(push).toHaveBeenCalledWith('/sessions');
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        examId: 'final-frca',
+        subject: 'Physics & clinical measurement',
+        kind: 'booked',
+        inviteeIds: ['ifeoma'],
+        message: 'Hi Ifeoma, Thursday evening OK?',
+      }),
+    );
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Invitation sent',
         description: 'Ifeoma Nwosu has 7 days to reply. We’ll let you know.',
       }),
     );
-    expect(push).toHaveBeenCalledWith('/sessions');
-  });
-
-  it('Practise now invites an online partner without choosing a time', () => {
-    renderFlow();
-    fireEvent.click(screen.getByRole('radio', { name: /Practise now/ }));
-    completeDetails();
-    next();
-    expect(screen.getByText('Choose who to practise with.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: /Tom Walker/ }));
-    next();
-    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
-    const added = useSessionsStore
-      .getState()
-      .upcoming.find((session) => session.partnerId === 'tom');
-    expect(added).toMatchObject({ status: 'proposed', group: 'today', isToday: true });
   });
 });
 

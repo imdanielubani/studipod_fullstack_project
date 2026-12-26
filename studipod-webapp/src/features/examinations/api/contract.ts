@@ -102,7 +102,7 @@ export type ExamRequestInput = {
   category?: string;
 };
 
-/** Exam directory and My exams operations. Implemented over HTTP, or by the dev mock. */
+/** Exam directory and My exams operations, over HTTP. */
 export interface ExamsApi {
   getFilters(): Promise<ExamFilters>;
   listDirectory(query: DirectoryQuery): Promise<DirectoryExam[]>;

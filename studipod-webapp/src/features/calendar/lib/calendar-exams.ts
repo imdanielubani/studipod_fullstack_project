@@ -1,7 +1,7 @@
 import type { MyExam } from '@/features/examinations/api/contract';
 
 import { isIsoDate, type IsoDate } from './calendar-dates';
-import { EXAM_DAYS, EXAM_NAME, type ExamDay } from './sample-calendar';
+import type { ExamDay } from './calendar-config';
 
 /** The exam days the calendar marks: the main exam's name and the days it is sat. */
 export type CalendarExams = {
@@ -9,8 +9,6 @@ export type CalendarExams = {
   /** Ascending; never empty. */
   days: readonly ExamDay[];
 };
-
-export const SAMPLE_EXAMS: CalendarExams = { name: EXAM_NAME, days: EXAM_DAYS };
 
 /** A saved exam day's start ("13:30"), from the onboarding answers. */
 export type ExamDayTime = { date: string; start: string };

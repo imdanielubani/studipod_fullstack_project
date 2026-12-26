@@ -1,5 +1,4 @@
 import {
-  addDays,
   daysBetween,
   dayLabel,
   isIsoDate,
@@ -11,17 +10,14 @@ import {
 import { nowMinutes, today as clockToday } from '@/features/calendar/lib/calendar-clock';
 import { formatDatesInText } from '@/lib/utilities/date-text';
 
-import type { UpcomingGroup, UpcomingSession } from './sample-sessions';
+import type { UpcomingGroup, UpcomingSession } from './session-model';
 
 /**
- * Sessions keep dates as short labels ("Sat 12 Dec"). These helpers read them back as dates
- * and move them, so the sample sessions can follow the real date like the Calendar does.
+ * Sessions keep dates as short labels ("Sat 12 Dec"). These helpers read them back as dates.
  * Screens show them with `showDates`, in the date format chosen in Settings.
  */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const LABEL =
-  /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
 
 /** "Sat 12 Dec" for a date: the label kept, shown in the chosen format by `showDates`. */
 export function labelOf(date: IsoDate): string {
@@ -55,27 +51,6 @@ export function isoOfLabel(label: string, near: IsoDate): IsoDate | null {
     }
   }
   return best;
-}
-
-/** Moves every date label inside a piece of text by `days` ("Due Wed 2 Dec" → "Due Fri 18 Dec"). */
-export function shiftLabels(text: string, near: IsoDate, days: number): string {
-  if (days === 0) return text;
-  return text.replace(LABEL, (label) => {
-    const date = isoOfLabel(label, near);
-    return date ? labelOf(addDays(date, days)) : label;
-  });
-}
-
-/** Moves every date label in a sample record (dates, due dates, timeline steps). */
-export function shiftRecord<T>(value: T, near: IsoDate, days: number): T {
-  if (typeof value === 'string') return shiftLabels(value, near, days) as T;
-  if (Array.isArray(value)) return value.map((entry) => shiftRecord(entry, near, days)) as T;
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, shiftRecord(entry, near, days)]),
-    ) as T;
-  }
-  return value;
 }
 
 /** Where a session on `date` sits in Upcoming: today, later this week (to Sunday), next week, later. */

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -12,6 +13,7 @@ import { HistoryView } from '@/features/sessions/components/history/history-view
 import { RequestsView } from '@/features/sessions/components/requests/requests-view';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
+import { seedSampleSessions } from '../../../support/fixtures/sessions';
 
 const notifySuccess = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
@@ -19,10 +21,14 @@ vi.mock('@/components/ui/toast', () => ({
 }));
 
 function renderWith(ui: ReactElement) {
+  // The app always has a query client; here it never fetches (the store is seeded).
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      {ui}
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        {ui}
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -46,6 +52,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
+  seedSampleSessions();
   notifySuccess.mockClear();
 });
 

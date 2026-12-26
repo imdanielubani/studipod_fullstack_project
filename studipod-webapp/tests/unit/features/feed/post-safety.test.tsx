@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FeedOverlayHost } from '@/features/feed/components/feed-overlay-host';
-import { likersOf } from '@/features/feed/components/post/liked-by';
 import { closeOverlay, openOver } from '@/features/feed/components/post/overlay-return';
 import { PostPage } from '@/features/feed/components/post/post-page';
 import {
@@ -14,12 +13,11 @@ import {
   targetPath,
   targetPersonId,
 } from '@/features/feed/components/post/post-lookup';
-import { sharePartners } from '@/features/feed/components/post/share-overlay';
 import { HiddenPostNotice } from '@/features/feed/components/safety/hidden-post';
 import { REPORT_REASONS, reportKey } from '@/features/feed/components/safety/report-overlay';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { useFeedUi, type FeedOverlay } from '@/features/feed/lib/feed-ui-store';
-import { findPost, MY_POSTS } from '@/features/feed/lib/sample-feed';
+import { findPost, MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
 import { messages } from '@/i18n/messages';
 
 const notifySuccess = vi.fn();
@@ -64,7 +62,9 @@ type ToastArgs = { title: string; description?: string; action?: { onClick: () =
 const lastToast = (): ToastArgs => notifySuccess.mock.calls.at(-1)?.[0] as ToastArgs;
 
 beforeEach(() => {
+  seedSampleFeed();
   useFeedStore.setState(INITIAL_FEED, true);
+  useFeedStore.setState({ myPosts: MY_POSTS });
   useFeedUi.setState({ overlay: null });
   notifySuccess.mockClear();
   notifyError.mockClear();
@@ -106,32 +106,6 @@ describe('post lookups', () => {
     Object.assign(document, { execCommand });
     await expect(copyText('fallback')).resolves.toBe(true);
     expect(execCommand).toHaveBeenCalledWith('copy');
-  });
-});
-
-describe('who liked a post', () => {
-  it('lists the named person first, never the author, and you first when you liked it', () => {
-    const post = findPost('post-chidi-ultrasound')!;
-    const people = likersOf(post, 5, true, {});
-    expect(people).toHaveLength(5);
-    expect(people[0]!.id).toBe('me');
-    expect(people[1]!.id).toBe('sarah-kelly');
-    expect(people.some((person) => person.id === post.authorId)).toBe(false);
-    expect(likersOf(post, 3, false, { 'sarah-kelly': true }).map((p) => p.id)).not.toContain(
-      'sarah-kelly',
-    );
-  });
-
-  it('shows Follow, which becomes Requested', () => {
-    render(withIntl(<FeedOverlayHost />));
-    openOverlay({ kind: 'likedBy', postId: 'post-chidi-ultrasound' });
-    expect(screen.getByRole('heading', { name: 'Liked by 24 people' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Message Sarah Kelly' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Follow Ifeoma Nwosu' }));
-    expect(useFeedStore.getState().requested['ifeoma-nwosu']).toBe(true);
-    expect(
-      screen.getByRole('button', { name: 'Cancel your partner request to Ifeoma Nwosu' }),
-    ).toBeTruthy();
   });
 });
 
@@ -183,42 +157,6 @@ describe('Report', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
     expect(useFeedStore.getState().reportedPeople['marcus-green']).toBe(true);
     expect(lastToast().title).toBe('Report sent. Thanks for keeping StudiPod safe.');
-  });
-});
-
-describe('Share', () => {
-  it('never offers blocked people or the profile being shared', () => {
-    const ids = sharePartners({ type: 'profile', id: 'sarah-kelly' }, { 'ben-turner': true }).map(
-      (p) => p.id,
-    );
-    expect(ids).not.toContain('sarah-kelly');
-    expect(ids).not.toContain('ben-turner');
-    expect(ids).toContain('chidi-okafor');
-  });
-
-  it('sends to the people and groups you tick and says who', () => {
-    render(withIntl(<FeedOverlayHost />));
-    openOverlay({ kind: 'share', target: { type: 'post', id: 'post-chidi-ultrasound' } });
-    const dialog = screen.getByRole('dialog', { name: 'Share post' });
-    expect(
-      (within(dialog).getByRole('button', { name: /^Send/ }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Sarah Kelly/ }));
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Final FRCA · Sep 2027/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Send to 2' }));
-    expect(lastToast().title).toBe('Post sent');
-    expect(lastToast().description).toBe(
-      'Sent to Sarah Kelly and the Final FRCA · Sep 2027 group.',
-    );
-    expect(useFeedUi.getState().overlay).toBeNull();
-  });
-
-  it('filters by search and shows when nothing matches', () => {
-    render(withIntl(<FeedOverlayHost />));
-    openOverlay({ kind: 'share', target: { type: 'reel', id: 'reel-ben' } });
-    const dialog = screen.getByRole('dialog', { name: 'Send reel' });
-    fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'zzz' } });
-    expect(within(dialog).getByText('No partners or groups match “zzz”.')).toBeTruthy();
   });
 });
 
@@ -346,9 +284,9 @@ describe('post page', () => {
     expect(screen.getByText('Congratulations, Marcus. Well deserved.')).toBeTruthy();
   });
 
-  it('shows the not-available state for an unknown post', () => {
+  it('shows the not-available state for an unknown post', async () => {
     render(withIntl(<PostPage postId="nope" />));
-    expect(screen.getByRole('heading', { name: 'This post isn’t available' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'This post isn’t available' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Feed' }).getAttribute('href')).toBe('/feed');
   });
 });

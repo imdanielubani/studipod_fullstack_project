@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
-import type { ExamSitting } from './profile-data';
+import type { ExamSitting } from './profile-links';
 import { formatDatesInText } from '@/lib/utilities/date-text';
 
 export type AboutRow = { id: string; label: string; value: string };
@@ -71,7 +71,7 @@ function Chips({ items, tone }: { items: readonly string[]; tone: 'neutral' | 'd
 
 function ExamCard({ exam }: { exam: NonNullable<AboutContent['exam']> }) {
   const t = useTranslations('Feed.PersonProfile.about');
-  // Sample sittings are written out ("Wed 15 Sep 2027"); shown in the chosen date format.
+  // Sittings are written out ("Wed 15 Sep 2027"); shown in the chosen date format.
   const sittingDate = formatDatesInText(exam.sitting.date);
   return (
     <AboutCard title={t('exam')}>

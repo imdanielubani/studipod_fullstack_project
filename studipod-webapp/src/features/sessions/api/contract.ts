@@ -149,7 +149,7 @@ export type BookingRules = {
   practiseNowExpirySeconds: number;
 };
 
-/** The rules used until the API answers (and with the sample sessions). */
+/** The rules used until the API answers. */
 export const DEFAULT_BOOKING_RULES: BookingRules = {
   requestExpiryDays: 7,
   sessionLengths: [30, 45, 60, 90],

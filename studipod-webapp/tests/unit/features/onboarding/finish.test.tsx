@@ -21,6 +21,16 @@ import { messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/api-error';
 import { useSessionStore } from '@/stores/session-store';
 
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
+
 const replace = vi.fn();
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -112,7 +122,6 @@ function photoFile(name: string, type: string, size = 1024): File {
 }
 
 beforeEach(async () => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   replace.mockClear();
   push.mockClear();
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

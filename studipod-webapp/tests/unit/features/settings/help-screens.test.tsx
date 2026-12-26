@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createMockHelpApi } from '@/features/help/api/mock-help-api';
+import { createMockHelpApi } from '../../../support/mocks/help/mock-help-api';
 import { ContactSupport } from '@/features/settings/components/help/contact-support';
 import {
   HelpArticleView,
@@ -69,6 +69,15 @@ function renderWithIntl(ui: ReactNode) {
 
 beforeEach(() => {
   useSettingsStore.getState().reset();
+  // What Settings loads from the account.
+  useSettingsStore.setState({
+    personal: {
+      ...useSettingsStore.getState().personal,
+      firstName: 'Daniel',
+      lastName: 'Ubani',
+      email: 'daniel.ubani@nhs.net',
+    },
+  });
   useSupportTicketsStore.getState().reset();
   listTickets.mockReset().mockResolvedValue([]);
   summary.mockReset().mockResolvedValue({ unread: 0 });
@@ -94,7 +103,7 @@ describe('Help centre', () => {
       screen
         .getAllByRole('link', { name: /Start tour|Take the tour again/ })[0]!
         .getAttribute('href'),
-    ).toBe('/home?preview=tour');
+    ).toBe('/home?tour=again');
     expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe(
       '/help/contact',
     );
@@ -143,7 +152,7 @@ describe('Support replies', () => {
         lastActivityAt: '2026-12-06T09:30:00.000Z',
       },
     ]);
-    renderWithIntl(<ContactSupport preview="default" />);
+    renderWithIntl(<ContactSupport />);
     const unread = await screen.findByRole('link', {
       name: 'Ticket #1042: My call paused after 18 minutes, New reply',
     });
@@ -160,7 +169,7 @@ describe('Support replies', () => {
   });
 
   it('says so when there are no tickets yet', async () => {
-    renderWithIntl(<ContactSupport preview="default" />);
+    renderWithIntl(<ContactSupport />);
     expect(await screen.findByText(/You haven’t sent a ticket yet/)).toBeTruthy();
   });
 });
@@ -196,7 +205,7 @@ describe('Contact support', () => {
   };
 
   it('shows the Contact Center number and support email from the email settings', async () => {
-    renderWithIntl(<ContactSupport preview="default" />);
+    renderWithIntl(<ContactSupport />);
     expect(await screen.findByText('Prefer to talk to us?')).toBeTruthy();
     expect(screen.getByRole('link', { name: '02013303366' }).getAttribute('href')).toBe(
       'tel:02013303366',
@@ -208,26 +217,26 @@ describe('Contact support', () => {
 
   it('leaves the other ways out when they can’t be loaded or are hidden', async () => {
     contactDetails.mockRejectedValue(new Error('offline'));
-    const { unmount } = renderWithIntl(<ContactSupport preview="default" />);
+    const { unmount } = renderWithIntl(<ContactSupport />);
     await waitFor(() => expect(contactDetails).toHaveBeenCalled());
     expect(screen.queryByText('Prefer to talk to us?')).toBeNull();
     unmount();
 
     contactDetails.mockReset().mockResolvedValue({ supportEmail: '', phoneLabel: '', phone: '' });
-    renderWithIntl(<ContactSupport preview="default" />);
+    renderWithIntl(<ContactSupport />);
     await waitFor(() => expect(contactDetails).toHaveBeenCalled());
     expect(screen.queryByText('Prefer to talk to us?')).toBeNull();
   });
 
   it('asks for a subject and message', () => {
-    renderWithIntl(<ContactSupport preview="default" />);
+    renderWithIntl(<ContactSupport />);
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     expect(screen.getByText('Add a subject.')).toBeTruthy();
     expect(screen.getByText('Tell us what happened.')).toBeTruthy();
   });
 
   it('sends, shows the ticket and returns to Help', async () => {
-    renderWithIntl(<ContactSupport preview="default" />);
+    renderWithIntl(<ContactSupport />);
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/help'));
@@ -247,7 +256,7 @@ describe('Contact support', () => {
 
   it('still counts as sent when the screenshot can’t be attached', async () => {
     attachScreenshot.mockRejectedValue(new Error('offline'));
-    const { container } = renderWithIntl(<ContactSupport preview="default" />);
+    const { container } = renderWithIntl(<ContactSupport />);
     fill();
     const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'call.jpg', { type: 'image/jpeg' });
     fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
@@ -265,15 +274,16 @@ describe('Contact support', () => {
     createTicket.mockRejectedValue(
       new ApiError({ status: 500, code: 'INTERNAL', message: 'boom', requestId: 'req_7f2a' }),
     );
-    renderWithIntl(<ContactSupport preview="default" />);
+    renderWithIntl(<ContactSupport />);
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     expect(await screen.findByText(/Error reference: req_7f2a./)).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('keeps the message when sending fails in the error preview', async () => {
-    renderWithIntl(<ContactSupport preview="error" />);
+  it('keeps the message when sending fails', async () => {
+    createTicket.mockRejectedValue(new Error('offline'));
+    renderWithIntl(<ContactSupport />);
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     expect(await screen.findByText('We couldn’t send your message')).toBeTruthy();

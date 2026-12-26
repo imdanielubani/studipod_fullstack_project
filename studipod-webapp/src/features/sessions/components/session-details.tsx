@@ -13,19 +13,15 @@ import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { personOf, type TimelineStep, type UpcomingSession } from '../lib/sample-sessions';
+import { personOf, type TimelineStep, type UpcomingSession } from '../lib/session-model';
 import { hasEnded, showDates } from '../lib/session-dates';
 import { MORE_BUTTON, OVERLINE } from './session-bits';
 import { useSessionMenuItems, type SessionAction } from './session-card';
 import { SessionStatusBadge } from './session-status';
 
-/** People with a conversation in Messages; the rest open the Messages list. */
-const CONVERSATIONS = new Set(['sarah', 'chidi', 'rahul', 'ben']);
-
-export function messageHrefOf(personId: string): Route {
-  return CONVERSATIONS.has(personId)
-    ? (`${SHELL_ROUTES.messages}/${personId}` as Route)
-    : SHELL_ROUTES.messages;
+/** Message a partner: Messages, where the chat with them is listed. */
+export function messageHrefOf(_personId: string): Route {
+  return SHELL_ROUTES.messages;
 }
 
 type SessionDetailsProps = {

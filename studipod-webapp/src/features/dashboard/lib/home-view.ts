@@ -7,10 +7,10 @@ import { toneFor } from '@/features/matching/lib/discover-filters';
 import { partnerPresence } from '@/features/matching/lib/partner-presence';
 import type { PresenceStatus } from '@/lib/presence/presence-status';
 
-import { daysUntil } from './sample-home';
+import { daysUntil } from './home-model';
 
 /**
- * What Home's cards show, whether it comes from the APIs or from the sample. The mappers
+ * What Home's cards show, mapped from the APIs. The mappers
  * here are pure so the rules are unit tested.
  */
 
@@ -42,7 +42,7 @@ export type HomePartner = {
   isRequested: boolean;
   /**
    * Online, offline (with when last seen) or null when they or you hide it, as Find partners
-   * and Messages show it. Left out by the sample: nothing is shown.
+   * and Messages show it. Left out: nothing is shown.
    */
   presence?: PresenceStatus;
 };

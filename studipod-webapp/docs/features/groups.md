@@ -7,11 +7,10 @@ Groups of up to 50 candidates preparing together, each with its own chat in Mess
 **Where the data comes from** (`api/index.ts`, the same switch as Sessions and Messages):
 
 - **The API** when `NEXT_PUBLIC_API_URL` is set: `api/http-groups-api.ts` (`/v1/groups`).
-- **The mock API** with `NEXT_PUBLIC_AUTH_MOCK=true` (`api/mock-groups-api.ts`), answering
-  the way studipod-backend does, for the seeded mock account. Its groups live in
-  `api/mock-groups-state.ts`, which the mock Messages API reads too, so joining a group adds
-  its chat to Messages and leaving takes it away.
-- **Without either**, the mock API answers instantly so the screens can be seen.
+- Unit tests use `tests/support/mocks/groups/mock-groups-api.ts`, answering the way
+  studipod-backend does. Its groups live in `mock-groups-state.ts` beside it, which the mock
+  Messages API reads too, so joining a group adds its chat to Messages and leaving takes it
+  away. There is no built-in sample.
 
 Every change refreshes Groups and Messages (`['groups']` and `['messages']` query keys), and
 a `conversation:updated` event on the chat socket refreshes Groups.

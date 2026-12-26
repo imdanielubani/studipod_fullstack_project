@@ -9,17 +9,14 @@ import type { GroupDetail, GroupMember } from '@/features/groups/api/contract';
 import { MembersSection } from '@/features/groups/components/group-sections';
 import { ProfileDialog } from '@/features/matching/components/profile/profile-dialog';
 import { PresenceAvatar } from '@/features/messaging/components/presence-avatar';
-import { sampleConversationProfile } from '@/features/messaging/lib/sample-profiles';
+import { sampleConversationProfile } from '../../../support/fixtures/message-profiles';
 import type { NotificationView } from '@/features/notifications/api/contract';
 import { NotificationRow } from '@/features/notifications/components/notification-row';
 import type { PartnerMatch } from '@/features/onboarding/api';
 import { MatchList } from '@/features/onboarding/components/finish/match-list';
 import { SessionCard } from '@/features/sessions/components/session-card';
-import {
-  personOf,
-  registerPeople,
-  UPCOMING_SESSIONS,
-} from '@/features/sessions/lib/sample-sessions';
+import { personOf, registerPeople } from '@/features/sessions/lib/session-model';
+import { seedSampleSessions, UPCOMING_SESSIONS } from '../../../support/fixtures/sessions';
 import { toPerson } from '@/features/sessions/lib/session-mapper';
 import { messages } from '@/i18n/messages';
 
@@ -114,8 +111,9 @@ describe('Sessions', () => {
   });
 
   it("shows the partner's photo on the session card, else their initials", () => {
+    seedSampleSessions();
     const session = UPCOMING_SESSIONS[0];
-    if (!session) throw new Error('sample session missing');
+    if (!session) throw new Error('test session missing');
     const props = {
       session,
       isSelected: false,

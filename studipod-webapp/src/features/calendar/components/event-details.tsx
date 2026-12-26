@@ -21,7 +21,7 @@ import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/s
 import type { SessionAction } from '@/features/sessions/components/session-card';
 import { joinSessionRoom } from '@/features/sessions/api/room-api';
 import { messageHrefOf } from '@/features/sessions/components/session-details';
-import { personOf, type UpcomingSession } from '@/features/sessions/lib/sample-sessions';
+import { personOf, type UpcomingSession } from '@/features/sessions/lib/session-model';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
@@ -29,7 +29,7 @@ import { formatClock } from '@/lib/utilities/clock';
 import { nowMinutes, today } from '../lib/calendar-clock';
 import { shortDate, toMinutes } from '../lib/calendar-dates';
 import { isUpcoming, type CalendarEvent } from '../lib/calendar-events';
-import { CALENDAR_ROUTES } from '../lib/sample-calendar';
+import { CALENDAR_ROUTES } from '../lib/calendar-config';
 import { EventStatusBadge } from './calendar-bits';
 import { showDates } from '@/features/sessions/lib/session-dates';
 

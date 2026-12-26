@@ -10,7 +10,7 @@ import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { personOf, type IncomingRequest, type TimeSlot } from '../../lib/sample-sessions';
+import { personOf, type IncomingRequest, type TimeSlot } from '../../lib/session-model';
 import { useSessionsStore } from '../../lib/sessions-store';
 import { FreeTimesSync } from '../free-times-sync';
 import { InfoNote, useShown } from './request-dialogs';

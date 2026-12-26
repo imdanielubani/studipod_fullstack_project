@@ -32,7 +32,7 @@ import {
   type HomeGroup,
   type HomePartner,
 } from '../lib/home-view';
-import { HOME_GROUPS_SHOWN, NEW_CANDIDATE_GROUPS_SHOWN } from '../lib/sample-home';
+import { HOME_GROUPS_SHOWN, NEW_CANDIDATE_GROUPS_SHOWN } from '../lib/home-model';
 import { PartnersCard, type ConnectResult, type PartnersState } from './partners-card';
 import { ProfileCard, type ProfileState } from './profile-card';
 import { StudyGroupsCard, type GroupsState } from './study-groups-card';
@@ -41,7 +41,6 @@ import { WelcomeBand, type HomeTiles, type TileValue } from './welcome-band';
 /**
  * Home's cards with the real data: each one asks the API that owns it (Home, Messages,
  * Find partners, Groups, onboarding) and shows its own loading, empty and error states.
- * Only rendered when Home isn't showing the sample or a `?preview=` state.
  */
 
 /** Three suggestions, the best matches first, as Discover starts. */

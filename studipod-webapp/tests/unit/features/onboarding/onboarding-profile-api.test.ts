@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createHttpOnboardingApi } from '@/features/onboarding/api/http-onboarding-api';
-import { createMockOnboardingApi } from '@/features/onboarding/api/mock-onboarding-api';
+import { createMockOnboardingApi } from '../../../support/mocks/onboarding/mock-onboarding-api';
 import { useSessionStore } from '@/stores/session-store';
 
 const BASE = 'http://api.test/api/v1';

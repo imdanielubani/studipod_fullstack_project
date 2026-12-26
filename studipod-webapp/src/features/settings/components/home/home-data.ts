@@ -7,17 +7,9 @@ import { lastUpdatedDay, newestPublishedAt } from '@/features/legal/lib/legal-fo
 import { useSessionStore } from '@/stores/session-store';
 
 import { useTwoStep } from '../../hooks/use-account';
-import { isLiveProfile, useOwnPhoto, useOwnProgress } from '../../hooks/use-own-profile';
-import {
-  findCountry,
-  findRegion,
-  gmtOffset,
-  labelOf,
-  PROFESSIONS,
-  SAMPLE_EXAM,
-} from '../../lib/sample-settings';
+import { useOwnPhoto, useOwnProgress } from '../../hooks/use-own-profile';
+import { gmtOffset } from '../../lib/settings-model';
 import type { MenuItemId } from '../../lib/sections';
-import { useSettingsStore } from '../../lib/settings-store';
 import { useAccountSummary } from '../settings-frame';
 
 /** How a tile's chip reads: its colour follows the design (green good, amber to do…). */
@@ -28,14 +20,12 @@ export type HomeSummary = {
   name: string;
   initials: string;
   email: string;
-  /** "Medical doctor · Final FRCA" (sample only: with an API these live elsewhere). */
-  studyLine: string | null;
   planId: 'free' | 'plus';
   plan: string;
   photoUrl: string | null;
   completion: number | null;
   isEmailVerified: boolean;
-  /** "London · GMT+0": the sample's region, or the city of the saved timezone. */
+  /** "London · GMT+0": the city of the saved timezone. */
   place: { name: string; offset: string } | null;
   /** From the account's two-step status; null until it is known (no chip, no notice). */
   isTwoStepOn: boolean | null;
@@ -46,8 +36,8 @@ export type HomeSummary = {
 
 /**
  * What the Settings home shows about the signed-in candidate. Everything comes from what
- * the app already holds (the session, the shell and Settings' own sample); nothing is
- * fetched for it. With an API, details only the sample knows are left out, not guessed.
+ * the app already holds (the session, the shell and the saved onboarding answers); details
+ * it doesn't have are left out, not guessed.
  */
 export function useHomeSummary(): HomeSummary {
   const t = useTranslations('Settings.Home.chips');
@@ -56,22 +46,13 @@ export function useHomeSummary(): HomeSummary {
   const isEmailVerified = useSessionStore(
     (state) => state.session?.candidate.emailVerified ?? true,
   );
-  const profile = useSettingsStore((state) => state.profile);
-  const location = useSettingsStore((state) => state.location);
   const isTwoStepOn = useTwoStep().data?.enabled ?? null;
   const language = useTranslations('Settings.Language')('appValue');
-  const isSample = !isLiveProfile();
-  // With an API, the saved answers useOwnPhoto already loads (the same query, not another).
+  // The saved answers useOwnPhoto already loads (the same query, not another).
   const savedZone = useOwnProgress().data?.answers.location?.timezone ?? null;
-
-  const region = findRegion(findCountry(location.countryCode), location.regionId);
-  const place = isSample
-    ? { name: region.name, offset: gmtOffset(region.timezone, new Date()) }
-    : savedZone
-      ? { name: cityOf(savedZone), offset: gmtOffset(savedZone, new Date()) }
-      : null;
-  const profession = labelOf(PROFESSIONS, profile.professionId);
-  const studyLine = isSample ? [profession, SAMPLE_EXAM.name].filter(Boolean).join(' · ') : null;
+  const place = savedZone
+    ? { name: cityOf(savedZone), offset: gmtOffset(savedZone, new Date()) }
+    : null;
   const words = summary.name.split(' ').filter(Boolean);
   const initials = `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}`.toUpperCase();
   const termsUpdatedAt = newestPublishedAt(useLegalDocuments().data ?? []);
@@ -113,7 +94,6 @@ export function useHomeSummary(): HomeSummary {
     name: summary.name,
     initials,
     email: summary.email,
-    studyLine,
     planId: summary.planId,
     plan: summary.plan,
     photoUrl,

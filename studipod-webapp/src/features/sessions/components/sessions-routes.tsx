@@ -2,31 +2,27 @@
 
 import { useRouteSearchParams } from '@/hooks/use-route-search-params';
 
-import { sessionsSource } from '../api';
-import { parseSessionsPreview, parseSessionsTab, PEOPLE } from '../lib/sample-sessions';
+import { parseSessionsTab } from '../lib/session-model';
 import { startingTimeOf } from './new-session/new-session-data';
 import { NewSessionFlow } from './new-session/new-session-flow';
 import { SessionsPage } from './sessions-page';
 
-/** `/sessions?tab=&preview=`, read in the browser so the page is static. */
+/** `/sessions?tab=`, read in the browser so the page is static. */
 export function SessionsRoute() {
-  const { preview, tab } = useRouteSearchParams();
-  const state = parseSessionsPreview(preview);
-  // Keyed so a navigation to another ?preview= starts afresh.
-  return <SessionsPage key={state} preview={state} initialTab={parseSessionsTab(tab)} />;
+  const { tab } = useRouteSearchParams();
+  return <SessionsPage initialTab={parseSessionsTab(tab)} />;
 }
 
-/** A partner id from the API (a uuid) or the sample's ("ifeoma"). */
+/** A partner id from the API (a uuid). */
 const PARTNER_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 /**
- * `?with=ifeoma` starts with that partner already invited. The sample only knows its own
- * partners; with the API, an unknown id simply isn't shown once your partners load.
+ * `?with=<partner id>` starts with that partner already invited; an unknown id simply isn't
+ * shown once your partners load.
  */
 function parseInvitee(value: string | string[] | undefined): string | null {
   const id = Array.isArray(value) ? value[0] : value;
   if (!id) return null;
-  if (sessionsSource() === 'sample') return Object.hasOwn(PEOPLE, id) ? id : null;
   return PARTNER_ID.test(id) ? id : null;
 }
 

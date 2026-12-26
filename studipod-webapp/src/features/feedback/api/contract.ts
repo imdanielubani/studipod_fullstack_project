@@ -136,7 +136,7 @@ export const FEEDBACK_WINDOW_DAYS = 7;
 /** Feedback can be changed for this many hours after it's first given. */
 export const FEEDBACK_EDIT_HOURS = 24;
 
-/** The limits the API sends with every answer (used by the mock and sample). */
+/** The limits the API sends with every answer. */
 export const DEFAULT_FEEDBACK_OPTIONS: FeedbackOptions = {
   tags: [...FEEDBACK_TAGS],
   ratingMax: 5,

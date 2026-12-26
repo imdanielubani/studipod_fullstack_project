@@ -16,12 +16,12 @@ import {
 } from '@/features/feed/components/post/post-lookup';
 import { isRemoteMedia } from '@/features/feed/components/post/post-media';
 import { PlayGlyph } from '@/features/feed/components/reels/reel-controls';
-import { findFeedPerson, ME_ID } from '@/features/feed/lib/sample-feed';
+import { findFeedPerson, ME_ID } from '@/features/feed/lib/feed-people';
 import type { FeedMedia } from '@/features/feed/lib/types';
 import { cn } from '@/lib/utilities/cn';
 
 import type { SharedPostView, SharedProfileView, StoryReplyView } from '../api/contract';
-import { personOf, type PersonId, type SharedPostRef } from '../lib/sample-messages';
+import { type SharedPostRef } from '../lib/message-model';
 import { BigEmoji, isEmojiOnly, StoryReplyPreview } from './story-reply-preview';
 
 const coverOf = (media: FeedMedia) => (media.kind === 'photo' ? media.src : media.poster);
@@ -204,22 +204,6 @@ export function LiveSharedProfileCard({ card }: { card: SharedProfileView }) {
         </PrefetchLink>
       </div>
     </article>
-  );
-}
-
-/**
- * A chat just opened from the Feed with nothing written yet (design "Messages, new chat"):
- * their avatar, their name, and that this is where the conversation starts.
- */
-export function ConversationStartIntro({ personId }: { personId: PersonId }) {
-  const t = useTranslations('Messages.freshChat');
-  const person = personOf(personId);
-  return (
-    <div className="m-auto flex max-w-[420px] animate-pop flex-col items-center gap-2 py-8 text-center">
-      <Avatar initials={person.initials} tone={person.tone} photoUrl={person.photoUrl} size={72} />
-      <h2 className="mt-1 text-h4 font-semibold text-fg">{person.name}</h2>
-      <p className="text-body-sm text-fg-secondary">{t('body', { name: person.name })}</p>
-    </div>
   );
 }
 

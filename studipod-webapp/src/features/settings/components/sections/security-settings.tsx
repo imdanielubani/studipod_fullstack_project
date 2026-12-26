@@ -16,7 +16,7 @@ import {
   useTwoStep,
 } from '../../hooks/use-account';
 import { formatWhen, placeOf } from '../../lib/account-format';
-import { formatDay } from '../../lib/sample-settings';
+import { formatDay } from '../../lib/settings-model';
 import { AsyncConfirmPopup } from '../dialogs/async-confirm-popup';
 import { ChangePasswordDialog } from '../dialogs/change-password-dialog';
 import { useLastValue } from '../dialogs/popup';

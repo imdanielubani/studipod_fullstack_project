@@ -19,7 +19,7 @@ import {
   presenceOf,
   titleOf,
   type Conversation,
-} from '../lib/sample-messages';
+} from '../lib/message-model';
 import { nameOf } from './thread-items';
 import { localDayParts, numericDay } from '@/lib/utilities/date-preferences';
 import { formatDatesInText } from '@/lib/utilities/date-text';

@@ -17,22 +17,14 @@ import {
   type OnboardingProgress,
 } from '@/features/onboarding/api';
 import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
-import { sessionsSource } from '@/features/sessions/api';
 import { sessionsKeys } from '@/features/sessions/hooks/use-sessions';
 
-import { profileCompletion, useSettingsStore } from '../lib/settings-store';
-
 /**
- * Settings › Profile, Profile photo and Location with an API keep their values with the
- * onboarding answers (`GET /onboarding`): the same query as onboarding and Privacy, so one
- * load serves them all. With the built-in sample there is no API and Settings keeps its own.
+ * The saved answers, photo and completion. Settings › Profile, Profile photo and Location keep
+ * their values with the onboarding answers (`GET /onboarding`): the same query as onboarding
+ * and Privacy, so one load serves them all.
  */
-export function isLiveProfile(): boolean {
-  return sessionsSource() !== 'sample';
-}
-
-/** The saved answers, photo and completion (only asked for with an API). */
-export function useOwnProgress(enabled = isLiveProfile()) {
+export function useOwnProgress(enabled = true) {
   return useQuery({
     queryKey: onboardingKeys.progress,
     queryFn: async () => (await loadOnboardingApi()).getProgress(),
@@ -90,13 +82,11 @@ const noop = () => undefined;
 
 /**
  * The saved onboarding progress from the shared query, loaded once when nothing has yet.
- * Works without a query client too (tests and pages outside the app), and with the built-in
- * sample, where it reads as nothing saved.
+ * Works without a query client too (tests and pages outside the app), where it reads as
+ * nothing saved.
  */
 export function useSharedProgress(): OnboardingProgress | undefined {
-  const isLive = isLiveProfile();
-  const queryClient = useContext(QueryClientContext);
-  const client = isLive ? queryClient : undefined;
+  const client = useContext(QueryClientContext);
   const subscribe = useCallback(
     (onChange: () => void) => client?.getQueryCache().subscribe(onChange) ?? noop,
     [client],
@@ -121,8 +111,6 @@ export function useSharedProgress(): OnboardingProgress | undefined {
 
 /** The signed-in candidate's photo and profile completion, for the shell and Settings menu. */
 export function useOwnPhoto(): { photoUrl: string | null; completion: number | null } {
-  const sample = useSettingsStore((state) => state.profile);
   const progress = useSharedProgress();
-  if (!isLiveProfile()) return { photoUrl: sample.photoUrl, completion: profileCompletion(sample) };
   return { photoUrl: progress?.photoUrl ?? null, completion: progress?.completion ?? null };
 }

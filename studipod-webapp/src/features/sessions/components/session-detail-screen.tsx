@@ -14,7 +14,7 @@ import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { cn } from '@/lib/utilities/cn';
 
 import { joinSessionRoom } from '../api/room-api';
-import { SESSIONS_ROUTES } from '../lib/sample-sessions';
+import { SESSIONS_ROUTES } from '../lib/session-model';
 import { useSessionsStore } from '../lib/sessions-store';
 import { useSessionMenuItems } from './session-card';
 import { SessionDetails } from './session-details';

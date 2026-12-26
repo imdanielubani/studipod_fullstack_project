@@ -9,12 +9,12 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { joinSessionRoom } from '@/features/sessions/api/room-api';
-import { personOf, SESSIONS_ROUTES } from '@/features/sessions/lib/sample-sessions';
+import { personOf, SESSIONS_ROUTES } from '@/features/sessions/lib/session-model';
 import { useBookingRules } from '@/features/sessions/lib/sessions-store';
 import { cn } from '@/lib/utilities/cn';
 
 import { formatTime, formatWeekday } from '../lib/format';
-import type { NextSession } from '../lib/sample-home';
+import type { NextSession } from '../lib/home-model';
 import { CARD, CardEmpty, CardError, CardHeader, CardLink, PILL } from './home-card';
 
 const MINUTE_MS = 60_000;

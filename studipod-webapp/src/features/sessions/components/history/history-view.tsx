@@ -8,7 +8,7 @@ import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import type { PastSession } from '../../lib/sample-sessions';
+import type { PastSession } from '../../lib/session-model';
 import { useSessionsStore } from '../../lib/sessions-store';
 import { SessionsStateCard } from '../sessions-states';
 import { DisputeDialog } from './dispute-dialog';

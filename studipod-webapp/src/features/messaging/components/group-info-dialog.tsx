@@ -12,22 +12,20 @@ import { Switch } from '@/components/ui/switch';
 import { Avatar, type AvatarTone } from '@/features/app-shell/components/avatar';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
-import { useShellData } from '@/features/app-shell/lib/shell-data';
 import { GROUP_RULES, type GroupDetail } from '@/features/groups/api/contract';
 import { useGroup } from '@/features/groups/hooks/use-groups';
 import { canReportGroup } from '@/features/groups/lib/group-abilities';
 import { toneFor } from '@/features/sessions/lib/session-mapper';
-import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { cn } from '@/lib/utilities/cn';
 
-import { memberCountOf, personOf, type Conversation } from '../lib/sample-messages';
-import { OVERLINE, nameOf } from './thread-items';
+import { memberCountOf, personOf, type Conversation } from '../lib/message-model';
+import { OVERLINE } from './thread-items';
 
 type GroupInfoDialogProps = {
   conversation: Conversation | null;
   onClose: () => void;
   onToggleMute: (isMuted: boolean) => void;
-  /** Leave group, which asks first; `group` is the live group once loaded (null in the sample). */
+  /** Leave group, which asks first; `group` is the group once loaded (null before then). */
   onLeave: (group: GroupDetail | null) => void;
   /** Report group (members who aren't the owner). */
   onReport: () => void;
@@ -101,78 +99,8 @@ export function GroupInfoDialog({
           onLeave={onLeave}
           onReport={onReport}
         />
-      ) : shown?.group ? (
-        <SampleGroupInfo
-          conversation={shown}
-          titleId={titleId}
-          onClose={onClose}
-          onToggleMute={onToggleMute}
-          onLeave={onLeave}
-          onReport={onReport}
-        />
       ) : null}
     </Dialog>
-  );
-}
-
-function SampleGroupInfo({
-  conversation,
-  titleId,
-  onClose,
-  onToggleMute,
-  onLeave,
-  onReport,
-}: {
-  conversation: Conversation;
-  titleId: string;
-  onClose: () => void;
-  onToggleMute: (isMuted: boolean) => void;
-  onLeave: (group: GroupDetail | null) => void;
-  onReport: () => void;
-}) {
-  const t = useTranslations('Messages.groupInfo');
-  const data = useShellData();
-  const personal = useSettingsStore((state) => state.personal);
-  const group = conversation.group;
-  if (!group) return null;
-  const myName = data.user?.name || `${personal.firstName} ${personal.lastName}`.trim();
-  const myInitials =
-    data.user?.initials ?? `${personal.firstName.charAt(0)}${personal.lastName.charAt(0)}`;
-  const members: InfoMember[] = [
-    ...group.memberIds.map((id) => {
-      const person = personOf(id);
-      return {
-        id,
-        name: person.name,
-        initials: person.initials,
-        tone: person.tone,
-        photoUrl: person.photoUrl ?? null,
-        badge: id === group.moderatorId ? t('moderator') : null,
-      };
-    }),
-    {
-      id: 'me',
-      name: myName,
-      initials: myInitials,
-      tone: 'brand' as const,
-      photoUrl: data.user?.photoUrl ?? null,
-      badge: null,
-      isMe: true,
-    },
-  ];
-  return (
-    <GroupInfoLayout
-      conversation={conversation}
-      titleId={titleId}
-      meta={t('meta', { count: memberCountOf(group), name: nameOf(group.createdBy) })}
-      about={group.about}
-      members={members}
-      viewHref={SHELL_ROUTES.groups}
-      onClose={onClose}
-      onToggleMute={onToggleMute}
-      onLeave={() => onLeave(null)}
-      onReport={onReport}
-    />
   );
 }
 

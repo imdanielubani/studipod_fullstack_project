@@ -1,15 +1,13 @@
 import { isApiError } from '@/lib/api/api-error';
 
-import { isFeedLive } from '../../api';
 import { FEED_ERROR_CODES } from '../../api/contract';
-import { addSampleUpload } from '../../api/sample-stories-api';
 import { STORY_ERROR_CODES, STORY_RULES } from '../../api/stories';
 import { uploadFile } from '../composer/live-upload';
 import { readVideo } from '../composer/video-frames';
 
 /**
- * Sending a story's file: with the API, the Feed's own upload (photos made smaller on this
- * device first, videos prepared and sent with a cover); on the sample it stays on this device.
+ * Sending a story's file: the Feed's own upload (photos made smaller on this device first,
+ * videos prepared and sent with a cover).
  */
 
 export type StoryFileKind = 'photo' | 'video';
@@ -45,18 +43,6 @@ type SendInput = {
 
 /** Sends the file; resolves with the upload id `create` takes. */
 export async function sendStoryFile(input: SendInput): Promise<string> {
-  if (!isFeedLive()) {
-    input.onProgress('uploading', 100);
-    return addSampleUpload({
-      kind: input.kind,
-      url: input.src,
-      posterUrl: null,
-      width: null,
-      height: null,
-      durationSeconds: input.durationSeconds === null ? null : Math.round(input.durationSeconds),
-      sizeBytes: input.file.size,
-    }).id;
-  }
   const upload = await uploadFile({
     file: input.file,
     kind: input.kind,

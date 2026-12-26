@@ -3,7 +3,6 @@
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
-import { articleHref, HELP_ARTICLES } from '@/features/settings/lib/help-articles';
 import { SETTINGS_SECTIONS, settingsHref } from '@/features/settings/lib/sections';
 
 import { MAIN_GROUP, newSessionHref, SHELL_ROUTES, STUDY_GROUP, type NavId } from './navigation';
@@ -22,15 +21,13 @@ const PAGE_ICONS = Object.fromEntries(
 );
 
 /**
- * What Search finds on the device in every mode: the app's pages, your profile, Settings
- * pages and a few quick actions. Nothing here needs the server. With `withHelp` (sample
- * mode) the fixed Help articles are included too; with the API, Help articles come from
- * the Help centre's own search instead.
+ * What Search finds on the device: the app's pages, your profile, Settings pages and a few
+ * quick actions. Nothing here needs the server; Help articles come from the Help centre's
+ * own search.
  */
-export function useLocalSearchItems({ withHelp }: { withHelp: boolean }): readonly SearchResult[] {
+export function useLocalSearchItems(): readonly SearchResult[] {
   const nav = useTranslations('Shell.Nav');
   const settings = useTranslations('Settings.Nav.items');
-  const help = useTranslations('Help.articles');
   const t = useTranslations('Shell.Search');
   return useMemo(() => {
     const pages: SearchResult[] = PAGE_IDS.map((id) => ({
@@ -55,13 +52,6 @@ export function useLocalSearchItems({ withHelp }: { withHelp: boolean }): readon
       href: settingsHref(section),
       icon: 'settings',
     }));
-    const articles: SearchResult[] = (withHelp ? HELP_ARTICLES : []).map((article) => ({
-      id: `help-${article}`,
-      section: 'help',
-      label: help(`${article}.title`),
-      href: articleHref(article),
-      icon: 'help',
-    }));
     const actions: SearchResult[] = [
       {
         id: 'action-book',
@@ -78,6 +68,6 @@ export function useLocalSearchItems({ withHelp }: { withHelp: boolean }): readon
         icon: 'clock',
       },
     ];
-    return [...pages, profile, ...settingsPages, ...articles, ...actions];
-  }, [nav, settings, help, t, withHelp]);
+    return [...pages, profile, ...settingsPages, ...actions];
+  }, [nav, settings, t]);
 }

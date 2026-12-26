@@ -13,7 +13,6 @@ import { cn } from '@/lib/utilities/cn';
 import { useBrowserPush } from '../hooks/use-browser-push';
 import { usePreferences, useUnreadCount } from '../hooks/use-notifications';
 import { ClearAllButton, MarkAllReadButton } from './notification-actions';
-import type { NotificationsPreview } from '../lib/preview';
 import { NotificationsList } from './notifications-list';
 import { pushViewOf } from './push-channel';
 
@@ -26,10 +25,10 @@ const WIDE = '(min-width: 1280px)';
  * the title, and on wide screens "How you’re notified" beside it. The header has "Mark all as
  * read" and "Clear all" (which asks first).
  */
-export function NotificationsPage({ preview = 'default' }: { preview?: NotificationsPreview }) {
+export function NotificationsPage() {
   const t = useTranslations('Notifications');
   const unread = useUnreadCount();
-  const count = preview === 'default' ? (unread ?? 0) : 0;
+  const count = unread ?? 0;
   const isWide = useMediaQuery(WIDE);
 
   return (
@@ -48,8 +47,8 @@ export function NotificationsPage({ preview = 'default' }: { preview?: Notificat
         actions={
           <div className="flex flex-1 items-center justify-between gap-3 md:justify-end">
             <div className="flex items-center gap-4">
-              <MarkAllReadButton className="text-body-sm" isPreview={preview !== 'default'} />
-              <ClearAllButton className="text-body-sm" isPreview={preview !== 'default'} />
+              <MarkAllReadButton className="text-body-sm" />
+              <ClearAllButton className="text-body-sm" />
             </div>
             <Link
               href={settingsHref('notifications')}
@@ -67,7 +66,7 @@ export function NotificationsPage({ preview = 'default' }: { preview?: Notificat
 
       <div className="flex items-start gap-6">
         <div className="flex min-w-0 flex-1 flex-col bg-surface pt-2 max-md:min-h-[calc(100dvh-140px)] md:overflow-hidden md:rounded-xl md:border md:border-line md:pt-1">
-          <NotificationsList variant="page" preview={preview} />
+          <NotificationsList variant="page" />
         </div>
         {isWide ? <HowNotified /> : null}
       </div>

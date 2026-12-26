@@ -20,7 +20,7 @@ import type {
   TimeSlot,
   TimelineStep,
   UpcomingSession,
-} from './sample-sessions';
+} from './session-model';
 import { formatClock } from '@/lib/utilities/clock';
 
 import { groupFor } from './session-dates';

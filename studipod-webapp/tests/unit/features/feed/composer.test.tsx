@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,12 +19,7 @@ import {
   summariseAudience,
   type DraftMedia,
 } from '@/features/feed/components/composer/composer-model';
-import {
-  COMPOSER_STATES,
-  draftFromPost,
-  isComposerState,
-  previewPostSetup,
-} from '@/features/feed/components/composer/composer-states';
+import { draftFromPost } from '@/features/feed/components/composer/composer-states';
 import {
   EMPTY_POST_DRAFT,
   isPostDirty,
@@ -40,8 +36,18 @@ import { filesToMedia } from '@/features/feed/components/composer/use-post-draft
 import { nudgeCrop, zoomCrop } from '@/features/feed/components/composer/crop-frame';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { useFeedUi, type FeedOverlay } from '@/features/feed/lib/feed-ui-store';
-import { MY_EXAMS, MY_POSTS } from '@/features/feed/lib/sample-feed';
+import { MY_EXAMS, MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
+import { createFixtureFeedApi } from '../../../support/mocks/feed/fixture-feed-api';
 import { messages } from '@/i18n/messages';
+
+// Uploads, posts and your posting status go to this Feed API fake.
+const feed = vi.hoisted(() => ({ api: null as unknown }));
+vi.mock('@/features/feed/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isFeedLive: () => true,
+  feedSource: () => 'http',
+  getFeedApi: () => feed.api,
+}));
 
 const notifySuccess = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
@@ -85,22 +91,39 @@ function item(overrides: Partial<DraftMedia> = {}): DraftMedia {
 }
 
 function renderComposer() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      <ComposerOverlay />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        <ComposerOverlay />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
+
+/** Adds one photo and goes through Crop and size, choosing Square. */
+async function addPhoto() {
+  fireEvent.change(screen.getByTestId('composer-file-input'), {
+    target: { files: [file('notes.jpg', 'image/jpeg')] },
+  });
+  expect(await screen.findByRole('dialog', { name: 'Crop and size' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '1:1 Square' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!);
+}
+
+const fixtureApi = () => feed.api as ReturnType<typeof createFixtureFeedApi>;
 
 function open(overlay: FeedOverlay) {
   act(() => useFeedUi.getState().open(overlay));
 }
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  seedSampleFeed();
+  feed.api = createFixtureFeedApi();
   search = new URLSearchParams();
   notifySuccess.mockReset();
   useFeedStore.setState(INITIAL_FEED, true);
+  useFeedStore.setState({ myPosts: MY_POSTS });
   useFeedUi.setState({ overlay: null });
   let next = 0;
   URL.createObjectURL = vi.fn(() => {
@@ -189,10 +212,10 @@ describe('composer rules', () => {
       type: 'oneExam',
       exam: 'Final FRCA',
     });
-    expect(summariseAudience({ audience: 'exam', exams: MY_EXAMS.slice(0, 2) }).type).toBe(
-      'someExams',
-    );
-    expect(summariseAudience({ audience: 'exam', exams: MY_EXAMS })).toEqual({
+    expect(
+      summariseAudience({ audience: 'exam', exams: MY_EXAMS.slice(0, 2) }, MY_EXAMS).type,
+    ).toBe('someExams');
+    expect(summariseAudience({ audience: 'exam', exams: MY_EXAMS }, MY_EXAMS)).toEqual({
       type: 'allExams',
       count: MY_EXAMS.length,
     });
@@ -260,14 +283,6 @@ describe('composer rules', () => {
     expect(reelFileProblem(file('a.mp4', 'video/mp4', 101 * MB))?.type).toBe('tooBig');
     expect(reelFileProblem(file('a.mp4', 'video/mp4'))).toBeNull();
   });
-
-  it('knows every preview state', () => {
-    expect(isComposerState('uploadFailed')).toBe(true);
-    expect(isComposerState('nope')).toBe(false);
-    expect(previewPostSetup('uploadFailed').draft.media[2]?.status).toBe('failed');
-    expect(previewPostSetup('couldntShare').ui.hasShareFailed).toBe(true);
-    expect(COMPOSER_STATES.length).toBeGreaterThan(20);
-  });
 });
 
 describe('New post', () => {
@@ -286,36 +301,30 @@ describe('New post', () => {
     expect(within(dialog).getAllByText('5 / 2,000').length).toBe(2);
   });
 
-  it('adds a photo, goes through crop and size, uploads and shares it', () => {
+  it('adds a photo, goes through crop and size, uploads and shares it', async () => {
     renderComposer();
     open({ kind: 'composer', mode: 'post' });
-    const input = screen.getByTestId('composer-file-input');
-    fireEvent.change(input, { target: { files: [file('notes.jpg', 'image/jpeg')] } });
-    expect(screen.getByRole('dialog', { name: 'Crop and size' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '1:1 Square' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!);
+    await addPhoto();
     const dialog = screen.getByRole('dialog', { name: 'New post' });
-    expect(
-      within(dialog).getAllByText('Share post is ready when the upload finishes.').length,
-    ).toBeGreaterThan(0);
-    act(() => vi.advanceTimersByTime(2_000));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Share post' }));
-    act(() => vi.advanceTimersByTime(1_000));
-    const shared = useFeedStore.getState().myPosts[0];
-    expect(shared).toMatchObject({
-      authorId: 'me',
-      aspect: '1:1',
-      audience: 'exam',
-      ago: 'Just now',
-    });
-    expect(shared?.media[0]).toMatchObject({ kind: 'photo', src: 'blob:local/1' });
+    const share = within(dialog).getByRole('button', { name: 'Share post' }) as HTMLButtonElement;
+    await waitFor(() => expect(share.disabled).toBe(false));
+    fireEvent.click(share);
+    await waitFor(() => expect(useFeedUi.getState().overlay).toBeNull());
+    expect(fixtureApi().createPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        aspect: '1:1',
+        audience: 'exam',
+        examIds: ['final-frca'],
+        media: [{ uploadId: 'upload-1', alt: '' }],
+      }),
+    );
+    expect(useFeedStore.getState().myPosts[0]).toMatchObject({ authorId: 'me', aspect: '1:1' });
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Post shared',
         description: 'Final FRCA candidates can see it now.',
       }),
     );
-    expect(useFeedUi.getState().overlay).toBeNull();
   });
 
   it('explains a wrong file type', () => {
@@ -341,18 +350,22 @@ describe('New post', () => {
     expect(useFeedUi.getState().overlay).toBeNull();
   });
 
-  it('shows the failed share and succeeds on Try again', () => {
+  it('shows the failed share and succeeds on Try again', async () => {
+    fixtureApi().createPost.mockRejectedValueOnce(new Error('offline'));
     renderComposer();
-    open({ kind: 'composer', mode: 'post', preview: 'couldntShare' });
-    expect(screen.getAllByText(/We couldn’t share your post/).length).toBeGreaterThan(0);
+    open({ kind: 'composer', mode: 'post' });
+    fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Quiz me' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Share post' }));
+    expect((await screen.findAllByText(/We couldn’t share your post/)).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(useFeedStore.getState().myPosts).toHaveLength(MY_POSTS.length + 1);
+    await waitFor(() => expect(useFeedStore.getState().myPosts).toHaveLength(MY_POSTS.length + 1));
+    expect(fixtureApi().createPost).toHaveBeenCalledTimes(2);
   });
 
-  it('describes a photo', () => {
+  it('describes a photo', async () => {
     renderComposer();
-    open({ kind: 'composer', mode: 'post', preview: 'filled' });
+    open({ kind: 'composer', mode: 'post' });
+    await addPhoto();
     fireEvent.click(screen.getAllByRole('button', { name: /^Photo 1\./ })[0]!);
     const sheet = screen.getByRole('dialog', { name: 'Describe photo 1' });
     fireEvent.change(within(sheet).getByLabelText('Description'), {
@@ -362,7 +375,7 @@ describe('New post', () => {
     expect(screen.getByRole('button', { name: /Description: Doppler notes/ })).toBeTruthy();
   });
 
-  it('edits your post and marks it Edited', () => {
+  it('edits your post and marks it Edited', async () => {
     const post = MY_POSTS[0]!;
     renderComposer();
     open({ kind: 'composer', mode: 'post', editPostId: post.id });
@@ -374,61 +387,24 @@ describe('New post', () => {
       target: { value: 'Updated notes' },
     });
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Save changes' }).at(-1)!);
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(useFeedStore.getState().myPosts.find((entry) => entry.id === post.id)).toMatchObject({
-      caption: 'Updated notes',
-      isEdited: true,
-    });
-  });
-
-  it('opens the state named in the address', () => {
-    search = new URLSearchParams('composer=uploadFailed');
-    renderComposer();
-    expect(useFeedUi.getState().overlay).toMatchObject({
-      kind: 'composer',
-      preview: 'uploadFailed',
-    });
-    expect(
-      screen.getByText('Photo 3 didn’t upload. Check your connection and try again.'),
-    ).toBeTruthy();
-  });
-
-  it('opens the blocked states', () => {
-    search = new URLSearchParams('composer=verifyEmail');
-    renderComposer();
-    expect(screen.getByRole('dialog', { name: 'Verify your email to post' })).toBeTruthy();
-  });
-});
-
-describe('New reel', () => {
-  it('needs a video, then shares the reel with the partners toast', () => {
-    globalThis.__mediaMatches = false;
-    renderComposer();
-    open({ kind: 'composer', mode: 'reel' });
-    const nextButtons = screen.getAllByRole('button', { name: 'Next' }) as HTMLButtonElement[];
-    expect(nextButtons.every((button) => button.disabled)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Video, 0:58' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!);
-    expect(
-      screen.getByRole('slider', { name: 'End of the reel' }).getAttribute('aria-valuenow'),
-    ).toBe('58');
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'End of the reel' }), { key: 'PageDown' });
-    expect(
-      screen.getByRole('slider', { name: 'End of the reel' }).getAttribute('aria-valuenow'),
-    ).toBe('53');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!);
-    fireEvent.change(screen.getByLabelText('Caption'), {
-      target: { value: 'Doppler in 40 seconds' },
-    });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Share' })[0]!);
-    act(() => vi.advanceTimersByTime(1_000));
-    const reel = useFeedStore.getState().myPosts[0];
-    expect(reel?.media[0]).toMatchObject({ kind: 'video', isReel: true, duration: '0:53' });
-    expect(notifySuccess).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Reel shared. It’s now in the Feed and in Reels.',
-        description: 'Your study partners can see it now.',
+    await waitFor(() =>
+      expect(useFeedStore.getState().myPosts.find((entry) => entry.id === post.id)).toMatchObject({
+        caption: 'Updated notes',
+        isEdited: true,
       }),
     );
+    expect(fixtureApi().updatePost).toHaveBeenCalledWith(
+      post.id,
+      expect.objectContaining({ caption: 'Updated notes' }),
+    );
+  });
+
+  it('opens the blocked states', async () => {
+    feed.api = createFixtureFeedApi({
+      status: { canPost: false, reason: 'emailNotVerified', pausedUntil: null, exams: [] },
+    });
+    renderComposer();
+    open({ kind: 'composer', mode: 'post' });
+    expect(await screen.findByRole('dialog', { name: 'Verify your email to post' })).toBeTruthy();
   });
 });

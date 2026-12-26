@@ -25,7 +25,7 @@ import {
 } from '../../hooks/use-story-queries';
 import { useFeedStore } from '../../lib/feed-store';
 import { useStoryUi } from '../../lib/story-ui-store';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import { isBackdropClick } from '../backdrop-close';
 import { ScreenButton } from '../reels/reel-controls';
 import { ReelsScreen } from '../reels/reels-screen';

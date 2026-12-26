@@ -18,14 +18,14 @@ import {
   PARTNER_LEVELS,
   SESSION_LENGTHS,
   type PartnerLevel,
-} from '../../lib/sample-settings';
+} from '../../lib/settings-model';
 import { Hint, SettingsCard, TextButton } from '../settings-ui';
 
-// Parts of Settings › Profile shared by the sample and the API versions.
+// Parts of Settings › Profile shared by its sections.
 
 const CUSTOM = 'custom';
 
-/** Catalogue or sample options as the select fields take them. */
+/** Catalogue options as the select fields take them. */
 export const toOptions = (
   options: readonly { id: string; label: string; shortLabel?: string; meta?: string }[],
 ) =>

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedReel } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { ReelCaption } from './reel-caption';
@@ -27,8 +27,6 @@ type ReelSlideProps = {
   isPaused: boolean;
   onTogglePause: () => void;
   isPartner: boolean;
-  /** "No comments yet" preview: the sample comments are left out. */
-  hasNoSampleComments: boolean;
   isCommentsOpen: boolean;
   /**
    * Phones and tablets with comments open: the reel shrinks to a 9:16 card above the sheet
@@ -55,7 +53,6 @@ export function ReelSlide({
   isPaused,
   onTogglePause,
   isPartner,
-  hasNoSampleComments,
   isCommentsOpen,
   isShrunk = false,
   onOpenComments,
@@ -76,7 +73,7 @@ export function ReelSlide({
     onEnd: () => undefined,
     onStarted: () => markReelSeen(reel.id),
   };
-  // Sample reels (and a video that won't load) are stills: the clock moves the line.
+  // A reel without a playable video is a still: the clock moves the line.
   useReelProgress(barRef, {
     durationMs: durationMs(reel.duration),
     isActive: isActive && !video.usesVideo,
@@ -174,7 +171,6 @@ export function ReelSlide({
               />
               <ReelRail
                 reel={reel}
-                hasNoSampleComments={hasNoSampleComments}
                 onOpenComments={onOpenComments}
                 onOpenOptions={onOpenOptions}
                 className="absolute right-4 bottom-[22px] md:hidden"
@@ -185,7 +181,6 @@ export function ReelSlide({
         {isShrunk ? null : (
           <ReelRail
             reel={reel}
-            hasNoSampleComments={hasNoSampleComments}
             onOpenComments={onOpenComments}
             onOpenOptions={onOpenOptions}
             hasThumbnail={!isPartner}
@@ -199,7 +194,6 @@ export function ReelSlide({
 
 type ReelRailProps = {
   reel: FeedReel;
-  hasNoSampleComments: boolean;
   onOpenComments: () => void;
   onOpenOptions: () => void;
   /** The reel's small cover at the bottom (Reels list, tablet and desktop). */
@@ -208,14 +202,7 @@ type ReelRailProps = {
 };
 
 /** Like, Comments, Send, Save and ⋯ (design "Reel/Like", "Reel/Save"), stacked. */
-function ReelRail({
-  reel,
-  hasNoSampleComments,
-  onOpenComments,
-  onOpenOptions,
-  hasThumbnail,
-  className,
-}: ReelRailProps) {
+function ReelRail({ reel, onOpenComments, onOpenOptions, hasThumbnail, className }: ReelRailProps) {
   const t = useTranslations('Feed.Reels');
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
@@ -225,7 +212,7 @@ function ReelRail({
   const commentsIntent = useCommentsPrefetch(reel.id);
   const shareIntent = useSharePrefetch();
   const { isLiked, count } = likeState(likes, reel.id, reel.likeCount, reel.isLikedByYou ?? false);
-  const { total } = useReelComments(reel, hasNoSampleComments);
+  const { total } = useReelComments(reel);
   const author = feedPerson(reel.authorId);
 
   return (

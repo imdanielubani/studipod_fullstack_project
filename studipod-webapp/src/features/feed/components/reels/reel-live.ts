@@ -1,14 +1,12 @@
 'use client';
 
-import { isFeedLive } from '../../api';
 import { usePartnerReelsQuery, useReelsQuery } from '../../hooks/use-feed-queries';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { FeedReel } from '../../lib/types';
-import { partnerReelGroups, reelsForTab, type PartnerReelGroup, type ReelsTab } from './reel-data';
+import type { PartnerReelGroup, ReelsTab } from './reel-data';
 
 /**
- * Which reels the Reels page and Partner reels show: the sample's (development and tests
- * without the API) or studipod-backend's.
+ * Which reels the Reels page and Partner reels show, from studipod-backend.
  */
 
 export type ReelsLoad = {
@@ -26,9 +24,7 @@ export function liveGroups(
 }
 
 export function usePartnerGroups(): ReelsLoad & { groups: readonly PartnerReelGroup[] } {
-  const isLive = isFeedLive();
   const query = usePartnerReelsQuery();
-  if (!isLive) return { groups: partnerReelGroups(), status: 'ready', retry: () => undefined };
   const retry = () => void query.refetch();
   if (query.isPending) return { groups: [], status: 'loading', retry };
   if (query.isError && !query.data) return { groups: [], status: 'error', retry };
@@ -39,21 +35,12 @@ export function usePartnerGroups(): ReelsLoad & { groups: readonly PartnerReelGr
   };
 }
 
-/** A tab's reels; with the API, more load as the last few come up. */
+/** A tab's reels; more load as the last few come up. */
 export function useTabReels(tab: ReelsTab): ReelsLoad & {
   reels: readonly FeedReel[];
   loadMoreNear: (index: number) => void;
 } {
-  const isLive = isFeedLive();
   const query = useReelsQuery(tab);
-  if (!isLive) {
-    return {
-      reels: reelsForTab(tab),
-      status: 'ready',
-      retry: () => undefined,
-      loadMoreNear: () => undefined,
-    };
-  }
   const retry = () => void query.refetch();
   const reels = query.data?.pages.flatMap((page) => page.reels) ?? [];
   const loadMoreNear = (index: number) => {

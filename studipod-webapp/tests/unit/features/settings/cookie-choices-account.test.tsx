@@ -10,7 +10,7 @@ import {
   type ConsentSource,
 } from '@/features/settings/api/account';
 import { accountPreferencesSchema } from '@/features/settings/api/account/http-account-api';
-import { createMockAccountApi } from '@/features/settings/api/account/mock-account-api';
+import { createMockAccountApi } from '../../../support/mocks/settings/mock-account-api';
 import { CookieBanner } from '@/features/settings/components/cookie-banner';
 import { CookieSettingsDialog } from '@/features/settings/components/dialogs/cookie-settings-dialog';
 import { resetCookieAdoption } from '@/features/settings/hooks/use-cookie-choices';

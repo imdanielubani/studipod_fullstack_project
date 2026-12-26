@@ -13,7 +13,7 @@ type TrimSliderProps = {
   start: number;
   end: number;
   onChange: (start: number, end: number) => void;
-  /** Stills read from the video; sample videos repeat their poster. */
+  /** Stills read from the video; without them the poster repeats. */
   frames: readonly string[] | null;
   poster: string;
   /** Light text on the phone editor's dark page. */

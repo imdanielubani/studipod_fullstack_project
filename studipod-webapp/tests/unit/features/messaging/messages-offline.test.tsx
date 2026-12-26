@@ -9,14 +9,24 @@ import {
   lastSeenWordsOf,
   presenceTextOf,
   registerMessagePeople,
-  SAMPLE_CONVERSATIONS,
   type Conversation,
   type Person,
-} from '@/features/messaging/lib/sample-messages';
+} from '@/features/messaging/lib/message-model';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { messages } from '@/i18n/messages';
 import type { PresenceWords } from '@/lib/presence/presence-status';
 
 let route: { conversationId?: string } = {};
+// The chats here are seeded into the Messages store; loading them from the API is
+// messages-live.test.tsx's job.
+vi.mock('@/features/messaging/components/messages-sync', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  MessagesSync: () => null,
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => (route.conversationId ? `/messages/${route.conversationId}` : '/messages'),
@@ -78,7 +88,12 @@ function renderMessages(next: typeof route = {}) {
 }
 
 beforeEach(() => {
-  useMessagesStore.setState({ mode: 'sample', seed: null, conversations: SAMPLE_CONVERSATIONS });
+  registerSampleMessagePeople();
+  useMessagesStore.setState({
+    seed: 'live',
+    liveStatus: 'ready',
+    conversations: SAMPLE_CONVERSATIONS,
+  });
 });
 
 describe('Messages status words', () => {
@@ -141,7 +156,7 @@ describe('Messages rows and header', { timeout: 20_000 }, () => {
   it('says Offline in the thread header when the time isn’t known', () => {
     registerMessagePeople([apiPerson('u-never')]);
     useMessagesStore.setState({
-      seed: 'default',
+      seed: 'live',
       conversations: [...SAMPLE_CONVERSATIONS, direct('u-never', { statusNote: undefined })],
     });
     globalThis.__mediaMatches = true;

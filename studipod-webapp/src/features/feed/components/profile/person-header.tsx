@@ -11,16 +11,15 @@ import { FeedAvatar } from '../feed-avatar';
 import { ProfileStoryRing } from '../stories/profile-story-ring';
 import { partnerReelsHref } from '../../lib/feed-routes';
 import { useStoryRing } from '../../hooks/use-story-queries';
-import { useFeedStore } from '../../lib/feed-store';
 import type { FeedPerson } from '../../lib/types';
 import { BlockToggle, PersonActions } from './person-actions';
-import { hasNewReel, placeOf, profileDetails } from './profile-data';
+import { placeOf } from './profile-links';
 import { FollowedBy, ProfileStats, type ConnectionList } from './profile-stats';
 
 /** Instagram's ring for unwatched reels, in the design's blue to rose. */
 const NEW_REEL_RING = 'bg-[conic-gradient(from_200deg,#2563eb,#7c3aed,#e11d48,#f59e0b,#2563eb)]';
 
-/** With the API: the profile endpoint's answers in place of the sample's. */
+/** What the profile endpoint says beyond the person. */
 export type LiveHeader = {
   hasNewReel: boolean;
   followedBy: readonly string[];
@@ -36,11 +35,10 @@ function PersonAvatar({
   person: FeedPerson;
   className: string;
   textClassName: string;
-  live?: LiveHeader;
+  live: LiveHeader;
 }) {
   const t = useTranslations('Feed.PersonProfile');
-  const seenReels = useFeedStore((state) => state.seenReels);
-  const isNew = live ? live.hasNewReel : hasNewReel(person.id, seenReels);
+  const isNew = live.hasNewReel;
   const { hasStories } = useStoryRing(person.id, person.relationship);
   const avatar = (
     <span
@@ -116,9 +114,8 @@ function Details({
 }: {
   person: FeedPerson;
   isBlocked: boolean;
-  live?: LiveHeader;
+  live: LiveHeader;
 }) {
-  const details = profileDetails(person);
   const studyLine = [person.profession, person.exam].filter(Boolean).join(' · ');
   return (
     <div className="flex flex-col gap-[3px] md:gap-1">
@@ -138,20 +135,11 @@ function Details({
       ) : null}
       {isBlocked ? null : (
         <div className="md:mt-3">
-          {live ? (
-            <FollowedBy
-              ids={live.followedBy}
-              others={live.othersYouKnow}
-              othersFollowing={live.othersYouKnow}
-            />
-          ) : (
-            <FollowedBy
-              ids={details.followedBy}
-              others={details.othersYouKnow}
-              othersFollowing={details.othersFollowing}
-              isNew={details.isNew}
-            />
-          )}
+          <FollowedBy
+            ids={live.followedBy}
+            others={live.othersYouKnow}
+            othersFollowing={live.othersYouKnow}
+          />
         </div>
       )}
     </div>
@@ -163,7 +151,7 @@ type PersonHeaderProps = {
   isBlocked: boolean;
   onOpenList: (list: ConnectionList) => void;
   onUnfollow: () => void;
-  live?: LiveHeader;
+  live: LiveHeader;
 };
 
 /**

@@ -1,6 +1,6 @@
 import type { MessagesApi, MessagesPage } from '../api';
 
-import type { ThreadItem } from './sample-messages';
+import type { ThreadItem } from './message-model';
 
 /** Messages per page: the newest page here, older pages from "Load older messages". */
 export const MESSAGES_PAGE_SIZE = 50;

@@ -17,13 +17,12 @@ import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 
 import type { ApiSession } from '../../api/contract';
 import { sessionsApi, sessionsKeys } from '../../hooks/use-sessions';
-import { SESSIONS_ROUTES } from '../../lib/sample-sessions';
-import { isLive, useBookingRules, useSessionsStore } from '../../lib/sessions-store';
+import { SESSIONS_ROUTES } from '../../lib/session-model';
+import { useBookingRules, useSessionsStore } from '../../lib/sessions-store';
 import { PractiseNowDialog } from '../practise-now-dialog';
 import { SessionsSync, useSessionsProblemToast } from '../sessions-sync';
 import { DetailsStep } from './details-step';
 import {
-  buildProposedSessions,
   chosenTime,
   findClash,
   initialDraft,
@@ -60,8 +59,8 @@ function isStepValid(step: NewSessionStep, draft: NewSessionDraft): boolean {
 
 /**
  * New session (design 17 "New session"): Details, Who & when, then Review, with a "Your
- * session" summary that fills in as choices are made. UI only: sending adds the invitation
- * to Upcoming as Proposed for this visit, confirms with a toast and returns to Sessions.
+ * session" summary that fills in as choices are made. Sending creates the session through
+ * the API, confirms with a toast and returns to Sessions (or waits, for Practise now).
  */
 export function NewSessionFlow({
   inviteeId = null,
@@ -73,8 +72,6 @@ export function NewSessionFlow({
   const router = useRouter();
   const isWide = useMediaQuery(TABLET_UP);
   const upcoming = useSessionsStore((state) => state.upcoming);
-  const addProposedSession = useSessionsStore((state) => state.addProposedSession);
-  // Only the API needs the query cache; the built-in sample works without one.
   const queryClient = useContext(QueryClientContext);
   const showProblem = useSessionsProblemToast();
   const rules = useBookingRules();
@@ -130,7 +127,7 @@ export function NewSessionFlow({
     });
   };
 
-  // With the API: send it, then wait with Practise now or go back to Sessions.
+  // Send it, then wait with Practise now or go back to Sessions.
   const sendLive = async () => {
     const examId = (exams?.find((exam) => exam.name === draft.exam) ?? exams?.[0])?.id;
     const input = examId ? newSessionInput(draft, examId) : null;
@@ -151,18 +148,7 @@ export function NewSessionFlow({
     }
   };
 
-  const send = () => {
-    if (isLive()) {
-      void sendLive();
-      return;
-    }
-    const sessions = buildProposedSessions(draft);
-    if (sessions.length === 0) return;
-    setIsSending(true);
-    sessions.forEach((session) => addProposedSession(session));
-    announceSent();
-    router.push(SESSIONS_ROUTES.list);
-  };
+  const send = () => void sendLive();
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

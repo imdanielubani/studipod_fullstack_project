@@ -4,8 +4,6 @@ import { getApiBaseUrl } from '@/config/env';
 import { withAccessToken } from '@/features/authentication/api/session-request';
 import { apiRequest } from '@/lib/api/http-client';
 
-import { sessionsSource } from './index';
-
 /** What `POST /v1/sessions/:id/room/join` answers. */
 export type RoomJoin = {
   /** When this person first joined the room for this session. */
@@ -24,11 +22,10 @@ export const roomJoinPath = (sessionId: string) =>
 
 /**
  * Tells the API this person joined the session room, so a partner who hasn't joined 2
- * minutes after the start hears "your partner is waiting". Only the real API records it;
- * the sample and mock answer null. Never throws: joining the room must not depend on it.
+ * minutes after the start hears "your partner is waiting". Without an API it answers
+ * null. Never throws: joining the room must not depend on it.
  */
 export async function joinSessionRoom(sessionId: string): Promise<RoomJoin | null> {
-  if (sessionsSource() !== 'http') return null;
   try {
     const baseUrl = getApiBaseUrl();
     if (!baseUrl) return null;

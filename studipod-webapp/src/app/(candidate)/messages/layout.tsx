@@ -14,7 +14,7 @@ export default function MessagesLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <PageTransition>
-        {/* The frame reads ?preview=, so it renders on the client. */}
+        {/* The frame reads the address bar, so it renders on the client. */}
         <Suspense>
           <MessagesFrame />
         </Suspense>

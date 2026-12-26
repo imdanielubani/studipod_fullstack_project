@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { afterLogInPath, safeNextPath } from '@/constants/routes';
 import { AUTH_ERROR_CODES } from '@/features/authentication/api/contract';
-import { createMockAuthApi } from '@/features/authentication/api/mock-auth-api';
+import { createMockAuthApi } from '../../../support/mocks/authentication/mock-auth-api';
 import {
   assessPassword,
   checkPasswordRules,

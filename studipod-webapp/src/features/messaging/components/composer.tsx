@@ -14,7 +14,7 @@ import { focusWithoutKeyboard, keepFocus, TOUCH_SCREEN_QUERY } from '@/lib/utili
 import type { MessageMention } from '../api';
 import { useMentionPicker } from '../hooks/use-mention-picker';
 import type { MentionCandidate } from '../lib/mentions';
-import { MESSAGE_MAX } from '../lib/sample-messages';
+import { MESSAGE_MAX } from '../lib/message-model';
 import {
   ATTACHMENT_ACCEPT,
   ComposerFile,

@@ -19,7 +19,7 @@ import {
   useSignInMethods,
 } from '../../hooks/use-account';
 import { CalendarReturnToast } from '../../hooks/use-calendar-return';
-import { formatDay } from '../../lib/sample-settings';
+import { formatDay } from '../../lib/settings-model';
 import { CalendarConnections } from '../calendars/calendar-connections';
 import { AsyncConfirmPopup } from '../dialogs/async-confirm-popup';
 import { useLastValue } from '../dialogs/popup';

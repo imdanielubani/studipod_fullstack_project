@@ -4,11 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { buttonVariants } from '@/components/ui/button';
-import {
-  personOf,
-  SESSIONS_ROUTES,
-  type PastSession,
-} from '@/features/sessions/lib/sample-sessions';
+import { personOf, SESSIONS_ROUTES, type PastSession } from '@/features/sessions/lib/session-model';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 

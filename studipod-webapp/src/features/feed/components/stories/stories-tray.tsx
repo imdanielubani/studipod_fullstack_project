@@ -7,7 +7,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { useStoryTray, type StoryTrayEntry } from '../../hooks/use-story-queries';
 import { useStoryUi } from '../../lib/story-ui-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import { FeedAvatar } from '../feed-avatar';
 import { StoryRing } from './story-ring';
 

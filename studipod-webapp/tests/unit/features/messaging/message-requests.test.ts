@@ -6,10 +6,10 @@ import {
   createHttpMessagesApi,
   messagesPageSchema,
 } from '@/features/messaging/api/http-messages-api';
-import { createMockMessagesApi } from '@/features/messaging/api/mock-messages-api';
+import { createMockMessagesApi } from '../../../support/mocks/messaging/mock-messages-api';
 import { messagesProblemOf } from '@/features/messaging/hooks/use-messages';
 import { mapConversations, mapMessages } from '@/features/messaging/lib/message-mapper';
-import { filterConversations, previewOf } from '@/features/messaging/lib/sample-messages';
+import { filterConversations, previewOf } from '@/features/messaging/lib/message-model';
 import { ApiError } from '@/lib/api/api-error';
 
 import { conversationView, messageView, NOW, SARAH_PERSON } from './message-fixtures';

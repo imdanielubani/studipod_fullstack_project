@@ -6,13 +6,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadFeedbackApi } from '@/features/feedback/api';
 import { FeedbackScreen } from '@/features/feedback/components/feedback-screen';
-import { sampleFeedbackLedger } from '@/features/feedback/lib/sample-feedback';
+import { seedSampleSessions } from '../../../support/fixtures/sessions';
+import { sampleFeedbackLedger } from '../../../support/mocks/feedback/sample-feedback';
 import { HistoryView } from '@/features/sessions/components/history/history-view';
 import { SessionDetailScreen } from '@/features/sessions/components/session-detail-screen';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 import { kindOf, matchesFilter } from '@/features/notifications/lib/notification-kinds';
 import { ApiError } from '@/lib/api/api-error';
+
+// Feedback over the test History: the test ledger, with sessions from the Sessions store.
+vi.mock('@/features/feedback/api', async (importOriginal) => {
+  const { createMockFeedbackApi } =
+    await import('../../../support/mocks/feedback/mock-feedback-api');
+  const { findSampleSession, sampleFeedbackLedger: ledger } =
+    await import('../../../support/mocks/feedback/sample-feedback');
+  const api = createMockFeedbackApi({ ledger, findSession: findSampleSession, latencyMs: 0 });
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadFeedbackApi: () => Promise.resolve(api),
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -46,6 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
+  seedSampleSessions();
   sampleFeedbackLedger.reset();
 });
 

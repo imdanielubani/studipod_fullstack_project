@@ -9,14 +9,10 @@ export * from './contract';
 let apiPromise: Promise<BillingApi> | null = null;
 
 /**
- * The real billing API. There is no sample: without an API URL (or with the sign-in mock,
- * which has no backend) every call answers "payments aren't set up", so no made-up plan,
- * price or invoice is ever shown.
+ * The real billing API. Without an API URL every call answers "payments aren't set up", so
+ * no made-up plan, price or invoice is ever shown.
  */
 async function createBillingApi(): Promise<BillingApi> {
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    return createUnavailableBillingApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

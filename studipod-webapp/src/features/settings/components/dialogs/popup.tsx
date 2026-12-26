@@ -8,8 +8,6 @@ import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { useSampleRequest } from '../settings-ui';
-
 type PopupProps = {
   open: boolean;
   title: ReactNode;
@@ -164,7 +162,7 @@ type ConfirmPopupProps = {
   cancelLabel: string;
   tone?: 'primary' | 'danger';
   onCancel: () => void;
-  /** Runs once the sample request has finished. */
+  /** Runs when they confirm. */
   onConfirm: () => void;
   onClosed?: () => void;
 };
@@ -181,22 +179,21 @@ export function ConfirmPopup({
   onConfirm,
   onClosed,
 }: ConfirmPopupProps) {
-  const { isBusy, run } = useSampleRequest();
   return (
     <Popup
       open={open}
       title={title}
       description={description}
-      onDismiss={isBusy ? undefined : onCancel}
+      onDismiss={onCancel}
       onClosed={onClosed}
       isAlert
     >
       <PopupForm
-        onSubmit={() => run(onConfirm)}
+        onSubmit={onConfirm}
         onCancel={onCancel}
         cancelLabel={cancelLabel}
         submitLabel={confirmLabel}
-        isSubmitting={isBusy}
+        isSubmitting={false}
         tone={tone}
         isCancelFirst
       />

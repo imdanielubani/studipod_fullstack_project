@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessagesApi } from '@/features/messaging/api';
 import { MessagesFrame } from '@/features/messaging/components/messages-frame';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
-import { SAMPLE_CONVERSATIONS } from '@/features/messaging/lib/sample-messages';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { messages } from '@/i18n/messages';
 
 import { conversationView, messageView, SARAH_PERSON } from './message-fixtures';
@@ -90,6 +93,7 @@ function renderMessages(next: typeof route = {}) {
 }
 
 beforeEach(() => {
+  registerSampleMessagePeople();
   for (const fn of Object.values(api)) fn.mockReset();
   partners.listBlocks.mockReset().mockResolvedValue([]);
   partners.block.mockReset().mockResolvedValue(undefined);
@@ -115,7 +119,6 @@ beforeEach(() => {
   api.unread.mockResolvedValue(1);
   api.update.mockResolvedValue(conversationView());
   useMessagesStore.setState({
-    mode: 'sample',
     seed: null,
     conversations: SAMPLE_CONVERSATIONS,
     restriction: null,

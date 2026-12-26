@@ -11,44 +11,16 @@ import { ShellIcon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { apiId } from '../../api/adapt';
 import { useFeedCache } from '../../lib/feed-cache';
-import { useFeedStore } from '../../lib/feed-store';
 import { syncFeed } from '../../lib/feed-sync';
 import type { FeedTarget } from '../../lib/feed-ui-store';
-import { FEED_PEOPLE, findFeedPerson, ME_ID } from '../../lib/sample-feed';
-import type { FeedPerson } from '../../lib/types';
+import { findFeedPerson, ME_ID } from '../../lib/feed-people';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { FeedAvatar } from '../feed-avatar';
 import { closeOverlay, useOverlaySnapshot } from './overlay-return';
 import { targetPersonId } from './post-lookup';
 import { sendToChats, useShareChats, type ShareChat } from './share-recipients';
-
-/** Your study groups in the sample (Messages has the same Final FRCA group). */
-export const SHARE_GROUPS = [
-  {
-    id: 'group-final-frca-sep-2027',
-    name: 'Final FRCA · Sep 2027',
-    initials: 'FG',
-    memberCount: 6,
-  },
-  { id: 'group-physics-evenings', name: 'Physics evenings', initials: 'PE', memberCount: 4 },
-] as const;
-
-/**
- * Partners you can send to: never someone you blocked, nor the person the post, reel or
- * profile belongs to (they already have it).
- */
-export function sharePartners(
-  target: FeedTarget,
-  blocked: Readonly<Record<string, true>>,
-): FeedPerson[] {
-  const ownerId = targetPersonId(target, [], {});
-  return FEED_PEOPLE.filter(
-    (person) => person.relationship === 'partner' && !blocked[person.id] && person.id !== ownerId,
-  );
-}
 
 const matches = (name: string, query: string) =>
   name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
@@ -138,7 +110,7 @@ type LiveChats = {
   queryClient: QueryClient;
 };
 
-/** One row to tick: a partner or a study group (sample people, or a live chat). */
+/** One row to tick: a partner or a study group chat. */
 type Recipient = { id: string; label: string; detail: string; avatar: ReactNode };
 
 const OVERLINE =
@@ -162,7 +134,7 @@ function ShareForm({
   target: FeedTarget;
   titleId: string;
   isFromViewer?: boolean;
-  live?: LiveChats;
+  live: LiveChats;
 }) {
   const t = useTranslations('Feed.Share');
   const format = useFormatter();
@@ -170,50 +142,33 @@ function ShareForm({
   const [isSending, setIsSending] = useState(false);
   const searchId = useId();
   const messageId = useId();
-  const blocked = useFeedStore((state) => state.blocked);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const profileName = target.type === 'profile' ? (findFeedPerson(target.id)?.name ?? '') : '';
 
   const ownerId = targetPersonId(target, [], {});
-  const liveChats = (live?.chats ?? []).filter(
+  const liveChats = (live.chats ?? []).filter(
     (chat) => matches(chat.name, query) && (!ownerId || chat.personId !== apiId(ownerId)),
   );
-  const partners: Recipient[] = live
-    ? liveChats
-        .filter((chat) => chat.kind === 'partner')
-        .map((chat) => ({
-          id: chat.id,
-          label: chat.name,
-          detail: chat.profession
-            ? t('partnerWith', { profession: chat.profession })
-            : t('partnerOnly'),
-          avatar: <FeedAvatar person={chat} size={40} />,
-        }))
-    : sharePartners(target, blocked)
-        .filter((person) => matches(person.name, query))
-        .map((person) => ({
-          id: person.id,
-          label: person.name,
-          detail: t('partnerDetail', { exam: person.exam }),
-          avatar: <FeedAvatar person={person} size={40} />,
-        }));
-  const groups: Recipient[] = live
-    ? liveChats
-        .filter((chat) => chat.kind === 'group')
-        .map((chat) => ({
-          id: chat.id,
-          label: chat.name,
-          detail: t('groupDetail', { count: chat.memberCount }),
-          avatar: <GroupAvatar group={chat} />,
-        }))
-    : SHARE_GROUPS.filter((group) => matches(group.name, query)).map((group) => ({
-        id: group.id,
-        label: group.name,
-        detail: t('groupDetail', { count: group.memberCount }),
-        avatar: <GroupAvatar group={group} />,
-      }));
+  const partners: Recipient[] = liveChats
+    .filter((chat) => chat.kind === 'partner')
+    .map((chat) => ({
+      id: chat.id,
+      label: chat.name,
+      detail: chat.profession
+        ? t('partnerWith', { profession: chat.profession })
+        : t('partnerOnly'),
+      avatar: <FeedAvatar person={chat} size={40} />,
+    }));
+  const groups: Recipient[] = liveChats
+    .filter((chat) => chat.kind === 'group')
+    .map((chat) => ({
+      id: chat.id,
+      label: chat.name,
+      detail: t('groupDetail', { count: chat.memberCount }),
+      avatar: <GroupAvatar group={chat} />,
+    }));
   const toggle = (id: string) =>
     setPicked((ids) => {
       const next = new Set(ids);
@@ -272,19 +227,7 @@ function ShareForm({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (picked.size === 0 || isSending) return;
-    if (live) {
-      void sendLive(live);
-      return;
-    }
-    const people = FEED_PEOPLE.filter((person) => picked.has(person.id)).map(
-      (person) => person.name,
-    );
-    const groupNames = SHARE_GROUPS.filter((group) => picked.has(group.id)).map(
-      (group) => group.name,
-    );
-    toasts.sent(target.type, people, groupNames);
-    countShare(target);
-    closeOverlay();
+    void sendLive(live);
   };
 
   return (
@@ -331,11 +274,11 @@ function ShareForm({
       </div>
 
       <div className="-mx-2 flex max-h-[min(320px,40dvh)] min-h-0 flex-col overflow-y-auto px-0">
-        {live?.isLoading ? (
+        {live.isLoading ? (
           <p role="status" className="px-2 py-6 text-center text-body-sm text-fg-secondary">
             {t('loadingChats')}
           </p>
-        ) : live?.isError ? (
+        ) : live.isError ? (
           <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">
             <p className="text-body-sm text-fg-secondary">{t('chatsError')}</p>
             <Button variant="secondary" size="sm" onClick={live.retry}>
@@ -476,21 +419,12 @@ export function ShareOverlay() {
       className="md:max-h-[calc(100dvh-48px)] md:w-[520px]"
     >
       {shown ? (
-        isFeedLive() ? (
-          <LiveShareForm
-            key={key}
-            target={shown.target}
-            titleId={titleId}
-            isFromViewer={shown.isFromViewer}
-          />
-        ) : (
-          <ShareForm
-            key={key}
-            target={shown.target}
-            titleId={titleId}
-            isFromViewer={shown.isFromViewer}
-          />
-        )
+        <LiveShareForm
+          key={key}
+          target={shown.target}
+          titleId={titleId}
+          isFromViewer={shown.isFromViewer}
+        />
       ) : (
         <h2 id={titleId} className="sr-only" />
       )}

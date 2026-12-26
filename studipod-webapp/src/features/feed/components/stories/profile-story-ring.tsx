@@ -7,7 +7,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { useStoryRing } from '../../hooks/use-story-queries';
 import { useStoryUi } from '../../lib/story-ui-store';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { FeedPerson } from '../../lib/types';
 import { STORY_RING_GLOW_CHILD, STORY_RING_SEEN, STORY_RING_UNSEEN } from './story-ring';
 

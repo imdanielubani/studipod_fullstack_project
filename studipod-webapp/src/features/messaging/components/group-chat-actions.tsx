@@ -11,14 +11,14 @@ import { useLeaveGroup } from '@/features/groups/hooks/use-groups';
 import { mustTransferBeforeLeaving } from '@/features/groups/lib/group-abilities';
 import { groupProblemOf } from '@/features/groups/lib/group-problems';
 
-import { titleOf, type Conversation } from '../lib/sample-messages';
+import { titleOf, type Conversation } from '../lib/message-model';
 
 /**
  * Leave group and Report group from Group info, the same way as on the group's page: Leave
  * asks first (an owner with other members is told to hand the group on), and Report opens
- * the report popup. Live group chats send both to the Groups API; the sample (no group id)
- * only shows the outcome. `onLeft(quiet)`: the chat goes from Messages; `quiet` when the
- * report's toast already said so.
+ * the report popup. Both go to the Groups API (a chat without its group id offers neither).
+ * `onLeft(quiet)`: the chat goes from Messages; `quiet` when the report's toast already said
+ * so.
  */
 export function useGroupChatActions(conversation: Conversation, onLeft: (quiet: boolean) => void) {
   const t = useTranslations('Groups');
@@ -40,7 +40,6 @@ export function useGroupChatActions(conversation: Conversation, onLeft: (quiet: 
   const confirmLeave = () => {
     if (!groupId) {
       close();
-      onLeft(false);
       return;
     }
     leave.mutate(groupId, {
@@ -76,7 +75,9 @@ export function useGroupChatActions(conversation: Conversation, onLeft: (quiet: 
   };
 
   /** Group info › Report group (only offered to members who aren't the owner). */
-  const askReport = () => report.open({ id: groupId, name, isMember: true });
+  const askReport = () => {
+    if (groupId) report.open({ id: groupId, name, isMember: true });
+  };
 
   const dialogs: ReactNode = (
     <>

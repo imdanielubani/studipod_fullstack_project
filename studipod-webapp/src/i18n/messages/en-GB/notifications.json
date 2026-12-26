@@ -302,7 +302,6 @@
       "remindSummary": "{times} before · {channels}",
       "noReminders": "No reminders",
       "nextReminder": "Next reminder: {day, select, today {today} tomorrow {tomorrow} other {{date}}} at {time} for {session} with {partner}.",
-      "sampleSession": "Pharmacology practice",
       "digest": "Email digest",
       "digestOptions": {
         "instant": "As it happens",

@@ -15,6 +15,16 @@ import { blockingStep } from '@/features/onboarding/lib/steps';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
+
 const push = vi.fn();
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -52,7 +62,6 @@ function renderWith(ui: ReactNode, progress: OnboardingProgress = EMPTY) {
 }
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   push.mockClear();
   replace.mockClear();
   useSessionStore.setState({ session: null });

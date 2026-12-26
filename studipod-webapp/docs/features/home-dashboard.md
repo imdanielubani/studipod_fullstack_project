@@ -6,12 +6,10 @@ groups and their profile. Route `/home`, inside the [app shell](app-shell.md). C
 
 ## Where the data comes from
 
-With an API (or its development mock, `NEXT_PUBLIC_AUTH_MOCK=true`), every card reads the real
-thing through the feature that owns it; nothing on Home is made up. Without one (development
-and tests), and for every `?preview=` state, Home shows the built-in sample in
-`lib/sample-home.ts`. The sample has no partner suggestions (only real people are ever
-suggested), so Recommended partners shows its empty card there. The development mock has
-made-up Find partners people, so its card is filled.
+Every card reads the real thing from the API through the feature that owns it; nothing on
+Home is made up. While the data loads Home shows its skeleton, and a card that can't load
+shows its own empty or error state. There is no built-in sample and no `?preview=` state;
+only `?tour=again` (Help's "Take the tour again") replays the welcome tour.
 
 | Card or figure          | Source                                                                                                                              |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

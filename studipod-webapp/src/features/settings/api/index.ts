@@ -39,11 +39,6 @@ function createUnavailableSupportApi(): SupportApi {
 }
 
 async function createSupportApi(): Promise<SupportApi> {
-  // NODE_ENV is inlined at build time, so production bundles never include the mock.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockSupportApi } = await import('./mock-support-api');
-    return createMockSupportApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();
@@ -79,11 +74,6 @@ function createUnavailableDeactivationApi(): DeactivationApi {
 }
 
 async function createDeactivationApi(): Promise<DeactivationApi> {
-  // NODE_ENV is inlined at build time, so production bundles never include the mock.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
-    const { createMockDeactivationApi } = await import('./mock-deactivation-api');
-    return createMockDeactivationApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

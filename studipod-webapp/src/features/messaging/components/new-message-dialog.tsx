@@ -20,24 +20,18 @@ import { cn } from '@/lib/utilities/cn';
 import { useLiveMessages } from '../hooks/use-live-messages';
 import {
   memberCountOf,
-  PARTNER_IDS,
   personOf,
   presenceOf,
   presenceTextOf,
   type Conversation,
   type PresenceState,
-} from '../lib/sample-messages';
+} from '../lib/message-model';
 import { PresenceAvatar } from './presence-avatar';
 import { OVERLINE } from './thread-items';
 
 type NewMessageDialogProps = {
   open: boolean;
   conversations: readonly Conversation[];
-  /**
-   * With the API: everyone you can message (your conversations, newest connections first)
-   * and every partner you haven't written to yet, whose conversation starts on Start.
-   */
-  isLive?: boolean;
   onCancel: () => void;
   onStart: (conversationId: string) => void;
   onClosed?: () => void;
@@ -69,7 +63,6 @@ type Option = {
 export function NewMessageDialog({
   open,
   conversations,
-  isLive = false,
   onCancel,
   onStart,
   onClosed,
@@ -88,7 +81,6 @@ export function NewMessageDialog({
         <NewMessageForm
           titleId={titleId}
           conversations={conversations}
-          isLive={isLive}
           onCancel={onCancel}
           onStart={onStart}
         />
@@ -140,7 +132,7 @@ function partnerStatus(partner: Partner, words: PresenceWords, now: number) {
   return { presence: status?.state ?? null, status: presenceText(status, words, now) };
 }
 
-function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: FormProps) {
+function NewMessageForm({ titleId, conversations, onCancel, onStart }: FormProps) {
   const t = useTranslations('Messages.newMessageDialog');
   const tm = useTranslations('Messages');
   const searchId = useId();
@@ -154,7 +146,9 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
   const presenceWords = usePresenceWords();
   const now = useMinuteNow();
 
-  const partnerIds = isLive ? livePartnerIds(conversations) : PARTNER_IDS;
+  // Everyone you can message (your conversations, newest connections first) and every
+  // partner you haven't written to yet, whose conversation starts on Start.
+  const partnerIds = livePartnerIds(conversations);
   // Each person's first open conversation, found once rather than once a partner.
   const conversationOf = new Map<string, Conversation>();
   for (const entry of conversations) {
@@ -182,13 +176,12 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
       },
     ];
   });
-  const partners: Option[] =
-    isLive && partnersList.data
-      ? [
-          ...withConversation,
-          ...partnersWithoutConversation(partnersList.data, conversations, presenceWords, now),
-        ]
-      : withConversation;
+  const partners: Option[] = partnersList.data
+    ? [
+        ...withConversation,
+        ...partnersWithoutConversation(partnersList.data, conversations, presenceWords, now),
+      ]
+    : withConversation;
   const groups: Option[] = conversations.flatMap((conversation) =>
     conversation.group
       ? [

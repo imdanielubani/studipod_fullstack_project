@@ -7,12 +7,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { StarIcon } from '@/features/feedback/components/rating-stars';
-import { SAMPLE_HISTORY } from '@/features/sessions/lib/sample-history';
-import {
-  personOf,
-  SESSIONS_ROUTES,
-  type PastSession,
-} from '@/features/sessions/lib/sample-sessions';
+import { personOf, SESSIONS_ROUTES, type PastSession } from '@/features/sessions/lib/session-model';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { cn } from '@/lib/utilities/cn';
 
@@ -24,14 +19,6 @@ import {
 } from '../lib/rate-prompt';
 import { showDates } from '@/features/sessions/lib/session-dates';
 
-type RatePromptProps = {
-  /**
-   * `live`: the candidate's own sessions (API, mock or sample), hidden once put away here.
-   * `preview` (`?preview=rate`): the sample's session, always shown and nothing saved.
-   */
-  mode: 'live' | 'preview';
-};
-
 /**
  * "How was your session with Rahul Patel?" on Home: the most recent completed session whose
  * feedback is still open, with Rate session (its feedback page) and X, which hides that
@@ -39,13 +26,11 @@ type RatePromptProps = {
  * still open (and not put away) takes its place. It goes once the rating is given or feedback
  * closes.
  */
-export function HomeRatePrompt({ mode }: RatePromptProps) {
-  const history = useSessionsStore((state) => state.history);
-  const sessions = mode === 'preview' ? SAMPLE_HISTORY : history;
-  // Put away on this page: also covers blocked storage, and the preview (which saves nothing).
+export function HomeRatePrompt() {
+  const sessions = useSessionsStore((state) => state.history);
+  // Put away on this page: also covers blocked storage.
   const [hiddenIds, setHiddenIds] = useState<readonly string[]>([]);
-  const isDismissed = (id: string) =>
-    hiddenIds.includes(id) || (mode === 'live' && isRateDismissed(id));
+  const isDismissed = (id: string) => hiddenIds.includes(id) || isRateDismissed(id);
   const sessionId = useSyncExternalStore(
     subscribeRateDismissals,
     () => sessionToRate(sessions, isDismissed)?.id ?? null,
@@ -58,7 +43,7 @@ export function HomeRatePrompt({ mode }: RatePromptProps) {
 
   const dismiss = () => {
     setHiddenIds((ids) => [...ids, session.id]);
-    if (mode === 'live') dismissRate(session.id);
+    dismissRate(session.id);
   };
   // Keyed by session, so the next prompt enters afresh rather than reusing the last card.
   return <RateSessionCard key={session.id} session={session} onDismiss={dismiss} />;

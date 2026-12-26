@@ -7,6 +7,9 @@ import type * as FeedApiModule from '@/features/feed/api';
 import type { ApiPerson, ApiProfile, FeedApi } from '@/features/feed/api';
 import type * as OnboardingApiModule from '@/features/onboarding/api';
 import type { OnboardingProgress } from '@/features/onboarding/api';
+import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
+import { useStoryUi } from '@/features/feed/lib/story-ui-store';
+import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
 
 // Your profile with the API: the Feed and the saved onboarding answers come from these fakes.
@@ -104,7 +107,6 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   Object.values(feed).forEach((mock) => mock.mockReset());
   Object.values(onboarding).forEach((mock) => mock.mockReset());
   feed.profile.mockResolvedValue(PROFILE);
@@ -163,6 +165,75 @@ describe('your profile with the API', () => {
     onboarding.getProgress.mockResolvedValue(PROGRESS);
     fireEvent.click(retry);
     expect(await screen.findByText('Primary FRCA')).toBeTruthy();
+  });
+});
+
+describe('Account (your profile)', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({
+      personal: { firstName: 'Daniel', lastName: 'Ubani', email: 'daniel@example.com' },
+    });
+  });
+
+  it('shows who you are, with Edit profile and Settings going to Settings', async () => {
+    renderPage();
+    expect((await screen.findAllByRole('heading', { level: 1, name: 'Daniel Ubani' })).length).toBe(
+      2,
+    );
+    const edit = await screen.findAllByRole('link', { name: 'Edit profile' });
+    expect(edit[0]!.getAttribute('href')).toBe('/settings/profile?from=profile');
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
+    expect(screen.getAllByText('followers').length).toBeGreaterThan(0);
+  });
+
+  it('opens the Share your profile popup', async () => {
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Share profile' }))[0]!);
+    expect(useFeedUi.getState().overlay).toEqual({
+      kind: 'share',
+      target: { type: 'profile', id: 'me' },
+    });
+  });
+
+  it('creates a post or a reel from the +', async () => {
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Create' }))[0]!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Create reel' }));
+    expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
+  });
+
+  it('adds to your story from the +, after Create post and Create reel', async () => {
+    useStoryUi.setState({ overlay: null });
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Create' }))[0]!);
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Create post', 'Create reel', 'Add to your story']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to your story' }));
+    expect(useStoryUi.getState().overlay).toEqual({ kind: 'create' });
+  });
+
+  it('switches between Posts, Saved and About', async () => {
+    renderPage();
+    const tabs = await screen.findByRole('tablist', { name: 'Profile sections' });
+    expect(
+      within(tabs)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['Posts', 'Saved', 'About']);
+    expect(within(tabs).getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+
+    fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Posts' }), { key: 'ArrowRight' });
+    expect(within(tabs).getByRole('tab', { name: 'Saved' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(await screen.findByText('Nothing saved yet')).toBeTruthy();
+
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'About' }));
+    const panel = screen.getByRole('tabpanel');
+    expect(await within(panel).findByText('Primary FRCA')).toBeTruthy();
+    expect(within(panel).getByText('45 min')).toBeTruthy();
   });
 });
 

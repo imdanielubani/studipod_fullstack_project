@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import type { Conversation } from '../lib/sample-messages';
+import type { Conversation } from '../lib/message-model';
 import type { LiveMessages } from './use-live-messages';
 
 /** A search result further back than this many older pages isn't looked for. */
@@ -16,7 +16,6 @@ export function useFindMessage(
   conversation: Conversation,
   messageId: string | null,
   live: LiveMessages,
-  isLive: boolean,
 ): boolean {
   const isShown = messageId !== null && conversation.items.some((item) => item.id === messageId);
   const pages = useRef(0);
@@ -26,7 +25,7 @@ export function useFindMessage(
   const count = conversation.items.length;
 
   useEffect(() => {
-    if (!isLive || !messageId || isShown || !isLoaded || !hasOlder) return;
+    if (!messageId || isShown || !isLoaded || !hasOlder) return;
     // Each message looked for (a search result, a reply's quote) gets its own pages.
     if (lookingFor.current !== messageId) {
       lookingFor.current = messageId;
@@ -38,7 +37,7 @@ export function useFindMessage(
     void live.loadOlder(id).finally(() => {
       isLoading.current = false;
     });
-  }, [isLive, messageId, isShown, isLoaded, hasOlder, count, id, live]);
+  }, [messageId, isShown, isLoaded, hasOlder, count, id, live]);
 
   return isShown;
 }

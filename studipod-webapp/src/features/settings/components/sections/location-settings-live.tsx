@@ -11,7 +11,7 @@ import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
 
 import { useOwnProgress, useSaveAnswers } from '../../hooks/use-own-profile';
 import { locationAnswerOf, placeOf, type PlaceDraft } from '../../lib/profile-answers';
-import { clockIn, gmtOffset, hasDaylightSaving } from '../../lib/sample-settings';
+import { clockIn, gmtOffset, hasDaylightSaving } from '../../lib/settings-model';
 import {
   FormActions,
   Hint,

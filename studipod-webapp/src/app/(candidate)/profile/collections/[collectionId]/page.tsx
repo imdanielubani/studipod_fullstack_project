@@ -4,14 +4,13 @@ import { Suspense } from 'react';
 
 import { PageTransition } from '@/components/motion/page-transition';
 import { CollectionRoute } from '@/features/feed/components/feed-routes';
-import { ME_ID } from '@/features/feed/lib/sample-feed';
+import { ME_ID } from '@/features/feed/lib/feed-people';
 
 type OwnCollectionPageProps = { params: Promise<{ collectionId: string }> };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Feed.Collections');
-  // Your collections live in the browser (the API's, or the sample's store you can change):
-  // the server doesn't load them, so a plain title.
+  // The server doesn't load your collections: a plain title.
   return { title: t('metaTitle') };
 }
 

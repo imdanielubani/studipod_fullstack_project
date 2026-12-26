@@ -8,7 +8,7 @@ import { FOCUS_WITHOUT_SCROLL } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import { FeedAvatar } from '../feed-avatar';
 import { insertAtCursor, QuickEmojiRow } from '../quick-emoji-row';
 import { sendComment } from './live-comments';

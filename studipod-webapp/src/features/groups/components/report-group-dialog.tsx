@@ -22,11 +22,8 @@ import { useReportGroup } from '../hooks/use-groups';
 import { groupProblemOf } from '../lib/group-problems';
 import { useGroupToasts } from './group-bits';
 
-/**
- * The group being reported. `id` is null for the built-in sample (no API): the report only
- * shows its toast. Members can also leave in the same step.
- */
-export type ReportGroupTarget = { id: string | null; name: string; isMember: boolean };
+/** The group being reported. Members can also leave in the same step. */
+export type ReportGroupTarget = { id: string; name: string; isMember: boolean };
 
 type ReportGroupDialogProps = {
   target: ReportGroupTarget | null;
@@ -56,7 +53,7 @@ export function ReportGroupDialog({ target, isSending, onCancel, onSend }: Repor
     >
       {shown ? (
         <ReportGroupForm
-          key={`${shown.id ?? 'sample'}-${shown.name}`}
+          key={`${shown.id}-${shown.name}`}
           target={shown}
           titleId={titleId}
           bodyId={bodyId}
@@ -287,10 +284,6 @@ export function useReportGroupFlow({
 
   const send = (sent: ReportGroupTarget, input: GroupReport) => {
     const alsoLeave = input.alsoLeave === true;
-    if (sent.id === null) {
-      done(sent, alsoLeave);
-      return;
-    }
     report.mutate(
       { id: sent.id, report: input },
       {

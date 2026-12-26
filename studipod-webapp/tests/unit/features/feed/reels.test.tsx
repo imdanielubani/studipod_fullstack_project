@@ -11,12 +11,8 @@ import {
   isReelVisible,
   nextPosition,
   parseAgo,
-  parseReelsPreview,
   parseReelsTab,
-  partnerReelGroups,
   previousPosition,
-  reelCommentTotal,
-  reelsForTab,
   replyKey,
   tabForLink,
   visibleGroups,
@@ -24,11 +20,25 @@ import {
 import { ReelsPage } from '@/features/feed/components/reels/reels-page';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
-import { DISCOVER_REELS, ME_ID } from '@/features/feed/lib/sample-feed';
+import { DISCOVER_REELS, ME_ID, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
+import {
+  createFixtureFeedApi,
+  partnerReelGroups,
+  reelComments,
+} from '../../../support/mocks/feed/fixture-feed-api';
 import { messages } from '@/i18n/messages';
 
 const notifySuccess = vi.fn();
 const notifyError = vi.fn();
+// Reels load from the Feed API: this fake serves the test reels and answers like the server.
+const feed = vi.hoisted(() => ({ api: null as unknown }));
+vi.mock('@/features/feed/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isFeedLive: () => true,
+  feedSource: () => 'http',
+  getFeedApi: () => feed.api,
+}));
+
 vi.mock('@/components/ui/toast', () => ({
   notify: {
     success: (content: unknown) => notifySuccess(content),
@@ -60,7 +70,20 @@ function renderWithIntl(node: React.ReactNode) {
   );
 }
 
+/** Lets the reels the fake serves arrive and render. */
+async function settle() {
+  for (let round = 0; round < 3; round += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
 beforeEach(() => {
+  seedSampleFeed();
+  feed.api = createFixtureFeedApi();
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   useFeedStore.setState(INITIAL_FEED, true);
   useFeedUi.setState({ overlay: null });
   notifySuccess.mockClear();
@@ -70,9 +93,7 @@ beforeEach(() => {
 });
 
 describe('reel data', () => {
-  it('reads the preview and tab from the address, defaulting safely', () => {
-    expect(parseReelsPreview('noComments')).toBe('noComments');
-    expect(parseReelsPreview('nonsense')).toBe('default');
+  it('reads the tab from the address, defaulting safely', () => {
     expect(parseReelsTab('partners')).toBe('partners');
     expect(parseReelsTab(['partners'])).toBe('forYou');
   });
@@ -94,8 +115,6 @@ describe('reel data', () => {
     expect(groups[0]?.person.id).toBe(ME_ID);
     expect(groups[1]?.person.name).toBe('Chidi Okafor');
     expect(groups[1]?.reels).toHaveLength(3);
-    expect(reelsForTab('partners').some((reel) => reel.authorId === ME_ID)).toBe(false);
-    expect(reelsForTab('forYou')).toBe(DISCOVER_REELS);
   });
 
   it('steps through a partner’s reels, then on to the next partner, then ends', () => {
@@ -129,21 +148,19 @@ describe('reel data', () => {
     expect(groups.some((group) => group.person.id === 'chidi-okafor')).toBe(false);
   });
 
-  it('counts comments and builds links and keys', () => {
-    const reel = DISCOVER_REELS[0]!;
-    expect(reelCommentTotal(reel, 4, 0)).toBe(14);
-    expect(reelCommentTotal(reel, 0, 0)).toBe(0);
-    expect(reelCommentTotal(reel, 0, 2)).toBe(2);
-    expect(tabForLink(undefined, 'reel-sarah-physics')).toBe('partners');
-    expect(tabForLink(undefined, 'reel-marcus')).toBe('forYou');
+  it('builds links and keys', () => {
+    // A link that names only a reel opens Reels; the tab asked for wins.
+    expect(tabForLink(undefined, 'reel-sarah-physics')).toBe('forYou');
+    expect(tabForLink('partners', 'reel-marcus')).toBe('partners');
     expect(tabForLink('forYou', 'reel-sarah-physics')).toBe('forYou');
     expect(replyKey('reel-priya', 'c1')).toBe('reel-priya/replies/c1');
   });
 });
 
 describe('Reels page', () => {
-  it('shows the first reel with its author, Follow and actions', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+  it('shows the first reel with its author, Follow and actions', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
     const dialog = screen.getByRole('dialog', { name: 'Reels' });
     expect(within(dialog).getByRole('tab', { name: 'Reels', selected: true })).toBeTruthy();
     expect(within(dialog).getAllByRole('link', { name: 'Priya Shah' }).length).toBeGreaterThan(0);
@@ -151,8 +168,9 @@ describe('Reels page', () => {
     expect(useFeedStore.getState().requested['priya-shah']).toBe(true);
   });
 
-  it('likes, saves and opens Send and Report from a reel', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+  it('likes, saves and opens Send and Report from a reel', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
     fireEvent.click(screen.getAllByRole('button', { name: 'Like, 128 likes' })[0]!);
     expect(useFeedStore.getState().likes['reel-priya']).toBe(true);
     fireEvent.click(screen.getAllByRole('button', { name: 'Save reel' })[0]!);
@@ -164,50 +182,66 @@ describe('Reels page', () => {
     });
   });
 
-  it('pauses and plays when the reel is tapped', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+  it('pauses and plays when the reel is tapped', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
     fireEvent.click(screen.getAllByRole('button', { name: 'Pause reel' })[0]!);
     expect(screen.getAllByRole('button', { name: 'Play reel' }).length).toBeGreaterThan(0);
   });
 
-  it('opens comments, adds one, replies and deletes yours with a toast', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Comments, 14 comments' })[0]!);
-    const panel = screen.getByRole('region', { name: 'Comments' });
+  it('opens comments, adds one, replies and deletes yours with a toast', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Comments, 14 comments' }))[0]!);
+    const panel = await screen.findByRole('region', { name: 'Comments' });
     expect(
-      within(panel).getByText('Could you do one on the oxygen dissociation curve next?'),
+      await within(panel).findByText('Could you do one on the oxygen dissociation curve next?'),
     ).toBeTruthy();
 
-    const field = within(panel).getByLabelText('Add a comment for Priya Shah');
+    const field = await within(panel).findByLabelText('Add a comment for Priya Shah');
     fireEvent.change(field, { target: { value: 'This is really helpful, thank you.' } });
     fireEvent.submit(field.closest('form')!);
-    expect(within(panel).getByText('This is really helpful, thank you.')).toBeTruthy();
-    expect(within(panel).getByText('15')).toBeTruthy();
+    expect(await within(panel).findByText('This is really helpful, thank you.')).toBeTruthy();
+    // The count is every comment and reply the panel shows, yours included.
+    const shown = reelComments(DISCOVER_REELS[0]!).reduce(
+      (total, comment) => total + 1 + (comment.replies?.length ?? 0),
+      0,
+    );
+    expect(await within(panel).findByText(String(shown + 1))).toBeTruthy();
 
-    fireEvent.click(within(panel).getAllByRole('button', { name: 'Reply' })[1]!);
-    expect(within(panel).getByText('Replying to')).toBeTruthy();
-    const replyField = within(panel).getByLabelText('Reply to Sarah Kelly');
+    const sarahs = (
+      await within(panel).findByText('The cascade trick is so useful, thank you.')
+    ).closest('li')!;
+    fireEvent.click(within(sarahs as HTMLElement).getAllByRole('button', { name: 'Reply' })[0]!);
+    expect(await within(panel).findByText('Replying to')).toBeTruthy();
+    const replyField = await within(panel).findByLabelText('Reply to Sarah Kelly');
     fireEvent.change(replyField, { target: { value: 'Agreed, this helped me too.' } });
     fireEvent.submit(replyField.closest('form')!);
-    expect(within(panel).getByText('Agreed, this helped me too.')).toBeTruthy();
+    expect(await within(panel).findByText('Agreed, this helped me too.')).toBeTruthy();
 
     fireEvent.click(
-      within(panel).getAllByRole('button', { name: 'More options for Daniel Ubani’s comment' })[0]!,
+      (
+        await within(panel).findAllByRole('button', {
+          name: 'More options for Daniel Ubani’s comment',
+        })
+      )[0]!,
     );
-    fireEvent.click(within(panel).getByRole('menuitem', { name: 'Delete comment' }));
+    fireEvent.click(await within(panel).findByRole('menuitem', { name: 'Delete comment' }));
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Comment deleted' }),
     );
     expect(within(panel).queryByText('This is really helpful, thank you.')).toBeNull();
   });
 
-  it('shrinks the reel above the comments sheet, with quick emoji in the sheet', () => {
-    vi.useFakeTimers();
+  it('shrinks the reel above the comments sheet, with quick emoji in the sheet', async () => {
     // Phones and tablets: the sheet, with the reel itself shrunk above it.
     globalThis.__mediaMatches = false;
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
     fireEvent.click(screen.getAllByRole('button', { name: 'Comments, 14 comments' })[0]!);
     const panel = screen.getByRole('region', { name: 'Comments' });
+    await within(panel).findAllByRole('button', { name: 'Reply' });
+    vi.useFakeTimers();
     const field = within(panel).getByLabelText('Add a comment for Priya Shah') as HTMLInputElement;
     fireEvent.click(within(panel).getByRole('button', { name: 'Add fire' }));
     expect(field.value).toBe('🔥');
@@ -221,9 +255,10 @@ describe('Reels page', () => {
     vi.useRealTimers();
   });
 
-  it('closes Reels when the dark background is clicked, not the reel', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
-    const slide = screen.getAllByRole('region', { name: /Reel 1 of/ })[0]!;
+  it('closes Reels when the dark background is clicked, not the reel', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
+    const slide = (await screen.findAllByRole('region', { name: /Reel 1 of/ }))[0]!;
     fireEvent.click(slide.querySelector('[data-viewer-content]')!);
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(slide);
@@ -232,78 +267,99 @@ describe('Reels page', () => {
 
   it('reports a comment and copies its text', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Comments, 14 comments' })[0]!);
-    const panel = screen.getByRole('region', { name: 'Comments' });
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Comments, 14 comments' }))[0]!);
+    const panel = await screen.findByRole('region', { name: 'Comments' });
     fireEvent.click(
-      within(panel).getByRole('button', { name: 'More options for Sarah Kelly’s comment' }),
+      await within(panel).findByRole('button', { name: 'More options for Sarah Kelly’s comment' }),
     );
     await act(async () => {
-      fireEvent.click(within(panel).getByRole('menuitem', { name: 'Copy text' }));
+      fireEvent.click(await within(panel).findByRole('menuitem', { name: 'Copy text' }));
     });
     expect(notifySuccess).toHaveBeenCalledWith(expect.objectContaining({ title: 'Text copied' }));
     fireEvent.click(
-      within(panel).getByRole('button', { name: 'More options for Rahul Patel’s comment' }),
+      await within(panel).findByRole('button', { name: 'More options for Rahul Patel’s comment' }),
     );
-    fireEvent.click(within(panel).getByRole('menuitem', { name: 'Report comment' }));
+    fireEvent.click(await within(panel).findByRole('menuitem', { name: 'Report comment' }));
     expect(useFeedUi.getState().overlay).toEqual({
       kind: 'report',
       target: { type: 'comment', id: 'c2', parentId: 'reel-priya' },
     });
   });
 
-  it('shows "No comments yet" in that preview', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="noComments" />);
-    const panel = screen.getByRole('region', { name: 'Comments' });
-    expect(within(panel).getByText('No comments yet')).toBeTruthy();
-    expect(within(panel).getByText('0')).toBeTruthy();
+  it('shows "No comments yet" when a reel has none', async () => {
+    const [first, ...rest] = DISCOVER_REELS;
+    feed.api = createFixtureFeedApi({
+      forYou: [{ ...first!, commentCount: 0, comments: [] }, ...rest],
+    });
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Comments, 0 comments' }))[0]!);
+    const panel = await screen.findByRole('region', { name: 'Comments' });
+    expect(await within(panel).findByText('No comments yet')).toBeTruthy();
+    expect(await within(panel).findByText('0')).toBeTruthy();
   });
 
-  it('marks a reel not interested from its options, with a toast', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+  it('marks a reel not interested from its options, with a toast', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'More options for Priya Shah’s reel' })[0]!,
+      (await screen.findAllByRole('button', { name: 'More options for Priya Shah’s reel' }))[0]!,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Not interested' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Not interested' }));
     expect(useFeedStore.getState().notInterested['reel-priya']).toBe(true);
     expect(notifySuccess).toHaveBeenCalledWith(expect.objectContaining({ title: 'Got it' }));
   });
 
-  it('opens Report reel from the options', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+  it('opens Report reel from the options', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'More options for Priya Shah’s reel' })[0]!,
+      (await screen.findAllByRole('button', { name: 'More options for Priya Shah’s reel' }))[0]!,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Report reel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Report reel' }));
     expect(useFeedUi.getState().overlay).toEqual({
       kind: 'report',
       target: { type: 'reel', id: 'reel-priya' },
     });
   });
 
-  it('shows the empty, partners empty, loading and error states', () => {
-    const { unmount } = renderWithIntl(<ReelsPage tab="forYou" preview="empty" />);
-    expect(screen.getByText('No reels yet')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Create reel' }));
+  it('shows the empty, partners empty, loading and error states', async () => {
+    feed.api = createFixtureFeedApi({ forYou: [], partners: [] });
+    const { unmount } = renderWithIntl(<ReelsPage tab="forYou" />);
+    await settle();
+    expect(await screen.findByText('No reels yet')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create reel' }));
     expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
     unmount();
 
-    const partners = renderWithIntl(<ReelsPage tab="partners" preview="partnersEmpty" />);
-    expect(screen.getByText('No partner reels yet')).toBeTruthy();
+    const partners = renderWithIntl(<ReelsPage tab="partners" />);
+
+    await settle();
+    expect(await screen.findByText('No partner reels yet')).toBeTruthy();
     partners.unmount();
 
-    const loading = renderWithIntl(<ReelsPage tab="forYou" preview="loading" />);
-    expect(screen.getByRole('status')).toBeTruthy();
+    const api = createFixtureFeedApi();
+    feed.api = api;
+    api.reels.mockImplementation(() => new Promise(() => undefined));
+    const loading = renderWithIntl(<ReelsPage tab="forYou" />);
+
+    expect(await screen.findByRole('status')).toBeTruthy();
     loading.unmount();
 
-    renderWithIntl(<ReelsPage tab="forYou" preview="error" />);
-    expect(screen.getByRole('alert').textContent).toContain('We couldn’t load reels');
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(screen.getByText('Loading reels')).toBeTruthy();
+    api.reels.mockRejectedValueOnce(new Error('offline'));
+    renderWithIntl(<ReelsPage tab="forYou" />);
+
+    await settle();
+    expect((await screen.findByRole('alert')).textContent).toContain('We couldn’t load reels');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('status')).toBeTruthy();
   });
 
-  it('starts at the reel a copied link names', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" startReelId="reel-marcus" />);
+  it('starts at the reel a copied link names', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" startReelId="reel-marcus" />);
+    await settle();
     expect(
       screen
         .getByRole('region', { name: 'Reel 2 of 2, Reel by Marcus Green' })
@@ -311,36 +367,45 @@ describe('Reels page', () => {
     ).toBe(false);
   });
 
-  it('switches tabs and closes back to the Feed', () => {
-    renderWithIntl(<ReelsPage tab="partners" preview="default" />);
-    expect(screen.getAllByText('Study partner · 2 hours ago').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('tab', { name: 'Reels' }));
+  it('switches tabs and closes back to the Feed', async () => {
+    renderWithIntl(<ReelsPage tab="partners" />);
+    await settle();
+    expect((await screen.findAllByText('Study partner · 2 hours ago')).length).toBeGreaterThan(0);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Reels' }));
     expect(replace).toHaveBeenCalledWith('/feed/reels', { scroll: false });
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Reels' }), { key: 'Escape' });
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Reels' }), { key: 'Escape' });
     expect(push).toHaveBeenCalledWith('/feed');
   });
 });
 
 describe('Partner reels', () => {
-  it('starts at the partner, marks the reel seen and moves on', () => {
+  it('starts at the partner, marks the reel seen and moves on', async () => {
     renderWithIntl(<PartnerReelsViewer personId="sarah-kelly" />);
-    expect(screen.getByRole('article', { name: 'Reel 1 of 2 from Sarah Kelly' })).toBeTruthy();
+    await settle();
+    expect(
+      await screen.findByRole('article', { name: 'Reel 1 of 2 from Sarah Kelly' }),
+    ).toBeTruthy();
     expect(useFeedStore.getState().seenReels['reel-sarah']).toBe(true);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Next reel' })[0]!);
-    expect(screen.getByRole('article', { name: 'Reel 2 of 2 from Sarah Kelly' })).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Partner reels' }), { key: 'ArrowRight' });
-    expect(screen.getByRole('article', { name: /from Rahul Patel/ })).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Next reel' }))[0]!);
+    expect(
+      await screen.findByRole('article', { name: 'Reel 2 of 2 from Sarah Kelly' }),
+    ).toBeTruthy();
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Partner reels' }), {
+      key: 'ArrowRight',
+    });
+    expect(await screen.findByRole('article', { name: /from Rahul Patel/ })).toBeTruthy();
   });
 
-  it('sends a reply with a toast', () => {
+  it('sends a reply with a toast', async () => {
     renderWithIntl(<PartnerReelsViewer personId="chidi-okafor" />);
-    const field = screen.getByLabelText('Reply to Chidi Okafor');
+    await settle();
+    const field = await screen.findByLabelText('Reply to Chidi Okafor');
     fireEvent.change(field, { target: { value: 'See you at 7' } });
     fireEvent.submit(field.closest('form')!);
     expect(notifySuccess).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reply sent' }));
   });
 
-  it('goes back to the Feed after the last partner', () => {
+  it('goes back to the Feed after the last partner', async () => {
     const groups = partnerReelGroups();
     const last = groups[groups.length - 1]!;
     useFeedStore.setState({
@@ -349,12 +414,14 @@ describe('Partner reels', () => {
       ),
     });
     renderWithIntl(<PartnerReelsViewer personId={last.person.id} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Next reel' })[0]!);
+    await settle();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Next reel' }))[0]!);
     expect(push).toHaveBeenCalledWith('/feed');
   });
 
-  it('says so when the person has no reels', () => {
+  it('says so when the person has no reels', async () => {
     renderWithIntl(<PartnerReelsViewer personId="nobody" />);
-    expect(screen.getByText('These reels aren’t available')).toBeTruthy();
+    await settle();
+    expect(await screen.findByText('These reels aren’t available')).toBeTruthy();
   });
 });

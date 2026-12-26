@@ -177,7 +177,7 @@ describe('Composer with the API', () => {
   });
 
   it('locks only the size when editing', () => {
-    const { result } = renderHook(() => usePostDraft(EMPTY_POST_DRAFT, false, true));
+    const { result } = renderHook(() => usePostDraft(EMPTY_POST_DRAFT, true));
     expect(result.current.isSizeLocked).toBe(true);
   });
 

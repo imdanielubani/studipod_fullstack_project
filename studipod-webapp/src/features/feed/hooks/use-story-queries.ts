@@ -8,7 +8,6 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 
-import { isFeedLive } from '../api';
 import { apiId, toPerson } from '../api/adapt';
 import type { ApiPerson } from '../api/contract';
 import {
@@ -20,13 +19,12 @@ import {
   type StoryReport,
 } from '../api/stories';
 import { useFeedCache } from '../lib/feed-cache';
-import { feedPerson } from '../lib/sample-feed';
 import type { FeedPerson } from '../lib/types';
 
 /**
  * Stories: the row at the top of the Feed, one person's stories for the viewer and their
  * profile ring, who saw your own, and adding, deleting and reporting them. From
- * studipod-backend, or the in-memory sample without an API (see api/stories).
+ * studipod-backend (see api/stories).
  */
 
 export const storyKeys = {
@@ -51,11 +49,9 @@ export type StoryTray = { mine: StoryTrayEntry; people: readonly StoryTrayEntry[
 export type PersonStories = { person: FeedPerson; stories: readonly ApiStory[] };
 
 /**
- * People as the screens show them. With the API they are remembered like any other loaded
- * person; the sample already knows its people in full, so they are read from it instead.
+ * People as the screens show them, remembered like any other loaded person.
  */
 function remember(people: readonly ApiPerson[]): FeedPerson[] {
-  if (!isFeedLive()) return people.map((person) => feedPerson(person.id));
   const shown = people.map(toPerson);
   useFeedCache.getState().remember({ people: shown });
   return shown;

@@ -15,7 +15,7 @@ import type { FeedReportReason } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
 import { syncFeed, syncPersonReport } from '../../lib/feed-sync';
 import type { FeedTarget } from '../../lib/feed-ui-store';
-import { findFeedPerson } from '../../lib/sample-feed';
+import { findFeedPerson } from '../../lib/feed-people';
 import { closeOverlay, useOverlaySnapshot } from '../post/overlay-return';
 import { commentKey, targetPersonId } from '../post/post-lookup';
 import { useSafetyToasts } from './use-safety-toasts';

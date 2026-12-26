@@ -8,7 +8,7 @@ import { ActionMenu, type ActionMenuItem } from '@/features/messaging/components
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { personOf, SESSIONS_ROUTES, type UpcomingSession } from '../lib/sample-sessions';
+import { personOf, SESSIONS_ROUTES, type UpcomingSession } from '../lib/session-model';
 import { hasEnded, showDates } from '../lib/session-dates';
 import { DateTile, MORE_BUTTON } from './session-bits';
 import { SessionStatusBadge } from './session-status';
@@ -172,7 +172,7 @@ function captionOf(
 /** Reschedule, Add to calendar and Cancel session (red, after a divider). */
 /**
  * With the API, a confirmed session that should have started can have its partner marked as a
- * no-show (the sample shows this from the video room instead).
+ * no-show.
  */
 export function canMarkNoShow(session: UpcomingSession | undefined, now = Date.now()): boolean {
   const live = session?.live;

@@ -11,7 +11,7 @@ import type { CollectionsApi } from '@/features/feed/api/collections-contract';
 import {
   createMockCollectionsApi,
   type MockCollectionReport,
-} from '@/features/feed/api/mock-collections-api';
+} from '../../../support/mocks/feed/mock-collections-api';
 import { messages } from '@/i18n/messages';
 import { isApiError } from '@/lib/api/api-error';
 

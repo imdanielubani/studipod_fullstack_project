@@ -27,7 +27,6 @@ function renderFrame(ui: ReactNode) {
 }
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   pathname = '/settings/blocked-users';
 });
 

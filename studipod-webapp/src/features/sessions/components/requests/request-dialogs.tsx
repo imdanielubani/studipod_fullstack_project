@@ -9,7 +9,7 @@ import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/s
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/sample-sessions';
+import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/session-model';
 import { showDates } from '../../lib/session-dates';
 
 /** Keeps the last item on screen while a popup plays its closing animation. */

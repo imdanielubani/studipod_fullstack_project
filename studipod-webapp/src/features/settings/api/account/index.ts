@@ -1,5 +1,4 @@
 import { getApiBaseUrl } from '@/config/env';
-import { sessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 
 import { ACCOUNT_ERROR_CODES, type AccountApi } from './contract';
@@ -9,7 +8,7 @@ export * from './contract';
 
 let accountApiPromise: Promise<AccountApi> | null = null;
 
-/** Production builds without an API URL: every call reports the account as unavailable. */
+/** Builds without an API URL: every call reports the account as unavailable. */
 function createUnavailableAccountApi(): AccountApi {
   const unavailable = () =>
     Promise.reject(
@@ -51,13 +50,6 @@ function createUnavailableAccountApi(): AccountApi {
 }
 
 async function createAccountApi(): Promise<AccountApi> {
-  const source = sessionsSource();
-  // The dev mock and the built-in sample share one in-memory account. NODE_ENV is inlined at
-  // build time, so production bundles never include the mock.
-  if (process.env.NODE_ENV !== 'production' && (source === 'mock' || source === 'sample')) {
-    const { createMockAccountApi } = await import('./mock-account-api');
-    return createMockAccountApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

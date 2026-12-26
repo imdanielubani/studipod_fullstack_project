@@ -6,17 +6,17 @@ manages the partners they have and answers requests. Route `/partners`, inside t
 `lib/`).
 
 **Only real people with the API.** With the API, everything comes from
-`GET/POST /partners…`. The development mock (`NEXT_PUBLIC_AUTH_MOCK=true`) has a few
-made-up people (`api/mock-partner-people.ts`: five candidates on Final FRCA and Primary FRCA
+`GET/POST /partners…`. The test mock (`tests/support/mocks/matching/`) has a few
+made-up people (`mock-partner-people.ts`: five candidates on Final FRCA and Primary FRCA
 and one partner, Chidi Obi, who also prepares for MRCP Part 1) so Discover, Home's
 Recommended partners and My partners show something believable; it follows the backend's
 rules (partners never in Discover, one request per pair, recommendations ordered by the
 minimum score, exact before related) and applies the exam, country and search filters. Its
 people include related-exam matches (Amara Eze on EDAIC Part I, Grace Adeyemi on EDAIC Part
 II, and Hannah Lewis on Primary FRCA when Final FRCA is chosen), plus Daniel Boateng on a
-related exam who keeps to his own exam and so never shows (`api/mock-matching.ts`). Zainab
+related exam who keeps to his own exam and so never shows (`mock-matching.ts`). Zainab
 Bello has sent a request (with a note and two suggested times you're both free for), and
-Ifeoma, Hannah and Amara have study times (`api/mock-study-times.ts`: yours are Tue and Thu
+Ifeoma, Hannah and Amara have study times (`mock-study-times.ts`: yours are Tue and Thu
 evenings and Sat morning, London time); Priya keeps hers private. `?preview=empty` shows
 every list empty, the way a new account sees them. Builds without an API report Find
 partners as unavailable. The unit tests bring their own people in

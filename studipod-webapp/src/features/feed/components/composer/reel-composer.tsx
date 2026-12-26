@@ -10,23 +10,19 @@ import { notify } from '@/components/ui/toast';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { isApiError } from '@/lib/api/api-error';
 
-import { isFeedLive } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { useAudienceCopy } from './audience-copy';
 import { ComposerDialog } from './composer-frame';
-import { localId, VIDEO_ACCEPT } from './composer-model';
-import { SAMPLE_REEL_CAPTION, type ComposerState } from './composer-states';
+import { VIDEO_ACCEPT } from './composer-model';
 import { useFilePicker } from './file-picker';
 import { useMyExams, useRefreshAfterShare } from './composer-exams';
 import { dataUrlToBlob, isAbort, uploadFile } from './live-upload';
 import { shareReel } from './live-share';
 import {
-  buildReelPost,
   clampTrim,
   EMPTY_REEL_DRAFT,
   isReelLengthAllowed,
-  RECENT_VIDEOS,
   reelFileProblem,
   STRIP_COUNT,
   withVideo,
@@ -39,60 +35,32 @@ import { CoverPicker, coverStills } from './reel-media';
 import { DiscardDialog } from './small-dialogs';
 import { readVideo, useVideoFrames } from './video-frames';
 
-/** The sample's pretend network time for sharing. */
-const SHARE_DELAY_MS = 700;
 /** Used when a browser can't read a chosen video's length. */
 const UNKNOWN_LENGTH_SECONDS = 30;
 
 type Step = 'choose' | 'edit' | 'details';
 
-function sampleVideo(sample: (typeof RECENT_VIDEOS)[number]) {
-  return {
-    src: null,
-    poster: sample.poster,
-    durationSeconds: sample.seconds,
-    name: sample.id,
-    isObjectUrl: false,
-  };
-}
-
-function initialReel(preview: ComposerState | undefined): { draft: ReelDraft; step: Step } {
-  if (preview !== 'reelEdit' && preview !== 'reelDetails')
-    return { draft: EMPTY_REEL_DRAFT, step: 'choose' };
-  const draft = withVideo(
-    EMPTY_REEL_DRAFT,
-    sampleVideo(RECENT_VIDEOS[0] as (typeof RECENT_VIDEOS)[number]),
-  );
-  return {
-    draft: {
-      ...draft,
-      end: 42,
-      coverIndex: 1,
-      caption: preview === 'reelDetails' ? SAMPLE_REEL_CAPTION : '',
-    },
-    step: preview === 'reelEdit' ? 'edit' : 'details',
-  };
+function initialReel(): { draft: ReelDraft; step: Step } {
+  return { draft: EMPTY_REEL_DRAFT, step: 'choose' };
 }
 
 type ReelComposerProps = {
   open: boolean;
-  preview?: ComposerState;
   onClose: () => void;
   onClosed: () => void;
 };
 
 /**
  * New reel: choose a video, trim it and pick a cover (phones edit on their own page), add a
- * caption and who can see it, then share. With the API, Share uploads the video with the
- * chosen cover (showing its progress) and shares the trimmed part; on the sample nothing is
- * sent and the reel joins your posts for this visit. "Reel shared" says where people will
+ * caption and who can see it, then share. Share uploads the video with the chosen cover
+ * (showing its progress) and shares the trimmed part. "Reel shared" says where people will
  * see it.
  */
-export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerProps) {
+export function ReelComposer({ open, onClose, onClosed }: ReelComposerProps) {
   const t = useTranslations('Feed.ReelComposer');
   const titleId = useId();
   const isTabletUp = useMediaQuery(TABLET_UP);
-  const [setup] = useState(() => initialReel(preview));
+  const [setup] = useState(initialReel);
   const [draft, setDraft] = useState(setup.draft);
   const [step, setStep] = useState<Step>(setup.step);
   const [isCoverOpen, setIsCoverOpen] = useState(false);
@@ -103,13 +71,10 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   /** The video is sent; the server is checking it and the reel is being shared. */
   const [isUploadFinishing, setIsUploadFinishing] = useState(false);
-  const isLive = isFeedLive();
   const myExams = useMyExams();
   const refreshFeed = useRefreshAfterShare();
   const upload = useRef<AbortController | null>(null);
   const urls = useRef(new Set<string>());
-  const shared = useRef<string | null>(null);
-  const timer = useRef<number | null>(null);
   const copy = useAudienceCopy(draft.audience);
   const video = draft.video;
   const frames = useVideoFrames(video?.src ?? null, 0, video?.durationSeconds ?? 0, STRIP_COUNT);
@@ -119,11 +84,8 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
   useEffect(() => {
     const created = urls.current;
     return () => {
-      if (timer.current) window.clearTimeout(timer.current);
       upload.current?.abort();
-      created.forEach((url) => {
-        if (url !== shared.current) URL.revokeObjectURL(url);
-      });
+      created.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -141,8 +103,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
       setDraft((current) =>
         withVideo(current, {
           src,
-          // The sample stands in with a sample still; with the API there is no stand-in.
-          poster: info?.frames[0] ?? (isLive ? '' : (RECENT_VIDEOS[0]?.poster ?? '')),
+          poster: info?.frames[0] ?? '',
           durationSeconds:
             info && info.durationSeconds > 0 ? info.durationSeconds : UNKNOWN_LENGTH_SECONDS,
           name: file.name,
@@ -267,31 +228,13 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
 
   const share = () => {
     if (!video || isSharing) return;
-    if (isLive) {
-      if (!video.file || !video.src) return;
-      if (!isReelLengthAllowed(draft)) {
-        failed(t('tooShort'));
-        return;
-      }
-      setIsSharing(true);
-      void shareLive(video.file, video.src);
+    if (!video.file || !video.src) return;
+    if (!isReelLengthAllowed(draft)) {
+      failed(t('tooShort'));
       return;
     }
     setIsSharing(true);
-    timer.current = window.setTimeout(() => {
-      const poster = stills[draft.coverIndex]?.src ?? video.poster;
-      const post = buildReelPost(
-        draft,
-        localId('reel'),
-        poster,
-        draft.caption.trim() || t('defaultAlt'),
-      );
-      if (video.isObjectUrl) shared.current = video.src;
-      useFeedStore.getState().addPost(post);
-      announce(post.id);
-      setIsSharing(false);
-      onClose();
-    }, SHARE_DELAY_MS);
+    void shareLive(video.file, video.src);
   };
 
   /**
@@ -340,8 +283,6 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
           onRequestClose={requestClose}
           onNext={next}
           onFiles={chooseFiles}
-          onSample={(sample) => setDraft((current) => withVideo(current, sampleVideo(sample)))}
-          samples={isLive ? [] : RECENT_VIDEOS}
           openPicker={() => picker.open(VIDEO_ACCEPT, false)}
         />
       ) : null}

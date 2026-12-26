@@ -12,7 +12,7 @@ import type { BlockedUser } from '@/features/matching/api/contract';
 import { useBlockedUsers, useUnblockUser } from '@/features/matching/hooks/use-partners';
 import { toneFor } from '@/features/matching/lib/discover-filters';
 
-import { firstNameOf, formatDay, type SettingsPreview } from '../../lib/sample-settings';
+import { firstNameOf, formatDay } from '../../lib/settings-model';
 import { ConfirmPopup, useLastValue } from '../dialogs/popup';
 import { SettingsCard, useSettingsToast } from '../settings-ui';
 
@@ -22,7 +22,6 @@ import { SettingsCard, useSettingsToast } from '../settings-ui';
  * removes a report or that note.
  */
 type BlockedUsersProps = {
-  preview: SettingsPreview;
   /** People blocked in the Feed during this visit (Muted and blocked), listed first. */
   feedRows?: ReactNode;
   feedCount?: number;
@@ -48,7 +47,7 @@ export function EmptyList({ title, body }: { title: string; body: string }) {
   );
 }
 
-export function BlockedUsers({ preview, feedRows, feedCount = 0 }: BlockedUsersProps) {
+export function BlockedUsers({ feedRows, feedCount = 0 }: BlockedUsersProps) {
   const t = useTranslations('Settings.Blocked');
   const tc = useTranslations('Settings.Common');
   const toast = useSettingsToast();
@@ -57,12 +56,11 @@ export function BlockedUsers({ preview, feedRows, feedCount = 0 }: BlockedUsersP
   const unblock = useUnblockUser();
   const [toUnblock, setToUnblock] = useState<BlockedUser | null>(null);
   const shown = useLastValue(toUnblock);
-  const isEmptyPreview = preview === 'empty';
-  const blocked = isEmptyPreview ? [] : (query.data ?? []);
+  const blocked = query.data ?? [];
   const first = shown ? firstNameOf(shown.name) : '';
 
   const content = (() => {
-    if (!isEmptyPreview && query.isError) {
+    if (query.isError) {
       return (
         <div
           role="alert"
@@ -83,7 +81,7 @@ export function BlockedUsers({ preview, feedRows, feedCount = 0 }: BlockedUsersP
         </div>
       );
     }
-    if (!isEmptyPreview && query.isPending) {
+    if (query.isPending) {
       return (
         <div role="status" aria-busy="true" className="flex flex-col">
           <span className="sr-only">{t('loading')}</span>
@@ -138,7 +136,7 @@ export function BlockedUsers({ preview, feedRows, feedCount = 0 }: BlockedUsersP
   })();
 
   // While the list loads (or can't), people blocked in the Feed are still listed above it.
-  const isListShown = isEmptyPreview || (!query.isError && !query.isPending);
+  const isListShown = !query.isError && !query.isPending;
   return (
     <SettingsCard title={t('title')} subtitle={t('subtitle')} titleId={titleId}>
       {feedCount > 0 && !isListShown ? (

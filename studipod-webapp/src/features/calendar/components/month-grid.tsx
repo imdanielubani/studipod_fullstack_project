@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
-import { personOf } from '@/features/sessions/lib/sample-sessions';
+import { personOf } from '@/features/sessions/lib/session-model';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 

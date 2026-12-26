@@ -12,7 +12,7 @@ import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { maxInviteesFor, personOf, type UpcomingSession } from '../../lib/sample-sessions';
+import { maxInviteesFor, personOf, type UpcomingSession } from '../../lib/session-model';
 import { useBookingRules, useSessionsStore } from '../../lib/sessions-store';
 import { FreeTimesSync } from '../free-times-sync';
 import {

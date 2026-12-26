@@ -8,7 +8,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { ActionMenu, type ActionMenuItem } from '@/features/messaging/components/action-menu';
 import { formatClock } from '@/lib/utilities/clock';
 
-import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/sample-sessions';
+import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/session-model';
 import { MORE_BUTTON, StatusBadge } from '../session-bits';
 import { showDates } from '../../lib/session-dates';
 
@@ -106,7 +106,7 @@ export function IncomingRequestItem({
             })}
           </p>
         ) : null}
-        {/* Why it suits you, when known (the sample works it out from your availability). */}
+        {/* Why it suits you, when known. */}
         {request.fit ? (
           <p className="flex items-start gap-2 text-caption text-success-fg">
             <ShellIcon name="check-circle" size={14} className="mt-px text-icon-success" />

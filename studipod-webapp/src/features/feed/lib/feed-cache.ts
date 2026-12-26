@@ -4,9 +4,9 @@ import type { FeedComment, FeedPerson, FeedPost, FeedReel } from './types';
 
 /**
  * Everything the Feed has loaded from studipod-backend, by id: people, posts, reels and the
- * full comment lists the comments panels opened. The sample lookups (feedPerson, findPost)
- * read here first, so every screen shows the API's version of what it knows. Empty while
- * the Feed runs on the sample. Every update returns new objects.
+ * full comment lists the comments panels opened. The lookups (feedPerson, findPost) read
+ * here, so every screen shows the API's version of what it knows. Every update returns new
+ * objects.
  */
 type FeedCache = {
   people: Readonly<Record<string, FeedPerson>>;

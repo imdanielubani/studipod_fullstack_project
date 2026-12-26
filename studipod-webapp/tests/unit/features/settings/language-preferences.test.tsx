@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MiniMonth } from '@/features/calendar/components/mini-month';
 import { MonthGrid } from '@/features/calendar/components/month-grid';
 import { NextSessionCard } from '@/features/dashboard/components/next-session-card';
-import { nextSession } from '@/features/dashboard/lib/sample-home';
+import { nextSession } from '@/features/dashboard/lib/home-model';
 import { AvailabilityCalendar } from '@/features/matching/components/profile/availability-calendar';
 import { DateDivider } from '@/features/messaging/components/thread-items';
 import { SessionCard } from '@/features/sessions/components/session-card';
@@ -20,8 +20,11 @@ import {
   weekRangeLabel,
 } from '@/features/calendar/lib/calendar-dates';
 import { buildEvents } from '@/features/calendar/lib/calendar-events';
-import { SAMPLE_HISTORY } from '@/features/sessions/lib/sample-history';
-import { UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
+import {
+  SAMPLE_HISTORY,
+  seedSampleSessions,
+  UPCOMING_SESSIONS,
+} from '../../../support/fixtures/sessions';
 import { monthWeeks } from '@/features/onboarding/components/exam-days/exam-days-utils';
 import { weekStartOf } from '@/features/availability/lib/study-days';
 import {
@@ -30,12 +33,12 @@ import {
   type AccountPreferences,
 } from '@/features/settings/api/account';
 import { accountPreferencesSchema } from '@/features/settings/api/account/http-account-api';
-import { createMockAccountApi } from '@/features/settings/api/account/mock-account-api';
+import { createMockAccountApi } from '../../../support/mocks/settings/mock-account-api';
 import { ClockFormatBoundary } from '@/features/settings/components/clock-format-boundary';
 import { LanguageSettings } from '@/features/settings/components/sections/language-settings';
 import { COOKIE_CHOICES_KEY } from '@/features/settings/lib/cookie-choices';
 import { LANGUAGE_CACHE_KEY } from '@/features/settings/lib/language-preferences';
-import { formatDay } from '@/features/settings/lib/sample-settings';
+import { formatDay } from '@/features/settings/lib/settings-model';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
 import { formatClock } from '@/lib/utilities/clock';
@@ -123,6 +126,7 @@ const radio = (name: string) => screen.getByRole('radio', { name }) as HTMLInput
 
 beforeEach(() => {
   window.localStorage.clear();
+  seedSampleSessions();
   useSettingsStore.getState().reset();
   server = { ...DEFAULT_ACCOUNT_PREFERENCES };
   failSaves = false;
@@ -289,7 +293,7 @@ describe('the first day of the week and the date format', () => {
     server = { ...server, weekStart: 'sunday', timeFormat: '24h' };
     const events = buildEvents(UPCOMING_SESSIONS, SAMPLE_HISTORY);
     const booked = events.find((event) => event.status !== 'cancelled' && event.start);
-    if (!booked) throw new Error('The sample has no timed session');
+    if (!booked) throw new Error('The test sessions have no timed session');
     const { container } = renderApp(
       <>
         <MonthGrid
@@ -336,7 +340,7 @@ describe('the first day of the week and the date format', () => {
 const FRIDAY = new Date(2026, 10, 27, 10, 0);
 
 function HomeNext() {
-  const next = nextSession(UPCOMING_SESSIONS, FRIDAY, 'default');
+  const next = nextSession(UPCOMING_SESSIONS, FRIDAY);
   return <NextSessionCard status="session" next={next} onRetry={() => undefined} />;
 }
 

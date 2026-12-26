@@ -6,7 +6,7 @@ import {
   freeTimesSearch,
   overviewSchema,
 } from '@/features/sessions/api/http-sessions-api';
-import { createMockSessionsApi } from '@/features/sessions/api/mock-sessions-api';
+import { createMockSessionsApi } from '../../../support/mocks/sessions/mock-sessions-api';
 import { problemOf } from '@/features/sessions/hooks/use-sessions';
 import { isApiError } from '@/lib/api/api-error';
 

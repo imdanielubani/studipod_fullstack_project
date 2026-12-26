@@ -4,12 +4,89 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as FeedApiModule from '@/features/feed/api';
+import type { ApiComment, ApiPerson, ApiPost, FeedApi } from '@/features/feed/api';
 import { COMMENT_HIGHLIGHT_MS } from '@/features/feed/components/comment-focus';
 import { PostPage } from '@/features/feed/components/post/post-page';
 import { ReelsPage } from '@/features/feed/components/reels/reels-page';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { messages } from '@/i18n/messages';
+import { MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
+
+// Reels load from the Feed API: this fake serves one reel and its comments.
+const api = vi.hoisted(() => ({
+  reels: vi.fn(),
+  partnerReels: vi.fn(),
+  comments: vi.fn(),
+  seen: vi.fn(),
+  post: vi.fn(),
+}));
+vi.mock('@/features/feed/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof FeedApiModule>()),
+  isFeedLive: () => true,
+  feedSource: () => 'http',
+  getFeedApi: () => api as unknown as FeedApi,
+}));
+
+const MARCUS: ApiPerson = {
+  id: 'person-marcus',
+  fullName: 'Marcus Green',
+  initials: 'MG',
+  avatarUrl: null,
+  profession: 'Medical doctor',
+  exam: 'Final FRCA',
+  relationship: 'partner',
+};
+
+const REEL: ApiPost = {
+  id: 'reel-marcus',
+  kind: 'reel',
+  author: MARCUS,
+  caption: 'Passed my viva',
+  media: [],
+  video: {
+    url: 'https://files.example.test/reel-marcus.mp4',
+    posterUrl: 'https://files.example.test/reel-marcus.jpg',
+    contentType: 'video/mp4',
+    startMs: 0,
+    endMs: 9_000,
+    durationSeconds: 10,
+  },
+  aspect: 'original',
+  audience: 'partners',
+  exams: [],
+  postedAt: new Date().toISOString(),
+  likeCount: 0,
+  isLiked: false,
+  likedBy: null,
+  commentCount: 2,
+  shareCount: 0,
+  isSaved: false,
+  isEdited: false,
+  commentsOff: false,
+  isSeen: false,
+  status: 'live',
+  moderation: null,
+  previewComments: [],
+};
+
+const reelComment = (id: string, text: string): ApiComment => ({
+  id,
+  author: MARCUS,
+  text,
+  createdAt: new Date().toISOString(),
+  likeCount: 0,
+  isLiked: false,
+  isMine: false,
+  canDelete: false,
+  replies: [],
+});
+
+const REEL_COMMENTS = [
+  reelComment('c1', 'Congratulations, Marcus! Which practice tests did you use?'),
+  reelComment('c3', 'Brilliant result. Thank you for sharing what worked.'),
+];
 
 vi.mock('@/components/ui/toast', () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() },
@@ -39,8 +116,21 @@ function renderWithIntl(node: ReactNode) {
 const highlightOf = (text: string) => screen.getByText(text).closest('.bg-info-subtle');
 
 beforeEach(() => {
+  seedSampleFeed();
   useFeedStore.setState(INITIAL_FEED, true);
+  useFeedStore.setState({ myPosts: MY_POSTS });
   useFeedUi.setState({ overlay: null });
+  Object.values(api).forEach((mock) => mock.mockReset());
+  api.reels.mockResolvedValue({ items: [REEL], nextCursor: null });
+  // Only the reel is served; posts keep the comments already in the Feed's cache.
+  api.comments.mockImplementation((id: string) =>
+    id === REEL.id
+      ? Promise.resolve({ items: REEL_COMMENTS, nextCursor: null, total: 2 })
+      : Promise.reject(new Error('offline')),
+  );
+  api.seen.mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   scrolled.length = 0;
   Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
     scrolled.push(this);
@@ -49,6 +139,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
@@ -90,9 +181,7 @@ describe('a notification about a comment on a post', () => {
 
 describe('a notification about a comment on a reel', () => {
   it('opens that reel’s comments at the comment', async () => {
-    renderWithIntl(
-      <ReelsPage tab="forYou" preview="default" startReelId="reel-marcus" focusCommentId="c3" />,
-    );
+    renderWithIntl(<ReelsPage tab="forYou" startReelId="reel-marcus" focusCommentId="c3" />);
     const words = 'Brilliant result. Thank you for sharing what worked.';
     expect(await screen.findByText(words)).toBeTruthy();
     expect(scrolled.some((node) => node.textContent?.includes(words))).toBe(true);
@@ -103,7 +192,7 @@ describe('a notification about a comment on a reel', () => {
     renderWithIntl(
       <ReelsPage
         tab="forYou"
-        preview="default"
+
         startReelId="reel-marcus"
         focusCommentId="deleted"
       />,
@@ -114,8 +203,10 @@ describe('a notification about a comment on a reel', () => {
     expect(scrolled).toHaveLength(0);
   });
 
-  it('keeps comments closed without a comment in the link', () => {
-    renderWithIntl(<ReelsPage tab="forYou" preview="default" startReelId="reel-marcus" />);
+  it('keeps comments closed without a comment in the link', async () => {
+    renderWithIntl(<ReelsPage tab="forYou" startReelId="reel-marcus" />);
+    await waitFor(() => expect(api.reels).toHaveBeenCalled());
+    expect(api.comments).not.toHaveBeenCalled();
     expect(screen.queryByText('Brilliant result. Thank you for sharing what worked.')).toBeNull();
   });
 });

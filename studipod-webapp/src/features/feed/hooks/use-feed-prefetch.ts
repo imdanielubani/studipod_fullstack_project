@@ -8,9 +8,8 @@ import {
   type IntentHandlers,
 } from '@/features/app-shell/hooks/use-prefetch-on-intent';
 
-import { isFeedLive } from '../api';
 import { shareChatsOptions } from '../components/post/share-recipients';
-import { ME_ID } from '../lib/sample-feed';
+import { ME_ID } from '../lib/feed-people';
 import {
   commentsOptions,
   connectionsPagesOptions,
@@ -21,21 +20,19 @@ import {
 /*
  * The Feed's popups load their list only once open. These start that load when the button
  * that opens them is touched, hovered or focused, with the popup's own query options, so it
- * usually opens on its data. With the sample there is nothing to load.
+ * usually opens on its data.
  */
 
-/** With the API only: the sample's popups have nothing to load. */
+/** A prefetch to run when the popup is about to open. */
 function whenLive(run: (queryClient: QueryClient) => void) {
-  return (queryClient: QueryClient) => {
-    if (isFeedLive()) run(queryClient);
-  };
+  return (queryClient: QueryClient) => run(queryClient);
 }
 
 /** Liked by: the first page of people who liked it. */
 export function useLikersPrefetch(postId: string): IntentHandlers {
   const prefetch = useCallback(
     (queryClient: QueryClient) => {
-      if (isFeedLive()) void queryClient.prefetchInfiniteQuery(likersOptions(postId));
+      void queryClient.prefetchInfiniteQuery(likersOptions(postId));
     },
     [postId],
   );
@@ -46,7 +43,7 @@ export function useLikersPrefetch(postId: string): IntentHandlers {
 export function useCommentsPrefetch(parentId: string): IntentHandlers {
   const prefetch = useCallback(
     (queryClient: QueryClient) => {
-      if (isFeedLive()) void queryClient.prefetchQuery(commentsOptions(parentId));
+      void queryClient.prefetchQuery(commentsOptions(parentId));
     },
     [parentId],
   );
@@ -69,9 +66,7 @@ export function useConnectionsPrefetch(
 ): IntentHandlers {
   const prefetch = useCallback(
     (queryClient: QueryClient) => {
-      if (isFeedLive()) {
-        void queryClient.prefetchInfiniteQuery(connectionsPagesOptions(personId, list));
-      }
+      void queryClient.prefetchInfiniteQuery(connectionsPagesOptions(personId, list));
     },
     [personId, list],
   );

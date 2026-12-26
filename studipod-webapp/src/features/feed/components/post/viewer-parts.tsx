@@ -9,7 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { profileHref } from '../../lib/feed-routes';
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedPost } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { ExpandableCaption } from '../expandable-caption';

@@ -17,7 +17,7 @@ import {
 import {
   createMockNotificationsApi,
   sampleNotifications,
-} from '@/features/notifications/api/mock-notifications-api';
+} from '../../../support/mocks/notifications/mock-notifications-api';
 import {
   clearFeedUpTo,
   feedItems,

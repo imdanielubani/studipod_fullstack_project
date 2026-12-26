@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
  * Reads a video chosen on this device: its length and stills at given times, drawn to a
  * canvas as JPEG data URLs (covers, the trim strip and the post's poster). Nothing leaves the
  * device. Where a browser can't decode the file, it resolves with no stills and the composer
- * uses a sample poster instead.
+ * uses the poster instead.
  */
 
 const FRAME_WIDTH = 360;

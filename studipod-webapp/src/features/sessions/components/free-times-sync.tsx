@@ -2,12 +2,9 @@
 
 import { useEffect } from 'react';
 
-import { sessionsSource } from '../api';
 import { useFreeTimesQuery } from '../hooks/use-sessions';
 import { toTimeSlot } from '../lib/session-mapper';
 import { useSessionsStore } from '../lib/sessions-store';
-
-const IS_SAMPLE = sessionsSource() === 'sample';
 
 type FreeTimesSyncProps = {
   /** The partners the times must suit (you're always included). */
@@ -17,11 +14,10 @@ type FreeTimesSyncProps = {
 
 /**
  * Loads the times you and these partners are all free into the shared store, where the time
- * pickers (New session, Suggest another time, Reschedule) read them. Does nothing with the
- * built-in sample, whose free times are already there.
+ * pickers (New session, Suggest another time, Reschedule) read them.
  */
 export function FreeTimesSync(props: FreeTimesSyncProps) {
-  return IS_SAMPLE ? null : <LiveFreeTimes {...props} />;
+  return <LiveFreeTimes {...props} />;
 }
 
 function LiveFreeTimes({ partnerIds, minutes }: FreeTimesSyncProps) {

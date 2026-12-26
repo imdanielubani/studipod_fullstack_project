@@ -15,6 +15,16 @@ import { ExamStep } from '@/features/onboarding/steps/exam-step';
 import { ProfessionStep } from '@/features/onboarding/steps/profession-step';
 import { messages } from '@/i18n/messages';
 
+vi.mock('@/features/onboarding/api', async (importOriginal) => {
+  const { createMockOnboardingApi } =
+    await import('../../../support/mocks/onboarding/mock-onboarding-api');
+  const api = createMockOnboardingApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadOnboardingApi: () => Promise.resolve(api),
+  };
+});
+
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 
@@ -53,7 +63,6 @@ function renderStep(ui: ReactNode) {
 let api: OnboardingApi;
 
 beforeEach(async () => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   push.mockClear();
   api = await loadOnboardingApi();
   // Answer straight away instead of with the mock's network delay.

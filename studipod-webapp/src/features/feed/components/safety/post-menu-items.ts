@@ -2,12 +2,11 @@
 
 import { useTranslations } from 'next-intl';
 
-import { isFeedLive } from '../../api';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
 import { syncFeed } from '../../lib/feed-sync';
 import type { FeedOverlay } from '../../lib/feed-ui-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import type { FeedPost } from '../../lib/types';
 import type { MenuItem } from '../post/action-menu';
 import { openFresh, openOver } from '../post/overlay-return';
@@ -29,7 +28,7 @@ function setCommentsOff(post: FeedPost, isOff: boolean): void {
   const changed = { ...post, areCommentsOff: isOff || undefined };
   const show = (next: FeedPost) => {
     useFeedStore.getState().updatePost(next);
-    if (isFeedLive()) useFeedCache.getState().remember({ posts: [next] });
+    useFeedCache.getState().remember({ posts: [next] });
   };
   show(changed);
   syncFeed(

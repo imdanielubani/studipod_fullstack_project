@@ -11,7 +11,7 @@ import { formatDatesInText } from '@/lib/utilities/date-text';
 
 /**
  * "Just now", "5 mins ago", kept up to date while it is on screen. Uses the exact time it was
- * posted when known; sample posts keep their written label.
+ * posted when known; otherwise its written label.
  */
 export function useAgoLabel(item: Posted): string {
   const now = useFeedNow();

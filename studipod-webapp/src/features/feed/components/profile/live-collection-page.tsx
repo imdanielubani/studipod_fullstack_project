@@ -25,7 +25,7 @@ import {
 import { useFeedCache } from '../../lib/feed-cache';
 import { profileHref } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
-import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/feed-people';
 import { CollectionEditor } from './collection-editor';
 import { CollectionHeader } from './collection-page';
 import { CollectionReportDialog } from './collection-report-dialog';

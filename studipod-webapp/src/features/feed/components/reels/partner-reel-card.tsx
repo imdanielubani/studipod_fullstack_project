@@ -13,7 +13,7 @@ import { cn } from '@/lib/utilities/cn';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { profileHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { FeedReel } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { ExpandableCaption } from '../expandable-caption';

@@ -1,4 +1,3 @@
-import { FEED_PHOTOS } from '../../lib/sample-feed';
 import type { FeedPost } from '../../lib/types';
 import {
   buildPost,
@@ -12,9 +11,9 @@ import {
   type AudienceChoice,
 } from './composer-model';
 
-/** The video of a new reel: a file from this device, or one of the sample recent videos. */
+/** The video of a new reel: a file from this device. */
 export type ReelVideo = {
-  /** The video file; sample videos have none and show their still. */
+  /** The video file. */
   src: string | null;
   poster: string;
   durationSeconds: number;
@@ -54,22 +53,6 @@ export const EMPTY_REEL_DRAFT: ReelDraft = {
   isMuted: false,
   problem: null,
 };
-
-/**
- * "Recent videos" on phones: sample stills and lengths (the browser can't list a gallery).
- * Sample only: with the API, phones show just "Choose a video".
- */
-export const RECENT_VIDEOS: ReadonlyArray<{ id: string; poster: string; seconds: number }> = [
-  { id: 'recent-1', poster: FEED_PHOTOS.diabetes, seconds: 58 },
-  { id: 'recent-2', poster: FEED_PHOTOS.heart, seconds: 75 },
-  { id: 'recent-3', poster: FEED_PHOTOS.studyTable, seconds: 28 },
-  { id: 'recent-4', poster: FEED_PHOTOS.ultrasound, seconds: 55 },
-  { id: 'recent-5', poster: FEED_PHOTOS.oralPractice, seconds: 19 },
-  { id: 'recent-6', poster: FEED_PHOTOS.cardiacOutput, seconds: 90 },
-  { id: 'recent-7', poster: FEED_PHOTOS.diabetes, seconds: 36 },
-  { id: 'recent-8', poster: FEED_PHOTOS.studyTable, seconds: 130 },
-  { id: 'recent-9', poster: FEED_PHOTOS.heart, seconds: 47 },
-];
 
 /** Whether the trimmed part is a length a reel can be (1 to 90 seconds). */
 export function isReelLengthAllowed(draft: Pick<ReelDraft, 'start' | 'end'>): boolean {

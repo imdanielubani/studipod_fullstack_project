@@ -1,4 +1,4 @@
-import type { SupportTopic } from '../lib/sample-settings';
+import type { SupportTopic } from '../lib/settings-model';
 
 /** A support ticket the candidate sent (studipod-backend `src/gateway/support`). */
 export type SupportTicket = {

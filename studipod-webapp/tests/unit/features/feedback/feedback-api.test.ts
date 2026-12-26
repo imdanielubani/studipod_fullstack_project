@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createUnavailableFeedbackApi,
   DEFAULT_FEEDBACK_OPTIONS,
-  subjectOfSession,
   type FeedbackInput,
   type FeedbackState,
 } from '@/features/feedback/api';
@@ -13,16 +12,17 @@ import {
 } from '@/features/feedback/api/http-feedback-api';
 import {
   createMockFeedbackApi,
+  subjectOfSession,
   type FeedbackSubject,
-} from '@/features/feedback/api/mock-feedback-api';
+} from '../../../support/mocks/feedback/mock-feedback-api';
 import {
   createFeedbackLedger,
   createMockFeedbackLedger,
-} from '@/features/feedback/lib/feedback-ledger';
+} from '../../../support/mocks/feedback/feedback-ledger';
 import { feedbackProblemOf, fieldsWithErrors } from '@/features/feedback/lib/feedback-problems';
 import { DEFAULT_BOOKING_RULES } from '@/features/sessions/api';
 import { overviewSchema, sessionSchema } from '@/features/sessions/api/http-sessions-api';
-import { createMockSessionsApi } from '@/features/sessions/api/mock-sessions-api';
+import { createMockSessionsApi } from '../../../support/mocks/sessions/mock-sessions-api';
 import { mapOverview } from '@/features/sessions/lib/session-mapper';
 import { ApiError, isApiError } from '@/lib/api/api-error';
 

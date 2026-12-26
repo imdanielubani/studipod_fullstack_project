@@ -1,15 +1,6 @@
-import {
-  DISCOVER_REELS,
-  FEED_REELS,
-  feedPerson,
-  ME_ID,
-  MY_REELS,
-  PARTNER_REEL_EXTRAS,
-  REEL_MORE_COMMENTS,
-} from '../../lib/sample-feed';
 import { isFresh } from '../../lib/expiry';
 import { useFeedCache } from '../../lib/feed-cache';
-import type { FeedComment, FeedPerson, FeedPost, FeedReel } from '../../lib/types';
+import type { FeedPerson, FeedPost, FeedReel } from '../../lib/types';
 
 /**
  * Reels page and Partner reels (design 20B · Feed, sections 2 and 3): which reels each list
@@ -18,14 +9,6 @@ import type { FeedComment, FeedPerson, FeedPost, FeedReel } from '../../lib/type
  */
 
 export type ReelsTab = 'forYou' | 'partners';
-
-/** `?preview=` states, so every frame of the design can be opened directly. */
-export const REELS_PREVIEWS = ['loading', 'empty', 'error', 'partnersEmpty', 'noComments'] as const;
-export type ReelsPreview = (typeof REELS_PREVIEWS)[number] | 'default';
-
-export function parseReelsPreview(value: unknown): ReelsPreview {
-  return REELS_PREVIEWS.find((preview) => preview === value) ?? 'default';
-}
 
 export function parseReelsTab(value: unknown): ReelsTab {
   return value === 'partners' ? 'partners' : 'forYou';
@@ -54,21 +37,6 @@ export function isReelVisible(reel: FeedReel, hiding: ReelHiding): boolean {
 
 export type PartnerReelGroup = { person: FeedPerson; reels: readonly FeedReel[] };
 
-/**
- * Partner reels in the order of the row at the top of the Feed: your own reel first, then
- * each partner with their reels one after another (the newest sample reel, then any more).
- */
-export function partnerReelGroups(): readonly PartnerReelGroup[] {
-  const authors = [ME_ID, ...new Set(FEED_REELS.map((reel) => reel.authorId))];
-  const all = [...MY_REELS, ...FEED_REELS, ...PARTNER_REEL_EXTRAS];
-  return authors
-    .map((authorId) => ({
-      person: feedPerson(authorId),
-      reels: all.filter((reel) => reel.authorId === authorId),
-    }))
-    .filter((group) => group.reels.length > 0);
-}
-
 /** The groups with the hidden reels taken out, dropping anyone left with none. */
 export function visibleGroups(
   groups: readonly PartnerReelGroup[],
@@ -82,14 +50,6 @@ export function visibleGroups(
     .filter((group) => group.reels.length > 0);
 }
 
-/** The Reels page lists: "Reels" (people preparing for your exams) or your partners' reels. */
-export function reelsForTab(tab: ReelsTab): readonly FeedReel[] {
-  if (tab === 'forYou') return DISCOVER_REELS;
-  return partnerReelGroups()
-    .filter((group) => group.person.id !== ME_ID)
-    .flatMap((group) => group.reels);
-}
-
 /**
  * The reel a Feed post shows, when the post is a reel: the same person's reel with the same
  * video, from either Reels list. Tapping it in the Feed opens Reels at that reel.
@@ -98,20 +58,15 @@ export function reelForPost(post: FeedPost): FeedReel | undefined {
   const media = post.media[0];
   if (media?.kind !== 'video' || !media.isReel) return undefined;
   // From the API, a reel in the Feed has the reel's own id.
-  const loaded = useFeedCache.getState().reels[post.id];
-  if (loaded) return loaded;
-  return [...reelsForTab('partners'), ...reelsForTab('forYou')].find(
-    (reel) => reel.authorId === post.authorId && reel.poster === media.poster,
-  );
+  return useFeedCache.getState().reels[post.id];
 }
 
 /**
- * The list a reel link opens in: the tab asked for, or, when the link names only a reel
- * (Copy link, Share), whichever list has that reel.
+ * The list a reel link opens in: the tab asked for, or "Reels" when the link names only a
+ * reel (Copy link, Share); a linked reel that isn't in the list is put first.
  */
-export function tabForLink(tabParam: unknown, reelId: string | undefined): ReelsTab {
-  if (tabParam !== undefined || !reelId) return parseReelsTab(tabParam);
-  return reelsForTab('partners').some((reel) => reel.id === reelId) ? 'partners' : 'forYou';
+export function tabForLink(tabParam: unknown, _reelId: string | undefined): ReelsTab {
+  return parseReelsTab(tabParam);
 }
 
 /** Where a partner's reels start: the first one you have not watched, else the first. */
@@ -157,17 +112,12 @@ export function previousPosition(
 
 const DEFAULT_REEL_MS = 30_000;
 
-/** "0:58" or "1:04" in milliseconds; sample reels without a length play for 30 seconds. */
+/** "0:58" or "1:04" in milliseconds; reels without a length play for 30 seconds. */
 export function durationMs(duration: string): number {
   const match = /^(\d+):(\d{2})$/.exec(duration.trim());
   if (!match) return DEFAULT_REEL_MS;
   const total = Number(match[1]) * 60 + Number(match[2]);
   return total > 0 ? total * 1000 : DEFAULT_REEL_MS;
-}
-
-/** A reel's comments in the sample, including the longer lists the comments panel shows. */
-export function sampleReelComments(reel: FeedReel): readonly FeedComment[] {
-  return [...reel.comments, ...(REEL_MORE_COMMENTS[reel.id] ?? [])];
 }
 
 /** Store key for replies you add under a comment (kept apart from the reel's own comments). */
@@ -180,16 +130,6 @@ export function commentLikeKey(reelId: string, commentId: string): string {
   return `${reelId}/comment/${commentId}`;
 }
 
-/**
- * The count beside "Comments": the reel's total when its comments are shown, plus yours.
- * A reel with no comments to show counts only yours, so the panel never says "4" over
- * "No comments yet".
- */
-export function reelCommentTotal(reel: FeedReel, sampleShown: number, yoursShown: number): number {
-  const base = sampleShown === 0 ? 0 : Math.max(reel.commentCount, sampleShown);
-  return base + yoursShown;
-}
-
 export type Ago =
   | { unit: 'now' }
   | { unit: 'minutes' | 'hours' | 'days' | 'weeks'; count: number }
@@ -197,7 +137,7 @@ export type Ago =
 
 const AGO_UNITS = { m: 'minutes', h: 'hours', d: 'days', w: 'weeks' } as const;
 
-/** Sample comment times ("2h", "45m", "now") as parts for "2 hours ago", "45 mins ago". */
+/** Short comment times ("2h", "45m", "now") as parts for "2 hours ago", "45 mins ago". */
 export function parseAgo(ago: string): Ago {
   if (ago === 'now') return { unit: 'now' };
   const match = /^(\d+)([mhdw])$/.exec(ago);

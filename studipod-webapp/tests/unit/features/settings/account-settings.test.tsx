@@ -9,7 +9,7 @@ import {
   createMockAccountApi,
   mockE164,
   type MockAccountOptions,
-} from '@/features/settings/api/account/mock-account-api';
+} from '../../../support/mocks/settings/mock-account-api';
 import { ConfirmEmail } from '@/features/settings/components/confirm-email';
 import { ConnectedAccounts } from '@/features/settings/components/sections/connected-accounts';
 import { DownloadData } from '@/features/settings/components/sections/download-data';
@@ -73,7 +73,7 @@ afterEach(() => {
 
 describe('Personal information', () => {
   it('saves the names to the account and shows them across the app', async () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
+    renderWithIntl(<PersonalInformation />);
     const first = await screen.findByLabelText('First name');
     fireEvent.change(first, { target: { value: 'Danny' } });
     expect(screen.getByText('Shown as “Danny Ubani”')).toBeTruthy();
@@ -84,14 +84,14 @@ describe('Personal information', () => {
   });
 
   it('has no registration number field', async () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
+    renderWithIntl(<PersonalInformation />);
     await screen.findByLabelText('First name');
     expect(screen.queryByText(/registration/i)).toBeNull();
     expect(screen.getByLabelText('Mobile number (optional)')).toBeTruthy();
   });
 
   it('asks for a first name', async () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
+    renderWithIntl(<PersonalInformation />);
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: '  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(screen.getByText('Enter your first name.')).toBeTruthy();
@@ -99,7 +99,7 @@ describe('Personal information', () => {
   });
 
   it('stores a mobile number in international form and explains one it can’t read', async () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
+    renderWithIntl(<PersonalInformation />);
     const mobile = await screen.findByLabelText('Mobile number (optional)');
     expect(screen.getByText('Coming later. Not used yet.')).toBeTruthy();
     fireEvent.change(mobile, { target: { value: 'call me' } });
@@ -111,21 +111,25 @@ describe('Personal information', () => {
     await waitFor(() => expect((mobile as HTMLInputElement).value).toBe('+447700900123'));
   });
 
-  it('fails the first save in the error preview, then Try again works', async () => {
-    renderWithIntl(<PersonalInformation preview="error" />);
+  it('fails the first save, then Try again works', async () => {
+    const updateAccount = api.updateAccount.bind(api);
+    api.updateAccount = vi
+      .fn<AccountApi['updateAccount']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(updateAccount);
+    renderWithIntl(<PersonalInformation />);
     fireEvent.change(await screen.findByLabelText('Last name'), {
       target: { value: 'Ubani-Smith' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(/3ST9-25/)).toBeTruthy();
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(lastToast()?.title).toBe('Changes saved'));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('changes the email only after the link, with Resend and Cancel meanwhile', async () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
+    renderWithIntl(<PersonalInformation />);
     fireEvent.click(await screen.findByRole('button', { name: 'Change email' }));
     const dialog = await screen.findByRole('dialog', { name: 'Change your email' });
     fireEvent.change(within(dialog).getByLabelText('New email'), { target: { value: 'nope' } });
@@ -160,7 +164,7 @@ describe('Personal information', () => {
 
   it('asks Google or Apple accounts to set a password before changing the email', async () => {
     freshAccount({ hasPassword: false });
-    renderWithIntl(<PersonalInformation preview="default" />);
+    renderWithIntl(<PersonalInformation />);
     fireEvent.click(await screen.findByRole('button', { name: 'Change email' }));
     const dialog = await screen.findByRole('dialog', { name: 'Set a password first' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Email me a link' }));
@@ -426,7 +430,7 @@ describe('Connected accounts', () => {
 
 describe('Download your data', () => {
   it('requests the file once a day and shows it is being prepared', async () => {
-    renderWithIntl(<DownloadData preview="default" />);
+    renderWithIntl(<DownloadData />);
     fireEvent.click(await screen.findByRole('button', { name: 'Request my data' }));
     expect(await screen.findByText('Preparing your file')).toBeTruthy();
     expect(lastToast()?.title).toBe('Request received');
@@ -439,17 +443,12 @@ describe('Download your data', () => {
     freshAccount({ now: () => now });
     await api.requestDataExport();
     now = new Date(requested.getTime() + 5 * 60_000);
-    renderWithIntl(<DownloadData preview="default" />);
+    renderWithIntl(<DownloadData />);
     expect(await screen.findByText('Your data is ready')).toBeTruthy();
     const download = screen.getByRole('link', { name: 'Download' });
     expect(download.getAttribute('download')).toBe('studipod-data.json');
     expect(screen.getByText(/studipod-data\.json · 47 KB · link expires/)).toBeTruthy();
     expect(screen.getByText(/You can ask again/)).toBeTruthy();
-  });
-
-  it('shows the ready file in the ready preview', () => {
-    renderWithIntl(<DownloadData preview="ready" />);
-    expect(screen.getByText(/studipod-data\.json · 4\.2 MB/)).toBeTruthy();
   });
 });
 

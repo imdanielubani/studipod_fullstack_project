@@ -107,8 +107,8 @@ export type CalendarConnection = {
 export type CalendarReturnTo = 'settings' | 'calendar';
 
 /**
- * Connecting: the API answers with the provider's page, which the browser opens. The sample
- * connects at once instead.
+ * Connecting: the API answers with the provider's page, which the browser opens, or (when no
+ * page is needed) the connection itself.
  */
 export type CalendarConnectStart =
   | { kind: 'redirect'; authorizeUrl: string }

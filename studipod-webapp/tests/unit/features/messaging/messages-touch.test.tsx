@@ -9,12 +9,22 @@ import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 import {
   filterCounts,
   presenceOf,
-  SAMPLE_CONVERSATIONS,
   type Conversation,
-} from '@/features/messaging/lib/sample-messages';
+} from '@/features/messaging/lib/message-model';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { messages } from '@/i18n/messages';
 
 const notifySuccess = vi.fn();
+// The chats here are seeded into the Messages store; loading them from the API is
+// messages-live.test.tsx's job.
+vi.mock('@/features/messaging/components/messages-sync', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  MessagesSync: () => null,
+}));
+
 vi.mock('@/components/ui/toast', () => ({
   notify: {
     success: (content: unknown) => notifySuccess(content),
@@ -72,9 +82,14 @@ function holdRow(id: string): boolean {
 }
 
 beforeEach(() => {
+  registerSampleMessagePeople();
   notifySuccess.mockClear();
   push.mockClear();
-  useMessagesStore.setState({ mode: 'sample', seed: null, conversations: SAMPLE_CONVERSATIONS });
+  useMessagesStore.setState({
+    seed: 'live',
+    liveStatus: 'ready',
+    conversations: SAMPLE_CONVERSATIONS,
+  });
 });
 
 afterEach(() => {
@@ -149,7 +164,7 @@ describe('online status on avatars', { timeout: 20_000 }, () => {
     const blocked = withChanges({ sarah: { isBlocked: true } });
     expect(presenceOf(blocked.find((entry) => entry.id === 'sarah')!)).toBeNull();
     // Seeded already, so the frame keeps this state.
-    useMessagesStore.setState({ seed: 'default', conversations: blocked });
+    useMessagesStore.setState({ seed: 'live', conversations: blocked });
     globalThis.__mediaMatches = false;
     renderMessages();
     expect(row('sarah').querySelector('[data-presence]')).toBeNull();

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessagesApi } from '@/features/messaging/api';
 import { mapConversations, mapMessages } from '@/features/messaging/lib/message-mapper';
 import { useMessagesStore, withMyReaction } from '@/features/messaging/lib/messages-store';
-import { previewOf, ME, type Conversation } from '@/features/messaging/lib/sample-messages';
+import { previewOf, ME, type Conversation } from '@/features/messaging/lib/message-model';
 import {
   loadThread,
   oldestLoadedAt,
@@ -102,7 +102,7 @@ describe('From the API', () => {
 describe('Changes waiting for the API', () => {
   beforeEach(() => {
     useMessagesStore.setState({
-      mode: 'live',
+      seed: 'live',
       heldChanges: {},
       hiddenIds: [],
       conversations: [

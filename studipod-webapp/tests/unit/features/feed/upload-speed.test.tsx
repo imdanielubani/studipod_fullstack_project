@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -387,38 +388,42 @@ describe('Finishing after 100%', () => {
 
   it('shows Finishing your reel after 100%, without Cancel upload', () => {
     const noop = () => undefined;
+    // The reel details read your posting status, so they need a query client (never fetched).
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const step = (progress: number, isFinishing: boolean) => (
-      <NextIntlClientProvider locale="en-GB" messages={messages}>
-        <ReelDetailsStep
-          draft={{
-            ...EMPTY_REEL_DRAFT,
-            video: {
-              src: 'blob:clip',
-              poster: '',
-              name: 'clip.mp4',
-              durationSeconds: 30,
-              isObjectUrl: true,
-            },
-            end: 30,
-          }}
-          titleId="reel-title"
-          stills={[]}
-          frames={null}
-          isSharing
-          uploadProgress={progress}
-          isUploadFinishing={isFinishing}
-          onBack={noop}
-          onRequestClose={noop}
-          onCancel={noop}
-          onShare={noop}
-          onCaption={noop}
-          onCover={noop}
-          onOpenCoverSheet={noop}
-          onAudience={noop}
-          onComments={noop}
-          onTrim={noop}
-        />
-      </NextIntlClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="en-GB" messages={messages}>
+          <ReelDetailsStep
+            draft={{
+              ...EMPTY_REEL_DRAFT,
+              video: {
+                src: 'blob:clip',
+                poster: '',
+                name: 'clip.mp4',
+                durationSeconds: 30,
+                isObjectUrl: true,
+              },
+              end: 30,
+            }}
+            titleId="reel-title"
+            stills={[]}
+            frames={null}
+            isSharing
+            uploadProgress={progress}
+            isUploadFinishing={isFinishing}
+            onBack={noop}
+            onRequestClose={noop}
+            onCancel={noop}
+            onShare={noop}
+            onCaption={noop}
+            onCover={noop}
+            onOpenCoverSheet={noop}
+            onAudience={noop}
+            onComments={noop}
+            onTrim={noop}
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
     );
     const { rerender } = render(step(64, false));
     expect(screen.getByText('Uploading your reel 64%')).toBeTruthy();

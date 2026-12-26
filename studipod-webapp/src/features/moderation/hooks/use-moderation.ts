@@ -8,7 +8,6 @@ import { useRealtime, useRealtimeRestored } from '@/lib/realtime';
 import {
   loadModerationApi,
   MODERATION_ERROR_CODES,
-  moderationSource,
   type AccountStanding,
   type Notice,
 } from '../api';
@@ -22,9 +21,6 @@ export const moderationKeys = {
 /** Decisions are rare: checked once a minute and when you come back to the tab. */
 export const STANDING_REFRESH_MS = 60_000;
 
-/** With the built-in sample there are no decisions to show. */
-export const HAS_MODERATION = moderationSource() !== 'sample';
-
 const api = () => loadModerationApi();
 
 /** Your account standing: active restriction, decisions (last 90 days), report outcomes. */
@@ -35,7 +31,7 @@ export function useAccountStanding({ enabled = true }: { enabled?: boolean } = {
     refetchInterval: STANDING_REFRESH_MS,
     staleTime: 30_000,
     retry: 1,
-    enabled: enabled && HAS_MODERATION,
+    enabled,
   });
 }
 

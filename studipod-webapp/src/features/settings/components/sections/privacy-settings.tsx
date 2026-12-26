@@ -12,14 +12,6 @@ import { notify } from '@/components/ui/toast';
 import type { MessagePolicy as ApiMessagePolicy } from '@/features/messaging/api';
 import { useMessagingSettings } from '@/features/messaging/hooks/use-messaging-settings';
 
-import {
-  CATEGORIES,
-  EDUCATION_LEVELS,
-  PROFESSIONS,
-  SAMPLE_EXAM,
-  examLabel,
-  labelOf,
-} from '../../lib/sample-settings';
 import { useSaveCookieChoices } from '../../hooks/use-cookie-choices';
 import {
   useProfileVisibility,
@@ -50,28 +42,13 @@ const POLICY_FROM_API: Record<ApiMessagePolicy, MessagePolicy> = {
   partners: 'partners',
 };
 
-/** The sample's own details, for the switches' descriptions without an API. */
-function sampleDetails(
-  profile: ReturnType<typeof useSettingsStore.getState>['profile'],
-  availability: string,
-): ProfileDetails {
-  return {
-    profession:
-      labelOf(PROFESSIONS, profile.professionId) || labelOf(CATEGORIES, profile.categoryId),
-    education: EDUCATION_LEVELS.find((level) => level.id === profile.educationId)?.shortLabel ?? '',
-    exam: examLabel(),
-    examName: SAMPLE_EXAM.name,
-    studyDays: availability,
-  };
-}
-
 /**
  * Privacy & visibility (design "Settings — privacy & visibility"): who can find you, what your
  * card shows, and messages and data. Each change applies straight away and goes back, with a
  * note, if it can't be saved. Hiding your online status hides everyone else's from you too;
  * Analytics cookies are shared with Cookie settings and the cookie banner, and saved to the
  * account (`useSaveCookieChoices`).
- * With an API: who can find you, what your profile shows and "Use my activity" are kept with
+ * Who can find you, what your profile shows and "Use my activity" are kept with
  * the onboarding visibility answer (`useProfileVisibility`); online status, read receipts and
  * "Who can message you" by Messages (`useMessagingSettings`).
  */
@@ -83,13 +60,12 @@ export function PrivacySettings() {
   const showsTitleId = useId();
   const messagesTitleId = useId();
   const privacy = useSettingsStore((state) => state.privacy);
-  const profile = useSettingsStore((state) => state.profile);
   const cookies = useSettingsStore((state) => state.cookies);
   const analytics = cookies.analytics;
   const saveCookies = useSaveCookieChoices();
   const tCookies = useTranslations('Settings.Terms.Cookies');
   const update = useSettingsStore((state) => state.update);
-  // Kept by Messages; the store holds them with the sample (and until they load).
+  // Kept by Messages; the store holds them until they load.
   const messaging = useMessagingSettings();
   const showOnline = messaging.showOnline ?? privacy.showOnline;
   const readReceipts = messaging.readReceipts ?? privacy.readReceipts;
@@ -97,26 +73,19 @@ export function PrivacySettings() {
     ? POLICY_FROM_API[messaging.whoCanMessage]
     : privacy.whoCanMessage;
 
-  // Kept with the onboarding answer; the store holds them with the sample.
+  // Kept with the onboarding answer.
   const visibilityState = useProfileVisibility();
-  const isLive = visibilityState.isLive;
-  const choices: ProfileVisibility = isLive ? visibilityState.choices : privacy;
-  const isProfileBusy = isLive && visibilityState.status !== 'ready';
-  const details: ProfileDetails | null = isLive
-    ? visibilityState.details
-    : sampleDetails(profile, t('availabilityValue'));
+  const choices: ProfileVisibility = visibilityState.choices;
+  const isProfileBusy = visibilityState.status !== 'ready';
+  const details: ProfileDetails | null = visibilityState.details;
 
   const change = (patch: Partial<Privacy>) => {
     update('privacy', patch);
     toast('settings-saved', tc('savedTitle'), tc('savedBody'));
   };
 
-  /** Who can find you and what your profile shows: saved by the API when there is one. */
+  /** Who can find you and what your profile shows: saved by the API. */
   const changeProfile = (patch: Partial<ProfileVisibility>) => {
-    if (!visibilityState.isLive) {
-      change(patch);
-      return;
-    }
     toast('settings-saved', tc('savedTitle'), tc('savedBody'));
     void visibilityState.save(patch).then((isSaved) => {
       if (isSaved) return;
@@ -131,15 +100,13 @@ export function PrivacySettings() {
 
   const notAdded = t('notAdded');
   const examName = details?.examName || t('yourExam');
-  const studyDays = isLive
-    ? details?.studyDays
-      ? t('availabilityDays', { days: details.studyDays })
-      : t('availabilityNone')
-    : (details?.studyDays ?? '');
+  const studyDays = details?.studyDays
+    ? t('availabilityDays', { days: details.studyDays })
+    : t('availabilityNone');
 
   return (
     <div className="flex flex-col gap-4">
-      {isLive && visibilityState.status === 'error' ? (
+      {visibilityState.status === 'error' ? (
         <Alert
           tone="danger"
           title={t('loadFailedTitle')}

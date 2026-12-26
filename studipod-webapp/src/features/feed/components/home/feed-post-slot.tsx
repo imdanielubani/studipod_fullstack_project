@@ -1,15 +1,14 @@
 'use client';
 
-import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
+import { settingsHref } from '@/features/settings/lib/sections';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
-import { FEED_ROUTES } from '../../lib/feed-routes';
 import type { FeedPost } from '../../lib/types';
 import { PostCard } from '../post/post-card';
 import { HiddenPostNotice } from '../safety/hidden-post';
@@ -17,7 +16,8 @@ import { HiddenPostNotice } from '../safety/hidden-post';
 /** Hiding a post folds the card away over 220ms before the "Post hidden" row takes its place. */
 const COLLAPSE_MS = 220;
 
-const REMOVED_HREF = `${FEED_ROUTES.feed}?preview=removed` as Route;
+/** Account standing lists what an admin removed, and why. */
+const REMOVED_HREF = settingsHref('standing');
 
 /** Your own post an admin removed: a short card in its place, with a link to why. */
 function RemovedInline() {

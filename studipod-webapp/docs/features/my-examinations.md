@@ -26,7 +26,7 @@ studipod-backend (Swagger tag "My exams"):
 - Partners, sessions and upcoming sessions read 0 / none until sessions and matching are
   connected.
 
-With `NEXT_PUBLIC_AUTH_MOCK=true` in development, `api/mock-exams-api.ts` stands in; a
+Unit tests use the in-memory `tests/support/mocks/examinations/mock-exams-api.ts`; a
 subject containing "fail" makes saving fail.
 
 ## Rules from the design

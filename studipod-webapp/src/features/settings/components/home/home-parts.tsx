@@ -110,7 +110,7 @@ export function AccountHero({ summary }: { summary: HomeSummary }) {
   const place = summary.place
     ? tc('place', { place: summary.place.name, offset: summary.place.offset })
     : null;
-  const detail = [summary.email, summary.studyLine].filter(Boolean).join(' · ');
+  const detail = summary.email;
 
   return (
     <section

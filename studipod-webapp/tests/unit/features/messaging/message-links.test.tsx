@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRef, type ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MESSAGES_ERROR_CODES } from '@/features/messaging/api';
 import { Composer } from '@/features/messaging/components/composer';
@@ -11,7 +11,10 @@ import { useProblemText } from '@/features/messaging/components/send-problems';
 import { TextBubble } from '@/features/messaging/components/thread-items';
 import { messagesProblemOf } from '@/features/messaging/hooks/use-messages';
 import { messageParts, safeHrefOf } from '@/features/messaging/lib/message-links';
-import { SAMPLE_CONVERSATIONS } from '@/features/messaging/lib/sample-messages';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
+} from '../../../support/fixtures/messages';
 import { ApiError, COMMON_ERROR_CODES } from '@/lib/api/api-error';
 import { messages } from '@/i18n/messages';
 
@@ -186,6 +189,10 @@ describe('Messages problems', () => {
 });
 
 describe('SearchResults', () => {
+  beforeEach(() => {
+    registerSampleMessagePeople();
+  });
+
   const renderSearch = (query: string) =>
     render(
       withProviders(
@@ -193,7 +200,6 @@ describe('SearchResults', () => {
           conversations={SAMPLE_CONVERSATIONS}
           query={query}
           onOpenMatch={() => undefined}
-          isLive={false}
           renderConversation={(conversation) => <span>{conversation.id}</span>}
         />,
       ),

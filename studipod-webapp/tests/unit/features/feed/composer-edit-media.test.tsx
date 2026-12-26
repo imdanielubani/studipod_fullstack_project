@@ -134,7 +134,7 @@ describe('Edit post photos and videos with the API', () => {
   });
 
   it('sends the full list when files are removed, moved or added', async () => {
-    const { result } = renderHook(() => usePostDraft(draftFromPost(POST), false, true));
+    const { result } = renderHook(() => usePostDraft(draftFromPost(POST), true));
     let finish: (value: { id: string }) => void = () => undefined;
     api.upload.mockImplementation(
       () =>

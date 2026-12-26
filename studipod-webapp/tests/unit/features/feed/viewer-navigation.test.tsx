@@ -11,8 +11,9 @@ import { insertAtCursor } from '@/features/feed/components/quick-emoji-row';
 import { reelForPost } from '@/features/feed/components/reels/reel-data';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { useFeedUi, type FeedOverlay } from '@/features/feed/lib/feed-ui-store';
-import { findPost } from '@/features/feed/lib/sample-feed';
+import { findPost } from '../../../support/fixtures/feed/sample-feed';
 import { messages } from '@/i18n/messages';
+import { MY_POSTS, seedSampleFeed } from '../../../support/fixtures/feed/sample-feed';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -42,7 +43,9 @@ function openOverlay(overlay: FeedOverlay) {
 }
 
 beforeEach(() => {
+  seedSampleFeed();
   useFeedStore.setState(INITIAL_FEED, true);
+  useFeedStore.setState({ myPosts: MY_POSTS });
   useFeedUi.setState({ overlay: null });
   push.mockClear();
 });
@@ -122,13 +125,6 @@ describe('post viewer on desktop', () => {
     fireEvent.click(dialog.firstElementChild!);
     expect(useFeedUi.getState().overlay).toBeNull();
   });
-
-  it('uses the person’s posts when opened from their profile without a list', () => {
-    render(withIntl(<FeedOverlayHost />));
-    openOverlay({ kind: 'viewer', postId: 'post-ben-heart', fromProfile: true });
-    // Ben's grid has more than one post, so the viewer can move on.
-    expect(screen.getByRole('button', { name: 'Next post' })).toBeTruthy();
-  });
 });
 
 describe('post viewer on phones', () => {
@@ -206,13 +202,16 @@ describe('post viewer on phones', () => {
 });
 
 describe('reels in the Feed', () => {
+  // From the API, a reel in the Feed has the reel's own id.
+  const reelPost = () => ({ ...findPost('post-priya-cascade')!, id: 'reel-priya' });
+
   it('finds the reel a Feed post shows', () => {
-    expect(reelForPost(findPost('post-priya-cascade')!)?.id).toBe('reel-priya');
+    expect(reelForPost(reelPost())?.id).toBe('reel-priya');
     expect(reelForPost(findPost('post-ben-heart')!)).toBeUndefined();
   });
 
   it('opens Reels at that reel when tapped', () => {
-    render(withIntl(<PostCard post={findPost('post-priya-cascade')!} />));
+    render(withIntl(<PostCard post={reelPost()} />));
     fireEvent.click(screen.getByRole('button', { name: 'Open the post' }));
     expect(push).toHaveBeenCalledWith('/feed/reels?reel=reel-priya');
     expect(useFeedUi.getState().overlay).toBeNull();

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import { getApiBaseUrl } from '@/config/env';
 import { withAccessToken } from '@/features/authentication/api/session-request';
-import { sessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 import { apiRequest } from '@/lib/api/http-client';
 
@@ -111,16 +110,6 @@ function createUnavailableSearchApi(): SearchApi {
         }),
       ),
   };
-}
-
-/**
- * Search asks the server only with a real API (`http`, or `unavailable` in a production
- * build without one); development and tests without an API (and the mock) search the
- * built-in examples on the device.
- */
-export function isSearchLive(): boolean {
-  const source = sessionsSource();
-  return source === 'http' || source === 'unavailable';
 }
 
 let searchApi: SearchApi | null = null;

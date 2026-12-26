@@ -9,7 +9,7 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { cn } from '@/lib/utilities/cn';
 import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
-import { hasPerson, PEOPLE, personOf, type Person } from '../../lib/sample-sessions';
+import { hasPerson, personOf, type Person } from '../../lib/session-model';
 import { useSessionsStore } from '../../lib/sessions-store';
 
 type PartnerPickerProps = {
@@ -46,9 +46,9 @@ export function PartnerPicker({ labelId, value, onChange, max, error }: PartnerP
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // Your connected partners from the API; the sample offers everyone it knows.
+  // Your connected partners from the API.
   const partners = useSessionsStore((state) => state.partners);
-  const people = partners ? partners.filter(hasPerson).map(personOf) : Object.values(PEOPLE);
+  const people = (partners ?? []).filter(hasPerson).map(personOf);
   const options = people.filter((person) => !value.includes(person.id) && matches(person, query));
   const active = Math.min(activeIndex, Math.max(0, options.length - 1));
   const isFull = value.length >= max;

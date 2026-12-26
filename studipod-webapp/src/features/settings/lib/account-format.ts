@@ -1,6 +1,6 @@
 import { formatClockMinutes } from '@/lib/utilities/clock';
 
-import { formatDay } from './sample-settings';
+import { formatDay } from './settings-model';
 
 // How Settings words account times and sizes: "today 8:12 AM", "yesterday", "Mon 23 Nov";
 // "48 KB", "4.2 MB".

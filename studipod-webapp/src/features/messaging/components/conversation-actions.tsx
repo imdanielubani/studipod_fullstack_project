@@ -27,7 +27,6 @@ import {
 import { useLiveMessages } from '../hooks/use-live-messages';
 import type { MessagesProblem } from '../hooks/use-messages';
 import { useMessagesStore } from '../lib/messages-store';
-import { sampleConversationProfile } from '../lib/sample-profiles';
 import {
   clockTime,
   ME,
@@ -36,7 +35,7 @@ import {
   type Conversation,
   type MessageItem,
   type Person,
-} from '../lib/sample-messages';
+} from '../lib/message-model';
 import type { ActionMenuItem, ReactionPicker } from './action-menu';
 import { DeleteEveryoneDialog, type DeletedMessage } from './delete-everyone-dialog';
 import { useGroupChatActions } from './group-chat-actions';
@@ -113,14 +112,10 @@ export function toApiPersonReason(reason: PartnerReport['reason']): ApiPersonRep
 
 /**
  * Everything the conversation's ⋯ and each message's ⋯ can do, with the popups they open
- * (all centred) and the toasts that confirm them. Each change shows at once; live
- * conversations (`isLive`) also send it to the API, and a failure says so.
+ * (all centred) and the toasts that confirm them. Each change shows at once and is sent to
+ * the API; a failure says so.
  */
-export function useConversationActions(
-  conversation: Conversation,
-  isLive = false,
-  handlers?: MessageHandlers,
-) {
+export function useConversationActions(conversation: Conversation, handlers?: MessageHandlers) {
   const t = useTranslations('Messages');
   const router = useRouter();
   const store = useMessagesStore.getState;
@@ -157,9 +152,9 @@ export function useConversationActions(
       description: t('toasts.actionFailedBody'),
       dismissLabel: t('toastDismiss'),
     });
-  /** Live only: sends a change; the API's next answer replaces the screen's copy. */
+  /** Sends a change; the API's next answer replaces the screen's copy. */
   const sync = (run: () => Promise<unknown>) => {
-    if (isLive) run().catch(failed);
+    run().catch(failed);
   };
   const save = (change: ConversationChange) => sync(() => live.update(conversation.id, change));
 
@@ -374,11 +369,7 @@ export function useConversationActions(
   /** Your reaction on a message (null takes it away). */
   const react = (item: MessageItem, emoji: string | null) => {
     if (emoji !== null && !(MESSAGE_REACTIONS as readonly string[]).includes(emoji)) return;
-    if (isLive) {
-      void live.react(conversation.id, item.id, emoji as MessageReaction | null).then(changeFailed);
-      return;
-    }
-    store().setReaction(conversation.id, item.id, emoji);
+    void live.react(conversation.id, item.id, emoji as MessageReaction | null).then(changeFailed);
   };
 
   /** A reaction chip under a bubble: yours goes, anyone else's becomes yours. */
@@ -390,15 +381,10 @@ export function useConversationActions(
 
   const deleteForEveryone = (message: DeletedMessage) => {
     setDeletingForEveryone(null);
-    if (isLive) {
-      void live.deleteForEveryone(conversation.id, message.id).then((problem) => {
-        if (problem) changeFailed(problem);
-        else toast('deleted', t('toasts.deletedEveryoneTitle'), t('toasts.deletedEveryoneBody'));
-      });
-      return;
-    }
-    store().deleteForEveryone(conversation.id, message.id);
-    toast('deleted', t('toasts.deletedEveryoneTitle'), t('toasts.deletedEveryoneBody'));
+    void live.deleteForEveryone(conversation.id, message.id).then((problem) => {
+      if (problem) changeFailed(problem);
+      else toast('deleted', t('toasts.deletedEveryoneTitle'), t('toasts.deletedEveryoneBody'));
+    });
   };
 
   const onMessageAction = (item: MessageItem, action: MessageAction) => {
@@ -434,24 +420,22 @@ export function useConversationActions(
     const removed = store().removeMessage(conversation.id, item.id);
     if (!removed) return;
     const restore = () => store().restoreMessage(conversation.id, removed.item, removed.index);
-    // Live: saved straight away; Undo asks the API to show it again.
-    if (isLive) {
-      void live.deleteForMe(conversation.id, item.id).then((isDeleted) => {
-        if (isDeleted) return;
-        restore();
-        notify.error({
-          id: 'messages-deleted',
-          title: t('toasts.deleteFailedTitle'),
-          description: t('toasts.deleteFailedBody'),
-          dismissLabel: t('toastDismiss'),
-        });
+    // Saved straight away; Undo asks the API to show it again.
+    void live.deleteForMe(conversation.id, item.id).then((isDeleted) => {
+      if (isDeleted) return;
+      restore();
+      notify.error({
+        id: 'messages-deleted',
+        title: t('toasts.deleteFailedTitle'),
+        description: t('toasts.deleteFailedBody'),
+        dismissLabel: t('toastDismiss'),
       });
-    }
+    });
     const body = isGroup ? t('toasts.deletedGroupBody') : t('toasts.deletedBody', { name });
     toast('deleted', t('toasts.deletedTitle'), body, {
       label: t('undo'),
       onClick: () => {
-        if (isLive) void live.undoDelete(conversation.id, item.id);
+        void live.undoDelete(conversation.id, item.id);
         restore();
       },
     });
@@ -501,29 +485,23 @@ export function useConversationActions(
   };
 
   const profileId = person && isProfileOpen ? person.profileId : null;
-  // Live: the partner's profile from Find partners; otherwise the sample profile.
-  const liveProfile = useCandidateProfile(isLive ? profileId : null);
+  // The partner's profile from Find partners.
+  const liveProfile = useCandidateProfile(profileId);
   // You can only message people you're connected with.
   const profile = useMemo(() => {
-    const found = isLive
-      ? liveProfile.data
-      : profileId
-        ? sampleConversationProfile(profileId)
-        : undefined;
+    const found = liveProfile.data;
     return found ? { ...found, relation: 'connected' as const } : undefined;
-  }, [isLive, liveProfile.data, profileId]);
-  const profileStatus = !isLive
-    ? ('ready' as const)
-    : liveProfile.isError
-      ? ('error' as const)
-      : liveProfile.data
-        ? ('ready' as const)
-        : ('loading' as const);
+  }, [liveProfile.data]);
+  const profileStatus = liveProfile.isError
+    ? ('error' as const)
+    : liveProfile.data
+      ? ('ready' as const)
+      : ('loading' as const);
 
   const dialogs: ReactNode = (
     <>
       <ProfileDialog
-        open={isLive ? profileId !== null : profile !== undefined}
+        open={profileId !== null}
         profile={profile}
         status={profileStatus}
         onRetry={() => void liveProfile.refetch()}

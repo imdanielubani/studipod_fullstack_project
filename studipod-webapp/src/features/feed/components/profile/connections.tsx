@@ -9,19 +9,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { useConnectionsPagesQuery } from '../../hooks/use-feed-queries';
 import { FeedAvatar } from '../feed-avatar';
 import { profileHref } from '../../lib/feed-routes';
 import type { FeedPerson } from '../../lib/types';
 import { ProfileEmpty } from './profile-grid';
-import {
-  CONNECTIONS_PAGE_SIZE,
-  connectionsHref,
-  followersOf,
-  followingOf,
-  matchesName,
-} from './profile-data';
+import { CONNECTIONS_PAGE_SIZE, connectionsHref, matchesName } from './profile-links';
 import type { ConnectionList } from './profile-stats';
 import { useFollowState, type FollowState } from './use-profile-actions';
 
@@ -88,7 +81,7 @@ type ConnectionsPanelProps = {
   person: FeedPerson;
   list: ConnectionList;
   onListChange: (list: ConnectionList) => void;
-  /** Sample lists are never empty; `?preview=no-followers` and `no-following` empty them. */
+  /** A list known to be empty (none to load). */
   emptyList?: ConnectionList | null;
   /** Phones switch lists by page (links); the popup switches in place (tabs). */
   isPage?: boolean;
@@ -158,13 +151,12 @@ type ListPeople = {
   retry: () => void;
 };
 
-/** The list's people: from the API a page at a time, or the sample's. */
+/** The list's people, from the API a page at a time. */
 function useListPeople(person: FeedPerson, list: ConnectionList, isEmpty: boolean): ListPeople {
-  const isLive = isFeedLive();
-  const query = useConnectionsPagesQuery(person.id, list, isLive && !isEmpty);
-  if (!isLive || isEmpty) {
+  const query = useConnectionsPagesQuery(person.id, list, !isEmpty);
+  if (isEmpty) {
     return {
-      everyone: isEmpty ? [] : list === 'followers' ? followersOf(person) : followingOf(person),
+      everyone: [],
       isLoading: false,
       isError: false,
       hasMorePages: false,

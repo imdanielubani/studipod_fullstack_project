@@ -8,7 +8,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useFloatAboveKeyboard, type VisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
-import { feedPerson } from '../../lib/sample-feed';
+import { feedPerson } from '../../lib/feed-people';
 import type { FeedReel } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { useSheetDrag } from '../use-sheet-drag';

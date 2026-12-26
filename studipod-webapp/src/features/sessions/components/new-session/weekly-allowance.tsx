@@ -11,8 +11,8 @@ import { useSessionsStore } from '../../lib/sessions-store';
 
 /**
  * "3 of 10 sessions proposed this week": the weekly allowance from the booking rules, shown
- * where a session is started. Warns once it's used up, with the day it resets. Hidden with
- * the built-in sample, which has no allowance.
+ * where a session is started. Warns once it's used up, with the day it resets. Hidden until
+ * the API answers.
  */
 export function WeeklyAllowance({ className }: { className?: string }) {
   const t = useTranslations('Sessions.live');

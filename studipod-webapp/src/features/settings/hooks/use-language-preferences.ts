@@ -32,7 +32,7 @@ function show(language: LanguageChoices): void {
 /**
  * Loads the signed-in candidate's Language & region choices (`GET /account/preferences`)
  * and applies them to every date and time in the app. Until they arrive, this browser's copy
- * (or the defaults) shows. The built-in sample has no API: its choices stay in this browser.
+ * (or the defaults) shows. Signed out, the choices stay in this browser.
  * Used once, by ClockFormatBoundary.
  */
 export function useAccountLanguageSync(): void {
@@ -53,7 +53,7 @@ const changeOf = (patch: Partial<LanguageChoices>): AccountPreferencesChange => 
 
 /**
  * Saves a Language & region change: it shows at once, is sent to the account, and goes back
- * if it can't be saved (resolves false). Without an account (the sample) it is kept here.
+ * if it can't be saved (resolves false). Signed out, it is kept here.
  */
 export function useSaveLanguage(): (patch: Partial<LanguageChoices>) => Promise<boolean> {
   const isLive = useIsAccountLive();

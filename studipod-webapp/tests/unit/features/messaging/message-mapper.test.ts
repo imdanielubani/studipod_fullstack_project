@@ -16,7 +16,7 @@ import {
   previewOf,
   type Conversation,
   type ThreadItem,
-} from '@/features/messaging/lib/sample-messages';
+} from '@/features/messaging/lib/message-model';
 
 import { apiSession, SARAH } from '../sessions/session-fixtures';
 import { conversationView, messageView, NOW } from './message-fixtures';

@@ -1,16 +1,10 @@
 import { getApiBaseUrl } from '@/config/env';
-import { sessionsSource, type SessionsSource } from '@/features/sessions/api';
 import { ApiError } from '@/lib/api/api-error';
 
 import { NOTIFICATIONS_ERROR_CODES, type NotificationsApi } from './contract';
 import { createHttpNotificationsApi } from './http-notifications-api';
 
 export * from './contract';
-
-/** Same rules as Sessions: mock, http, unavailable (production without an API) or sample. */
-export function notificationsSource(): SessionsSource {
-  return sessionsSource();
-}
 
 let notificationsApiPromise: Promise<NotificationsApi> | null = null;
 
@@ -39,12 +33,6 @@ export function createUnavailableNotificationsApi(): NotificationsApi {
 }
 
 async function createNotificationsApi(): Promise<NotificationsApi> {
-  const source = notificationsSource();
-  // The mock and the built-in sample share the in-memory API with example notifications.
-  if (source === 'mock' || source === 'sample') {
-    const { createMockNotificationsApi } = await import('./mock-notifications-api');
-    return createMockNotificationsApi();
-  }
   let baseUrl: string | null;
   try {
     baseUrl = getApiBaseUrl();

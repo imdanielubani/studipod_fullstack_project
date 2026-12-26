@@ -11,7 +11,7 @@ import { cn } from '@/lib/utilities/cn';
 import { useFeedStore } from '../../lib/feed-store';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import type { FeedReel } from '../../lib/types';
 import { isBackdropClick } from '../backdrop-close';
 import { FeedAvatar } from '../feed-avatar';
@@ -93,7 +93,7 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
   const isOverlayOpen = useFeedUi((state) => state.overlay !== null);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const { groups, all, status, retry } = useGroups(currentId);
-  // The sample is there at once; the API's reels arrive after the first render.
+  // The API's reels arrive after the first render.
   const [hasStarted, setHasStarted] = useState(false);
   if (!hasStarted && status === 'ready') {
     setHasStarted(true);

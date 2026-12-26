@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
-import { formatClock } from '@/lib/utilities/clock';
 
 import type { Route } from 'next';
 
@@ -16,16 +15,15 @@ import { useMessageSearch } from '../hooks/use-message-search';
 import { listTimeOf } from '../lib/message-mapper';
 import {
   avatarOf,
-  ME,
   presenceOf,
   searchMessages,
   titleOf,
   type Conversation,
-} from '../lib/sample-messages';
+} from '../lib/message-model';
 import { PresenceAvatar } from './presence-avatar';
 import { OVERLINE } from './thread-items';
 
-/** One message found, from the sample's loaded messages or from the API's search. */
+/** One message found by the API's search. */
 type Match = {
   key: string;
   conversation: Conversation;
@@ -39,8 +37,6 @@ type SearchResultsProps = {
   conversations: readonly Conversation[];
   query: string;
   onOpenMatch: (messageId: string | null) => void;
-  /** Live Messages search every message through the API; the sample searches what it holds. */
-  isLive: boolean;
   /** Draws a conversation found by its name (the list's own row). */
   renderConversation: (conversation: Conversation) => ReactNode;
 };
@@ -71,27 +67,17 @@ export function SearchResults({
   conversations,
   query,
   onOpenMatch,
-  isLive,
   renderConversation,
 }: SearchResultsProps) {
   const t = useTranslations('Messages.search');
   const td = useTranslations('Messages.days');
   const local = searchMessages(conversations, query);
-  const remote = useMessageSearch(query, isLive);
+  // Messages are searched through the API; conversations by name from the list.
+  const remote = useMessageSearch(query, true);
   // Times read "4:33 PM", "Yesterday", "Fri" against when the search opened.
   const [now] = useState(Date.now);
 
   const matches = useMemo<Match[]>(() => {
-    if (!isLive) {
-      return local.messages.map(({ conversation, message, text }) => ({
-        key: message.id,
-        conversation,
-        messageId: message.id,
-        isMine: message.from === ME,
-        text,
-        time: formatClock(message.time),
-      }));
-    }
     const byId = new Map(conversations.map((conversation) => [conversation.id, conversation]));
     const words = { today: td('today'), yesterday: td('yesterday') };
     return remote.matches.flatMap(({ conversationId, message }) => {
@@ -111,9 +97,9 @@ export function SearchResults({
         },
       ];
     });
-  }, [isLive, local.messages, remote.matches, conversations, td, now]);
+  }, [remote.matches, conversations, td, now]);
 
-  const isWaiting = isLive && remote.isSearching;
+  const isWaiting = remote.isSearching;
   const total = matches.length + local.conversations.length;
 
   return (
@@ -124,11 +110,11 @@ export function SearchResults({
       <h2 className={cn(OVERLINE, 'px-4 pt-3 pb-1 text-fg-tertiary md:pt-1')}>
         {t('messages', { count: matches.length })}
       </h2>
-      {isLive && remote.isTooShort ? (
+      {remote.isTooShort ? (
         <p className="px-4 py-2 text-body-sm text-fg-secondary">{t('tooShort')}</p>
       ) : null}
       {isWaiting && matches.length === 0 ? <MatchesSkeleton label={t('searching')} /> : null}
-      {isLive && remote.isError ? (
+      {remote.isError ? (
         <div className="flex flex-col items-start gap-2 px-4 py-2">
           <p role="alert" className="text-body-sm text-fg-secondary">
             {t('failed')}
@@ -145,7 +131,7 @@ export function SearchResults({
           </li>
         ))}
       </ul>
-      {isLive && remote.hasMore ? (
+      {remote.hasMore ? (
         <div className="flex justify-center px-4 py-2">
           <Button
             variant="secondary"

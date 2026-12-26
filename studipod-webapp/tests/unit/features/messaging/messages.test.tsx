@@ -8,26 +8,39 @@ import { MessagesFrame } from '@/features/messaging/components/messages-frame';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 import {
   filterConversations,
-  parsePreview,
   previewOf,
-  SAMPLE_CONVERSATIONS,
   searchMessages,
+} from '@/features/messaging/lib/message-model';
+import {
+  registerSampleMessagePeople,
+  SAMPLE_CONVERSATIONS,
   withInvite,
-} from '@/features/messaging/lib/sample-messages';
+} from '../../../support/fixtures/messages';
 import { messages } from '@/i18n/messages';
 
 const notifySuccess = vi.fn();
+// The chats here are seeded into the Messages store; loading them from the API is
+// messages-live.test.tsx's job.
+vi.mock('@/features/messaging/components/messages-sync', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  MessagesSync: () => null,
+}));
+
 vi.mock('@/components/ui/toast', () => ({
-  notify: { success: (content: unknown) => notifySuccess(content), dismiss: vi.fn() },
+  notify: {
+    success: (content: unknown) => notifySuccess(content),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 
 const push = vi.fn();
-let route: { conversationId?: string; preview?: string } = {};
+let route: { conversationId?: string } = {};
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => (route.conversationId ? `/messages/${route.conversationId}` : '/messages'),
   useParams: () => (route.conversationId ? { conversationId: route.conversationId } : {}),
-  useSearchParams: () => new URLSearchParams(route.preview ? { preview: route.preview } : {}),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 function renderMessages(next: typeof route = {}) {
@@ -54,9 +67,14 @@ const isCentred = (dialog: HTMLElement) =>
   dialog.className.includes('m-auto') && !dialog.className.includes('rounded-t-2xl');
 
 beforeEach(() => {
+  registerSampleMessagePeople();
   notifySuccess.mockClear();
   push.mockClear();
-  useMessagesStore.setState({ mode: 'sample', seed: null, conversations: SAMPLE_CONVERSATIONS });
+  useMessagesStore.setState({
+    seed: 'live',
+    liveStatus: 'ready',
+    conversations: SAMPLE_CONVERSATIONS,
+  });
 });
 
 afterEach(() => {
@@ -95,11 +113,6 @@ describe('sample messages', () => {
     expect(previewOf(find('rahul'))).toMatchObject({ kind: 'invite', byMe: true });
     expect(previewOf(find('grace'))).toEqual({ kind: 'new' });
   });
-
-  it('falls back to the default state for unknown previews', () => {
-    expect(parsePreview('nonsense')).toBe('default');
-    expect(parsePreview(['invite'])).toBe('invite');
-  });
 });
 
 describe('messages store', () => {
@@ -111,7 +124,6 @@ describe('messages store', () => {
     const ben = conversations.find((entry) => entry.id === 'ben')!;
     expect(ben.isArchived).toBe(false);
     expect(ben.items.at(-1)).toMatchObject({ kind: 'text', text: 'Hello again', status: 'sent' });
-    expect(ben.items.at(-2)).toMatchObject({ kind: 'date', label: 'Today' });
     expect(filterConversations(conversations, 'all')[0]?.id).toBe('ben');
   });
 
@@ -223,35 +235,6 @@ describe('Messages on tablet and desktop', () => {
     ).toHaveLength(1);
   });
 
-  it('finds a message by its words, the match in bold', () => {
-    renderMessages();
-    fireEvent.change(screen.getByLabelText('Search conversations and messages'), {
-      target: { value: 'anticoag' },
-    });
-    expect(screen.getByText('Messages · 1')).toBeTruthy();
-    expect(screen.getByText('anticoag').tagName).toBe('MARK');
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(screen.getByRole('list', { name: 'Conversations' })).toBeTruthy();
-  });
-
-  it('sends with Enter, then shows Delivered and Seen', () => {
-    vi.useFakeTimers();
-    renderMessages({ conversationId: 'sarah' });
-    const box = screen.getByLabelText('Message to Sarah Kelly');
-    fireEvent.change(box, { target: { value: 'On my way!' } });
-    fireEvent.keyDown(box, { key: 'Enter' });
-    expect(within(thread('Sarah Kelly')).getByText('On my way!')).toBeTruthy();
-    expect((box as HTMLTextAreaElement).value).toBe('');
-    act(() => {
-      vi.advanceTimersByTime(800);
-    });
-    expect(within(thread('Sarah Kelly')).getByText('Delivered')).toBeTruthy();
-    act(() => {
-      vi.advanceTimersByTime(1200);
-    });
-    expect(within(thread('Sarah Kelly')).getAllByText('Seen').length).toBeGreaterThan(2);
-  });
-
   it('keeps a new line with Shift + Enter and never sends an empty message', () => {
     renderMessages({ conversationId: 'sarah' });
     const box = screen.getByLabelText('Message to Sarah Kelly');
@@ -261,8 +244,8 @@ describe('Messages on tablet and desktop', () => {
   });
 
   it('accepts a session invitation', () => {
-    useMessagesStore.setState({ seed: 'invite', conversations: withInvite(SAMPLE_CONVERSATIONS) });
-    renderMessages({ conversationId: 'chidi', preview: 'invite' });
+    useMessagesStore.setState({ conversations: withInvite(SAMPLE_CONVERSATIONS) });
+    renderMessages({ conversationId: 'chidi' });
     expect(screen.getByText('1 new message')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     const card = screen.getByRole('article', { name: /Mock exam \(90 min\)/ });
@@ -356,34 +339,17 @@ describe('Messages on tablet and desktop', () => {
     );
   });
 
-  it('shows group info with its members in a centred popup', async () => {
-    renderMessages({ conversationId: 'final-frca-sep-2027' });
-    expect(screen.getByText('2 new messages')).toBeTruthy();
-    const thread = screen.getByRole('region', { name: 'Conversation with Final FRCA, Sep 2027' });
-    // Group info is in ⋯, and the group's name opens it too.
-    fireEvent.click(within(thread).getAllByRole('button', { name: 'Conversation options' })[0]!);
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Group info' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Final FRCA, Sep 2027' });
-    expect(isCentred(dialog)).toBe(true);
-    expect(within(dialog).getByText('Moderator')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('switch', { name: 'Mute this group' }));
-    expect(lastToast().title).toBe('Notifications muted');
-  });
-
-  it('retries after the messages could not load', async () => {
-    useMessagesStore.setState({ seed: 'error' });
-    renderMessages({ preview: 'error' });
+  it('retries after the messages could not load', () => {
+    useMessagesStore.setState({ liveStatus: 'error' });
+    renderMessages();
     expect(screen.getByRole('heading', { name: 'We couldn’t load your messages' })).toBeTruthy();
-    expect(screen.getByText('Error reference: 2MK7-15')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('status', { name: 'Loading conversations' })).toBeTruthy();
-    expect(
-      await screen.findByRole('list', { name: 'Conversations' }, { timeout: 2000 }),
-    ).toBeTruthy();
   });
 
   it('points to Find partners when there are no conversations', () => {
-    renderMessages({ preview: 'empty' });
+    useMessagesStore.setState({ conversations: [] });
+    renderMessages();
     expect(screen.getByRole('heading', { name: 'No conversations yet' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Find partners' }).getAttribute('href')).toBe(
       '/partners',

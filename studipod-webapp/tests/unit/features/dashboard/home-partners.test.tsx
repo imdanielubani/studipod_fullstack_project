@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LivePartnersCard } from '@/features/dashboard/components/live-home';
 import { recommendedPartners } from '@/features/dashboard/lib/home-view';
 import type { CandidateCard, PartnersApi } from '@/features/matching/api';
-import { createMockPartnersApi } from '@/features/matching/api/mock-partners-api';
+import { createMockPartnersApi } from '../../../support/mocks/matching/mock-partners-api';
 import { messages } from '@/i18n/messages';
 
 // Home › Recommended partners: never empty while someone shares an exam, never a partner.

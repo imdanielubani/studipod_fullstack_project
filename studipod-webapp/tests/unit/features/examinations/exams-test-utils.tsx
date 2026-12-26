@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { Component, type ReactElement, type ReactNode } from 'react';
 
-import { createMockExamsApi } from '@/features/examinations/api/mock-exams-api';
+import { createMockExamsApi } from '../../../support/mocks/examinations/mock-exams-api';
 import type { ExamsApi } from '@/features/examinations/api/contract';
 import { useRecentlyAdded } from '@/features/examinations/lib/recently-added';
 import { messages } from '@/i18n/messages';

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import { toCollection, useCollectionsQuery } from '../../hooks/use-collection-queries';
-import { ME_ID } from '../../lib/sample-feed';
+import { ME_ID } from '../../lib/feed-people';
 import { CollectionEditor } from './collection-editor';
 import { CollectionsRow } from './profile-collections';
 

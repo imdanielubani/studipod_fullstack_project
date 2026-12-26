@@ -10,6 +10,15 @@ import { ApiError } from '@/lib/api/api-error';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
+vi.mock('@/features/authentication/api', async (importOriginal) => {
+  const { createMockAuthApi } = await import('../../../support/mocks/authentication/mock-auth-api');
+  const api = createMockAuthApi();
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadAuthApi: () => Promise.resolve(api),
+  };
+});
+
 const replace = vi.fn();
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push }) }));
@@ -43,7 +52,6 @@ function pasteCode(code: string) {
 }
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   replace.mockClear();
   push.mockClear();
   useSessionStore.setState({ session: null, lastEmail: null, ssoNotice: null });

@@ -1,19 +1,18 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SAMPLE_ACCEPT_AFTER_MS } from '@/features/sessions/components/practise-now-dialog';
 import { SessionDetailScreen } from '@/features/sessions/components/session-detail-screen';
 import { SessionsPage } from '@/features/sessions/components/sessions-page';
 import {
   longWeekday,
-  parseSessionsPreview,
   parseSessionsTab,
-  type SessionsPreview,
   type SessionsTab,
-} from '@/features/sessions/lib/sample-sessions';
+} from '@/features/sessions/lib/session-model';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
+import { seedSampleSessions } from '../../../support/fixtures/sessions';
 
 type Toast = { title: string; description: string };
 const notifySuccess = vi.fn();
@@ -26,6 +25,10 @@ vi.mock('@/components/ui/toast', () => ({
   },
 }));
 
+// The screens here read the seeded Sessions store; loading it from the API is
+// sessions-live.test.tsx's job.
+vi.mock('@/features/sessions/components/sessions-sync', () => ({ SessionsSync: () => null }));
+
 const push = vi.fn();
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -37,12 +40,19 @@ declare global {
   var __mediaMatches: boolean | undefined;
 }
 
-function renderPage(preview: SessionsPreview = 'default', tab: SessionsTab = 'upcoming') {
-  return render(
+// The app always has a query client; here it never fetches (the store is seeded).
+const withClient = (node: React.ReactNode) => (
+  <QueryClientProvider
+    client={new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })}
+  >
     <NextIntlClientProvider locale="en-GB" messages={messages}>
-      <SessionsPage preview={preview} initialTab={tab} />
-    </NextIntlClientProvider>,
-  );
+      {node}
+    </NextIntlClientProvider>
+  </QueryClientProvider>
+);
+
+function renderPage(tab: SessionsTab = 'upcoming') {
+  return render(withClient(<SessionsPage initialTab={tab} />));
 }
 
 const lastToast = (mock = notifySuccess) => mock.mock.calls.at(-1)?.[0] as Toast;
@@ -60,6 +70,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
+  seedSampleSessions();
   notifySuccess.mockClear();
   notifyInfo.mockClear();
   push.mockClear();
@@ -71,13 +82,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('sample session helpers', () => {
-  it('reads the tab and preview from the address, falling back to the defaults', () => {
+describe('session helpers', () => {
+  it('reads the tab from the address, falling back to Upcoming', () => {
     expect(parseSessionsTab('history')).toBe('history');
     expect(parseSessionsTab(['requests'])).toBe('requests');
     expect(parseSessionsTab('nope')).toBe('upcoming');
-    expect(parseSessionsPreview('no-show')).toBe('no-show');
-    expect(parseSessionsPreview(undefined)).toBe('default');
   });
 
   it('spells out weekdays', () => {
@@ -96,23 +105,6 @@ describe('Sessions: Upcoming', () => {
     for (const group of ['Today', 'This week', 'Next week']) {
       expect(screen.getByRole('heading', { name: group })).toBeTruthy();
     }
-  });
-
-  it('follows the device’s date: the sample moves onto today, like the Calendar', () => {
-    vi.setSystemTime(new Date(2026, 11, 12, 10, 0));
-    renderPage();
-    const panel = screen.getByRole('complementary', { name: 'Session details' });
-    expect(within(panel).getByText(/Today, Sat 12 Dec/)).toBeTruthy();
-    const [first] = useSessionsStore.getState().upcoming;
-    expect(first).toEqual(
-      expect.objectContaining({
-        date: 'Sat 12 Dec',
-        weekday: 'Sat',
-        isToday: true,
-        group: 'today',
-      }),
-    );
-    expect(useSessionsStore.getState().freeTimes[0]?.date).toBe('Sat 19 Dec');
   });
 
   it('says when today’s session time has passed instead of offering Join', () => {
@@ -237,19 +229,16 @@ describe('Sessions: phones', () => {
 
 describe('Sessions: the details page', () => {
   function renderDetail(id: string) {
-    return render(
-      <NextIntlClientProvider locale="en-GB" messages={messages}>
-        <SessionDetailScreen sessionId={id} />
-      </NextIntlClientProvider>,
-    );
+    return render(withClient(<SessionDetailScreen sessionId={id} />));
   }
 
   it('shows the session with a way back to Sessions', () => {
     renderDetail('pharmacology-practice');
     expect(screen.getByRole('heading', { name: 'Pharmacology practice' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sessions' }).getAttribute('href')).toBe('/sessions');
+    // The sample chat ids are gone: Message opens Messages, where the chat is found.
     expect(screen.getByRole('link', { name: 'Message Sarah Kelly' }).getAttribute('href')).toBe(
-      '/messages/sarah',
+      '/messages',
     );
   });
 
@@ -269,57 +258,24 @@ describe('Sessions: the details page', () => {
 
 describe('Sessions: previews and states', () => {
   it('loads, errors and recovers', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(SAMPLE_NOW);
-    renderPage('error');
+    // The API couldn't be reached: Try again asks for the sessions again.
+    const retry = vi.fn(() => useSessionsStore.getState().setStatus('loading'));
+    useSessionsStore.getState().connect(null, retry);
+    useSessionsStore.getState().setStatus('error');
+    renderPage();
     expect(screen.getByText('We couldn’t load your sessions')).toBeTruthy();
-    expect(screen.getByText('Error reference: 8SB4-17')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status', { name: 'Loading your sessions' })).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => useSessionsStore.getState().setStatus('ready'));
     expect(screen.getByRole('tab', { name: /Upcoming/ })).toBeTruthy();
   });
 
   it('shows the empty state with both ways to start', () => {
-    renderPage('empty');
+    useSessionsStore.getState().reset();
+    useSessionsStore.getState().setStatus('ready');
+    renderPage();
     expect(screen.getByRole('heading', { name: 'No sessions booked yet' })).toBeTruthy();
     expect(screen.getAllByRole('link', { name: 'New session' }).length).toBeGreaterThan(0);
-  });
-
-  it('lets the candidate mark a no-show, then offers to rebook', () => {
-    renderPage('no-show');
-    const banner = screen.getByRole('region', { name: 'Partner hasn’t joined' });
-    expect(within(banner).getByText('Sarah Kelly hasn’t joined yet')).toBeTruthy();
-    fireEvent.click(within(banner).getByRole('button', { name: 'Mark as no-show' }));
-    const dialog = screen.getByRole('alertdialog', { name: 'Mark Sarah Kelly as a no-show?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as no-show' }));
-
-    expect(lastToast().title).toBe('Marked as no-show');
-    expect(screen.getByText('Rebook your pharmacology practice?')).toBeTruthy();
-    expect(useSessionsStore.getState().history[0]).toMatchObject({ outcome: 'noShow' });
-  });
-});
-
-describe('Sessions: Practise now', () => {
-  it('waits with a countdown, then the partner accepts', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(SAMPLE_NOW);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Practise now' }));
-    expect(screen.getByText('Waiting for Tom Walker to accept…')).toBeTruthy();
-    expect(screen.getByText('Invite expires in 2:00')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(3000));
-    expect(screen.getByText('Invite expires in 1:57')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(SAMPLE_ACCEPT_AFTER_MS));
-    expect(screen.getByText('Tom Walker is ready to practise')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Join room' }));
-    expect(lastToast(notifyInfo).title).toBe('Video rooms are on their way');
-  });
-
-  it('cancels the invite', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Practise now' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel invite' }));
-    expect(lastToast(notifyInfo)).toEqual(expect.objectContaining({ title: 'Invite cancelled' }));
   });
 });
